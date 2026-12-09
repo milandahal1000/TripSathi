@@ -1,0 +1,138 @@
+# TripSathi implementation checklist
+
+This checklist tracks implementation against the repository `agents.md` and the full proposal in `docs/project_proposal_Milan.pdf`. A box is checked only when the work exists and the stated evidence has been recorded. Untested work stays incomplete.
+
+## Current state (9 December 2026)
+
+- [x] Read the repository's `agents.md` (lowercase filename in this checkout).
+- [x] Read all 24 pages of the proposal, including the architecture, use-case, ERD and Gantt figures.
+- [x] Create feature branch `feature/phase1-scaffold` before implementation.
+- [x] Confirm Docker Engine 29.10.1 and Docker Compose 5.8.1 are installed. The student supplied successful `sudo docker info` output; this agent's shell cannot access `/var/run/docker.sock` without sudo.
+- [x] Scaffold pinned React/Vite/Tailwind and FastAPI/SQLAlchemy/Alembic dependency environments; lockfiles are present.
+- [x] Add an honest responsive landing shell and versioned database health endpoint with tests.
+- [ ] Restore/locate the destination dataset. No `data/` directory or CSV exists in the current checkout, although the proposal requires curated destination data.
+- [x] Obtain a verified temporary Node.js 24.23.0 LTS runtime in `/tmp` for frontend checks. It is not a system installation.
+- [ ] Reconcile the ERD with implementation fields before creating production migrations.
+- [ ] Run the full Docker Compose stack. The Docker daemon works under the student's `sudo` account, but this agent's shell cannot access its socket.
+
+## Milestones
+
+### M0 — Repository and runnable foundation
+
+- [x] Add pinned backend and frontend dependencies and document tool versions.
+- [x] Scaffold React + Tailwind frontend with development, lint, test and build commands.
+- [x] Scaffold FastAPI modular monolith and versioned `/api/v1` routes.
+- [x] Add PostgreSQL service, persistent volume and health check; Compose syntax is validated.
+- [x] Add environment-based configuration and `.env.example`; keep real secrets out of Git.
+- [x] Add backend and frontend container definitions and Docker Compose wiring; Compose syntax is validated.
+- [ ] Add database migration environment and initial schema only after ERD reconciliation.
+- [ ] Verify clean container startup, live health/readiness, migration and shutdown; record exact commands/results.
+
+### M1 — Accounts and destination browsing (Phase 1)
+
+- [ ] FR1: Registration, login and logout; hash passwords, validate input, prevent public admin assignment, define token expiry and real logout/revocation behavior.
+- [ ] FR10: Admin-only destination create, edit and remove operations; enforce authorization server-side and preserve references through an explicit soft-delete policy.
+- [ ] Destination browsing: paginated search/list, filters and details; clearly label estimated or incomplete information.
+- [ ] Frontend: responsive shell, navigation, home/discovery, list/detail, register/login and admin destination screens.
+- [ ] Add migrations, curated seed/import command, deterministic fixture data and provenance tracking.
+- [ ] Test API validation, auth security, role checks, CRUD, data import and PostgreSQL integration.
+- [ ] Verify desktop/mobile behavior, keyboard flow, loading/empty/error states and API contract.
+
+### M2 — Recommendations and explanations
+
+- [ ] FR2: Validate budget range, days, month and normalized interest tags.
+- [ ] FR4: Map month to a documented season and hard-exclude unsuitable destinations.
+- [ ] FR3: Apply budget/season hard filters, then rank using the proposal's raw-count, unsmoothed base-10 TF-IDF formula and cosine similarity.
+- [ ] Build and version the TF-IDF index offline; load at API startup; track catalog/index fingerprint and destination-ID alignment.
+- [ ] Handle index refresh atomically after admin catalog edits; expose stale/unavailable state; never rebuild in a recommendation request.
+- [ ] Apply one explicit 20% budget relaxation only if fewer than three candidates remain; return relaxation metadata and over-budget amount. Never relax season suitability.
+- [ ] FR5: Explain original/effective budget fit, season suitability, matched tags and top cosine contributions from the actual score components.
+- [ ] Frontend: preference form, ranked results, score explanation, relaxation and no-results states.
+- [ ] Unit-test formula examples, cosine 0.8 example, ties, empty/OOV interests, zero vectors, filters, boundary values and relaxation.
+- [ ] Compare identical eligible candidate sets with the approved rule-based baseline; keep synthetic fixtures separate from survey evidence.
+
+### M3 — Itinerary planning, maps and expenses
+
+- [ ] FR6: Accept selected destination IDs and validated trip context.
+- [ ] FR7: Implement deterministic greedy insertion under per-day time, season and overall budget constraints; recalculate travel, visit and cost totals on the server.
+- [ ] Return partial/infeasible status, unassigned IDs with reasons, day totals and assumptions; never silently drop or duplicate destinations.
+- [ ] Add route-time provider adapter for OpenRouteService, server-side API key, timeout/rate-limit handling and tested provider mocks.
+- [ ] Display OpenStreetMap with visible attribution; distinguish real route data from unavailable/estimated fallbacks.
+- [ ] Add expense summary and explicit cost-accounting assumptions; never treat missing cost as free.
+- [ ] Compare the greedy planner with exhaustive search on small fixtures; cover constraints, disconnected routes and exact-limit cases.
+
+### M4 — Saved trips, ratings and evaluation
+
+- [ ] FR8 (Should): Save, list, inspect and delete only the current user's itineraries.
+- [ ] FR9 (Should): Persist ratings with an approved scale and uniqueness rule.
+- [ ] FR11 (Could): Add an admin evaluation view only after core Must requirements are complete.
+- [ ] Implement precision@k and NDCG@k with hand-checked fixtures, judgment coverage and a documented short-list policy.
+- [ ] Freeze a survey protocol with consent, anonymization, sample size, rating threshold and k before collecting actual ratings.
+- [ ] Export reproducible profile-level and macro-average evaluation results with dataset/index version and parameters.
+- [ ] Report actual performance including p95 recommendation latency under declared hardware, catalog, concurrency and warm/cold conditions.
+
+### M5 — Release, report and viva evidence
+
+- [ ] Complete backend unit/integration tests, frontend tests, end-to-end tests and CI lint/test/build gates.
+- [ ] Verify access control, cross-user ownership, admin escalation, invalid input, database/index/provider failure and secrets handling.
+- [ ] Verify responsive/keyboard usability; document deployment, migrations, seeding, index build, evaluation and database backup/restore.
+- [ ] Produce SRS, architecture/use-case/ERD diagrams, API docs, traceability matrix, test report, recommendation evaluation report, APA final report and demo walkthrough.
+- [ ] Deploy only to an approved target; rehearse the demo and record real evidence and remaining limitations.
+
+## Requirement traceability
+
+| Requirement | Acceptance evidence | Status |
+|---|---|---|
+| FR1 — secure register/login/logout | API and UI integration tests; password hash and logout/revocation behavior verified | Not started |
+| FR2 — budget, days, month, interests | Validated profile schema and frontend form tests | Not started |
+| FR3 — filtered TF-IDF cosine ranking | Formula-level and ranking tests against proposal examples | Not started |
+| FR4 — season mapping and exclusion | Month-map tests; unsuitable destinations absent after relaxation | Not started |
+| FR5 — explanations | Response/UI show budget, season and real top tag contributions | Not started |
+| FR6 — select destinations and request itinerary | API/UI flow tests with validated selections | Not started |
+| FR7 — daily assignment, cost and time constraints | Planner tests plus exhaustive comparison on small fixtures | Not started |
+| FR8 — save/view/delete itineraries (Should) | PostgreSQL integration tests, including cross-user denial | Not started |
+| FR9 — persist recommendation ratings (Should) | Rating validation, ownership and persistence tests | Not started |
+| FR10 — admin destination CRUD | Role-protected CRUD integration tests and index refresh evidence | Not started |
+| FR11 — admin evaluation view (Could) | Real evaluation results only; defer until Must items are complete | Deferred |
+| NFR1 — under 3 seconds | Reproducible latency report with p95 and test conditions | Not started |
+| NFR2 — security | Auth/input/role/ownership/security tests; production HTTPS and secrets configuration | Not started |
+| NFR3 — usability | Desktop/mobile and keyboard/accessibility review | Not started |
+| NFR4 — reliability | Controlled validation, DB, index and provider failure tests | Not started |
+| NFR5 — maintainability | Modular code, tests, conventional commits and CI evidence | Not started |
+| NFR6 — portability | Container startup, migrations, persistent volume and deployment guide | Not started |
+
+## Decisions and blockers before dependent features
+
+1. **Schema/data mismatch:** the proposal ERD has six tables (`users`, `destinations`, `destination_months`, `itineraries`, `itineraryItems`, `ratings`). `agents.md` provides suggested extensions (coordinates, tags, source metadata, estimated costs, durations and historical cost snapshots). Confirm the approved fields against the source ERD before migrations. The dataset used in earlier conversation is absent from this checkout; do not recreate or invent it.
+2. **Budget meaning:** the proposal compares estimated daily cost × trip days with the traveler's budget, while `agents.md` describes a budget range and says the upper bound is the cap. Confirm whether the entered amount is total-trip or daily budget before implementing filters.
+3. **Season evidence:** proposal source is still `[cited source]`; agree on trustworthy source URLs and month-to-season mapping. Missing suitability must not be treated as suitable.
+4. **Baseline:** proposal leaves the ranking rule as `[define baseline rule]`. `agents.md` suggests distinct matching-tag overlap; confirm before freezing evaluation.
+5. **Traveler profile vector:** confirm raw counts for repeated interests versus binary presence; keep it consistent with the proposal formula and document the choice.
+6. **Itinerary constraints:** agree on daily time limit, start/end locations, lodging/transport assumptions, route-failure behavior and cost-accounting components before planner implementation.
+7. **Ratings and survey:** confirm rating scale, relevance threshold, k values, sample size and missing judgments before collection/evaluation.
+8. **Proposal wording conflict:** the algorithm explicitly says no model is trained and specifies offline TF-IDF indexing; the Gantt text says “model training” starts in week 4. Follow the explicit content-based algorithm unless the supervisor approves a change; describe this as index construction, not supervised training.
+9. **Local tooling:** Docker binaries are installed and the student verified the daemon with `sudo docker info`, but this agent cannot access the daemon socket. Node.js/npm were not system-installed; a checksum-verified Node.js 24.23.0 archive is available temporarily in `/tmp` for frontend tests. Install Node 24 LTS locally for ongoing work. The student must run privileged Docker commands for live container verification unless socket access is granted.
+
+## Implementation notes for the viva
+
+- **Three-tier modular monolith:** the browser calls the versioned FastAPI REST API, and only the API connects to PostgreSQL. Keeping the four project modules in one backend makes deployment simple while preserving service boundaries for explanation and testing.
+- **Health check:** `GET /api/v1/health` runs `SELECT 1` and returns 503 with a generic response if PostgreSQL is unavailable. This tests the dependency the host actually needs and keeps database error details in server logs only.
+- **Database sessions:** SQLAlchemy sessions are request-scoped and always closed. The engine uses `pool_pre_ping` to detect stale connections before using them.
+- **Migration restraint:** the migration environment exists, but no tables are generated yet. The proposal ERD and suggested extended fields are not identical; choosing fields before reconciliation could silently change the approved design.
+- **No fake destination content:** the landing page uses a CSS illustration and an explicit catalogue-preparation state. It does not invent destinations or display pretend recommendations while the current checkout has no dataset.
+- **Algorithm restraint:** this scaffold does not train a model or compute recommendations. Later work will implement the proposal's offline TF-IDF index and exact formula, with filters applied before ranking; unresolved baseline and budget semantics remain documented.
+
+## Work log
+
+| Date | Milestone | Evidence / command | Result |
+|---|---|---|---|
+| 2026-12-09 | Read instructions and proposal | `rtk cat agents.md`; `rtk pdfinfo`; `rtk pdftotext -layout`; inspected proposal pages 19–23 figures | 24 pages / 3,766 extracted words read; proposal diagrams reviewed |
+| 2026-12-09 | Repository and environment inspection | `rtk git status`; file listing; Python/uv/Node/Docker version checks | Checkout had no frontend, backend or data directory; Python 3.14 and uv available; Node/npm unavailable; Docker/Compose installed |
+| 2026-12-09 | Feature branch | `rtk git switch -c feature/phase1-scaffold` | Branch created; existing README/.gitignore changes preserved |
+| 2026-12-09 | Backend/frontend scaffold | `uv sync --all-groups`; `npm install --package-lock-only`; `npm ci --ignore-scripts` | Backend and frontend dependency lockfiles generated; npm audit reported 0 vulnerabilities |
+| 2026-12-09 | Backend health endpoint | `uv run pytest`; `uv run ruff check .`; `uv run ruff format --check .` (from `backend/`) | 3 unit tests passed; lint and formatting passed. Tests mock the DB and do not verify a live PostgreSQL connection. |
+| 2026-12-09 | Frontend shell | `npm run test`; `npm run lint`; `npm run build` (from `frontend/`) | 2 tests passed; lint passed; Vite production build passed. |
+| 2026-12-09 | Compose manifest | `docker compose config --quiet` with local placeholder variables | Configuration syntax passed; services were not started because this agent cannot access the Docker socket. |
+| 2026-12-09 | Test issue and retest | `uv run pytest` and `npm run test` during iteration | FastAPI test-client calls hung in this environment, so backend verification uses direct route-function tests plus OpenAPI registration. The first frontend assertion exposed split heading whitespace and duplicate logos; both were corrected and the final suite passed. Live HTTP integration remains pending. |
+| 2026-12-09 | Runtime hardening | Reviewed backend and frontend Dockerfiles | API container runs as a dedicated non-root user; frontend container uses the Node image's non-root `node` user. Image builds remain unverified until Compose can run. |
+| 2026-12-09 | Final scaffold checks | `docker compose --env-file .env.example config --quiet`; `uv lock --check`; `git diff --check` | Compose interpolation, backend lockfile consistency and tracked-file whitespace checks passed. Node archive checksum matched official SHA-256 `2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369`. |

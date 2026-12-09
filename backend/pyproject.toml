@@ -1,0 +1,38 @@
+[project]
+name = "tripsathi-backend"
+version = "0.1.0"
+description = "TripSathi REST API and recommendation services"
+requires-python = ">=3.11"
+dependencies = [
+    "alembic>=1.14,<2",
+    "fastapi>=0.115,<1",
+    "numpy>=2,<3",
+    "psycopg[binary]>=3.2,<4",
+    "pydantic-settings>=2.7,<3",
+    "pwdlib[argon2]>=0.2,<1",
+    "pyjwt[crypto]>=2.10,<3",
+    "scikit-learn>=1.6,<2",
+    "sqlalchemy>=2,<3",
+    "uvicorn[standard]>=0.34,<1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3,<9",
+    "ruff>=0.9,<1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.uv]
+package = false

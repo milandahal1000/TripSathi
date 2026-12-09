@@ -1,0 +1,1 @@
+"""TripSathi backend application."""

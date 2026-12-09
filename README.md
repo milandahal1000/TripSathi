@@ -49,4 +49,4 @@ npm run lint
 npm run build
 ```
 
-The frontend includes destination search, filters, list and detail views, plus registration/login forms connected to the API. The frontend does not present recommendations yet. The initial migration covers the reconciled core tables and adds user token-version state for logout revocation; the ratings table remains deferred until its scale is approved.
+The frontend includes destination search, filters, list and detail views, plus email-based registration/login forms connected to the API. The backend also supports E.164 phone credentials and Google Identity Services; configure `GOOGLE_CLIENT_ID` in `.env` to enable Google sign-in. See [docs/authentication.md](docs/authentication.md) for the request contract and verification behavior. The frontend does not present recommendations yet. The ratings table remains deferred until its scale is approved.

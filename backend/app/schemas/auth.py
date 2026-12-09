@@ -4,9 +4,18 @@ import re
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    field_validator,
+    model_validator,
+)
 
 _EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", flags=re.ASCII)
+_E164_PATTERN = re.compile(r"^\+[1-9][0-9]{7,14}$", flags=re.ASCII)
 
 
 def _normalized_email(value: str) -> str:
@@ -16,13 +25,21 @@ def _normalized_email(value: str) -> str:
     return email
 
 
+def _normalized_phone_number(value: str) -> str:
+    phone_number = value.strip()
+    if not _E164_PATTERN.fullmatch(phone_number):
+        raise ValueError("Enter a phone number in international E.164 format")
+    return phone_number
+
+
 class RegisterRequest(BaseModel):
     """Public account registration; role assignment is never accepted."""
 
     model_config = ConfigDict(extra="forbid")
 
     display_name: str = Field(min_length=1, max_length=120)
-    email: str
+    email: str | None = None
+    phone_number: str | None = None
     password: SecretStr
 
     @field_validator("display_name")
@@ -35,8 +52,19 @@ class RegisterRequest(BaseModel):
 
     @field_validator("email")
     @classmethod
-    def normalize_email(cls, value: str) -> str:
-        return _normalized_email(value)
+    def normalize_email(cls, value: str | None) -> str | None:
+        return _normalized_email(value) if value is not None else None
+
+    @field_validator("phone_number")
+    @classmethod
+    def normalize_phone_number(cls, value: str | None) -> str | None:
+        return _normalized_phone_number(value) if value is not None else None
+
+    @model_validator(mode="after")
+    def require_login_identifier(self) -> "RegisterRequest":
+        if self.email is None and self.phone_number is None:
+            raise ValueError("Provide an email address or phone number")
+        return self
 
     @field_validator("password")
     @classmethod
@@ -52,13 +80,17 @@ class LoginRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    email: str
+    identifier: str = Field(
+        validation_alias=AliasChoices("identifier", "email", "phone_number")
+    )
     password: SecretStr
 
-    @field_validator("email")
+    @field_validator("identifier")
     @classmethod
-    def normalize_email(cls, value: str) -> str:
-        return _normalized_email(value)
+    def normalize_identifier(cls, value: str) -> str:
+        if "@" in value:
+            return _normalized_email(value)
+        return _normalized_phone_number(value)
 
     @field_validator("password")
     @classmethod
@@ -75,7 +107,8 @@ class UserRead(BaseModel):
 
     id: int
     display_name: str
-    email: str
+    email: str | None
+    phone_number: str | None
     role: Literal["user", "admin"]
     created_at: datetime
 
@@ -86,3 +119,11 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
     expires_in: int
+
+
+class GoogleCredentialRequest(BaseModel):
+    """Google Identity Services credential sent by the web client."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    credential: SecretStr = Field(min_length=50, max_length=8192)

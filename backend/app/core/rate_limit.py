@@ -16,7 +16,7 @@ _request_count = 0
 
 
 def enforce_auth_rate_limit(request: Request) -> None:
-    """Limit one client to ten register/login attempts per minute."""
+    """Limit one client to ten authentication attempts per minute."""
 
     global _request_count
     client = request.client

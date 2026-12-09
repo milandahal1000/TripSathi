@@ -55,10 +55,28 @@ def test_itinerary_items_keep_cost_and_time_snapshots() -> None:
     assert Itinerary.__table__.columns.planning_assumptions.nullable is False
 
 
-def test_user_email_and_role_constraints_are_registered() -> None:
+def test_user_email_phone_google_and_role_constraints_are_registered() -> None:
+    assert User.__table__.columns.token_version.server_default.arg == "0"
+    assert not User.__table__.columns.token_version.nullable
     assert User.__table__.columns.email.unique is None
+    assert User.__table__.columns.email.nullable
+    assert User.__table__.columns.phone_number.nullable
+    assert User.__table__.columns.google_subject.nullable
+    assert User.__table__.columns.password_hash.nullable
     assert any(
         constraint.name == "uq_users_email" for constraint in User.__table__.constraints
+    )
+    assert any(
+        constraint.name == "uq_users_phone_number"
+        for constraint in User.__table__.constraints
+    )
+    assert any(
+        constraint.name == "uq_users_google_subject"
+        for constraint in User.__table__.constraints
+    )
+    assert any(
+        constraint.name == "ck_users_phone_e164"
+        for constraint in User.__table__.constraints
     )
     assert any(
         constraint.name == "ck_users_email_normalized"

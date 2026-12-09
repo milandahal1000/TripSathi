@@ -1,83 +1,131 @@
-import Brand from "../components/Brand.jsx";
+import { useState } from "react";
 
-const planningSteps = [
+import Brand from "../components/Brand.jsx";
+import DestinationCatalog from "../components/DestinationCatalog.jsx";
+
+const discoverySteps = [
   {
     number: "01",
-    title: "Set your preferences",
-    description: "Choose a budget, travel month, trip length and interests.",
+    title: "Search Nepal",
+    description: "Find places by destination name, district or province.",
   },
   {
     number: "02",
-    title: "Compare destinations",
-    description: "Review ranked places with clear reasons behind each result.",
+    title: "Narrow your options",
+    description: "Filter by region, interests and the available budget tiers.",
   },
   {
     number: "03",
-    title: "Shape your itinerary",
-    description: "Arrange selected places into a plan that respects your limits.",
+    title: "Check the details",
+    description: "Review source notes and see which estimates are still unknown.",
   },
 ];
 
-export default function HomePage() {
+export default function HomePage({ notice, onSignIn, onSignOut, session }) {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchRequest, setSearchRequest] = useState(null);
+
+  function submitHeroSearch(event) {
+    event.preventDefault();
+    setSearchRequest((current) => ({
+      query: searchQuery.trim(),
+      revision: (current?.revision ?? 0) + 1,
+    }));
+    document.getElementById("destinations")?.scrollIntoView?.({ behavior: "smooth" });
+  }
+
   return (
     <div className="app-shell" id="home">
       <header className="site-header">
         <div className="header-inner">
           <Brand />
           <nav aria-label="Main navigation" className="main-nav">
+            <a aria-current="page" href="#home">
+              Home
+            </a>
+            <a href="#destinations">Explore destinations</a>
             <a href="#how-it-works">How it works</a>
-            <a href="#destinations">Destinations</a>
           </nav>
-          <a className="header-action" href="#plan">
-            Start planning <span aria-hidden="true">↗</span>
-          </a>
+          <div className="header-account">
+            {session ? (
+              <>
+                <span className="account-greeting">Hi, {session.user.display_name}</span>
+                <button className="header-auth-action" onClick={onSignOut} type="button">
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <button className="header-auth-action" onClick={onSignIn} type="button">
+                Sign in
+              </button>
+            )}
+            <a className="header-action" href="#destinations">
+              Explore places <span aria-hidden="true">↗</span>
+            </a>
+          </div>
         </div>
       </header>
 
       <main>
         <section aria-labelledby="hero-title" className="hero" id="plan">
+          <img
+            alt="Himalayan peaks and green valleys of Nepal at sunrise"
+            className="hero-image"
+            fetchPriority="high"
+            src="/images/stitch/nepal-hero.jpg"
+          />
+          <div aria-hidden="true" className="hero-scrim" />
           <div className="hero-copy">
-            <p className="eyebrow"><span /> Nepal, your way</p>
-            <h1 aria-label="Find your kind of journey." id="hero-title">
-              Find your kind
-              <br />
-              of <em>journey.</em>
+            <p className="eyebrow hero-eyebrow">
+              <span aria-hidden="true">✦</span> Explore Nepal your way
+            </p>
+            <h1 id="hero-title">
+              Find your way across all seven provinces of <em>Nepal.</em>
             </h1>
             <p className="hero-description">
-              Discover places across Nepal that fit your budget, travel month and
-              interests. Build a trip at your own pace.
+              Explore destination details, available budget tiers and source notes for places
+              across Nepal.
             </p>
-            <a className="primary-action" href="#destinations">
-              Explore the possibilities <span aria-hidden="true">→</span>
+            <form aria-label="Search Nepal destinations" className="hero-search" onSubmit={submitHeroSearch}>
+              <label className="sr-only" htmlFor="hero-search">
+                Search Nepal destinations
+              </label>
+              <input
+                autoComplete="off"
+                id="hero-search"
+                maxLength={120}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search Pokhara, Lumbini, Rara Lake…"
+                type="search"
+                value={searchQuery}
+              />
+              <button className="hero-search-submit" type="submit">
+                Search
+              </button>
+            </form>
+            <a className="hero-secondary-action" href="#destinations">
+              Browse all destinations <span aria-hidden="true">↓</span>
             </a>
-            <p className="hero-note">Made for the way you want to travel.</p>
           </div>
-          <div aria-hidden="true" className="hero-art">
-            <div className="sun" />
-            <div className="mountain mountain-back" />
-            <div className="mountain mountain-front" />
-            <div className="trail-line" />
-            <span className="art-label">NEPAL · 26°N 86°E</span>
-          </div>
-          <div aria-hidden="true" className="hero-index">
-            <span>01</span>
-            <span className="index-rule" />
-            <span>03</span>
+          <div className="hero-caption">
+            <span>Nepal · 7 provinces</span>
+            <strong>Explore Nepal your way</strong>
           </div>
         </section>
 
         <section aria-labelledby="steps-title" className="steps-section" id="how-it-works">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">A little more considered</p>
-              <h2 id="steps-title">A trip that starts with you.</h2>
+              <p className="eyebrow">A clear place to start</p>
+              <h2 id="steps-title">Explore with the details in view.</h2>
             </div>
             <p className="section-intro">
-              A clear path from the places you love to a plan you can make your own.
+              Search the catalog, compare the information available and follow each place back
+              to its source notes.
             </p>
           </div>
           <ol className="steps-list">
-            {planningSteps.map((step) => (
+            {discoverySteps.map((step) => (
               <li className="step-card" key={step.number}>
                 <span className="step-number">{step.number}</span>
                 <h3>{step.title}</h3>
@@ -90,21 +138,26 @@ export default function HomePage() {
         <section aria-labelledby="destinations-title" className="catalog-section" id="destinations">
           <div className="catalog-heading">
             <div>
-              <p className="eyebrow">The places come first</p>
-              <h2 id="destinations-title">Made for Nepal.</h2>
+              <p className="eyebrow">From Koshi to Sudurpashchim</p>
+              <h2 id="destinations-title">Explore Nepal destinations</h2>
+              <p className="catalog-intro">
+                Browse the catalog and check the status of each destination’s information.
+              </p>
             </div>
-            <span aria-hidden="true" className="catalog-spark">✳</span>
+            <span aria-hidden="true" className="catalog-mark">✳</span>
           </div>
-          <p className="catalog-status" role="status">
-            The destination catalogue is being prepared. It will appear here once its
-            sources and details are connected.
-          </p>
+          <DestinationCatalog
+            onQueryChange={setSearchQuery}
+            searchRequest={searchRequest}
+          />
         </section>
       </main>
 
+      {notice && <p className="auth-global-notice" role="status">{notice}</p>}
+
       <footer className="site-footer">
         <Brand />
-        <p>Thoughtful travel planning for Nepal.</p>
+        <p>Destination discovery for Nepal, with transparent data notes.</p>
         <span>© TripSathi</span>
       </footer>
     </div>

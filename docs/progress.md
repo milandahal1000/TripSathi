@@ -13,9 +13,17 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Confirm `data/destinations.csv` exists with 162 records and the expected 19 columns.
 - [x] Obtain a verified temporary Node.js 24.23.0 LTS runtime in `/tmp` for frontend checks. It is not a system installation.
 - [x] Reconcile destination/user/itinerary metadata against the proposal ERD and the suggested extensions in `agents.md`.
+- [x] Start M1 backend catalog work on dedicated branch `feature/destination-catalog`.
+- [x] Add public destination list/detail API, a validated CSV import command and frontend catalog views; automated checks pass.
+- [x] Start separate account UI branch `feature/auth-frontend`; register/login/sign-out views call the proposed auth API contract and keep tokens in memory only.
+- [x] Start backend implementation on `feature/backend-core`; auth, admin CRUD, automatic container migrations and catalog import are implemented and pass automated checks.
+- [x] Start phone and Google auth backend work on `feature/phone-google-auth` without staging the student's unrelated workspace files.
+- [x] Raise the backend dependency download timeout after the Docker build hit uv's 30-second SciPy download timeout; keep uv installation in its own cacheable image layer.
 - [ ] Confirm the rating scale before adding the sixth (`ratings`) table.
 - [ ] Curate numeric daily-cost and visit-minute estimates and direct source metadata; the current CSV has only budget tiers, typical stay days and free-text source notes.
-- [ ] Run the full Docker Compose stack. The Docker daemon works under the student's `sudo` account, but this agent's shell cannot access its socket.
+- [x] Build and start the full Docker Compose stack; backend startup applied migrations and imported all 162 destination records.
+- [x] Live HTTP smoke-check health, catalog list/detail, registration, login, current-user, logout and token revocation against PostgreSQL; delete the temporary verification account afterward.
+- [x] Live-check administrator destination list/create/update/soft-delete against PostgreSQL and remove temporary test data.
 
 ## Milestones
 
@@ -28,18 +36,32 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Add environment-based configuration and `.env.example`; keep real secrets out of Git.
 - [x] Add backend and frontend container definitions and Docker Compose wiring; Compose syntax is validated.
 - [x] Add the initial migration for users, destinations, destination months, itineraries and itinerary items; include the confirmed metadata fields.
+- [x] Add a forward migration for `users.token_version`, used to revoke tokens at logout.
 - [ ] Add the ratings table after the scale is approved.
-- [ ] Verify clean container startup, live health/readiness, migration and shutdown; record exact commands/results.
+- [x] Configure the backend container to apply migrations and import the bundled CSV before starting the API; startup is idempotent for the checked-in dataset.
+- [x] Verify image builds, clean container startup, database health/readiness, automatic schema migration and catalog import; services are running.
+- [ ] Verify clean shutdown behavior without removing the PostgreSQL data volume.
 
 ### M1 — Accounts and destination browsing (Phase 1)
 
-- [ ] FR1: Registration, login and logout; hash passwords, validate input, prevent public admin assignment, define token expiry and real logout/revocation behavior.
-- [ ] FR10: Admin-only destination create, edit and remove operations; enforce authorization server-side and preserve references through an explicit soft-delete policy.
-- [ ] Destination browsing: paginated search/list, filters and details; clearly label estimated or incomplete information.
-- [ ] Frontend: responsive shell, navigation, home/discovery, list/detail, register/login and admin destination screens.
-- [ ] Add migrations, curated seed/import command, deterministic fixture data and provenance tracking.
-- [ ] Test API validation, auth security, role checks, CRUD, data import and PostgreSQL integration.
-- [ ] Verify desktop/mobile behavior, keyboard flow, loading/empty/error states and API contract.
+- [x] FR1 backend: registration, login, current-user and logout routes; Argon2id, 30-minute JWTs, token-version revocation, strict validation, no public role assignment and auth rate limiting.
+- [x] FR1 extension: registration accepts email and/or E.164 phone; login accepts either identifier; Google ID-token sign-in creates or resolves traveler accounts.
+- [x] Apply migration `20261209_03` to live PostgreSQL and verify registration/login by email and phone, `/me`, logout revocation and temporary-account cleanup.
+- [ ] Verify Google sign-in against a real Google web client; `GOOGLE_CLIENT_ID` is not configured yet.
+- [x] FR1 live integration: register/login/current-user/logout and verify a revoked token is rejected against PostgreSQL.
+- [x] FR10 backend: admin-only destination list/create/read/update/soft-delete routes; promote the first admin only from the trusted container CLI.
+- [x] Backend destination browsing: paginated searchable list, province/tag/budget-tier filters and active-record detail; responses include provenance and uncertainty metadata.
+- [x] Frontend destination browsing: list/detail views, filters, pagination, loading/empty/error states and honest data-status display.
+- [x] Frontend registration/login/sign-out dialog with server errors, loading state, keyboard dismissal and in-memory token handling.
+- [x] Restyle the landing page, destination catalog, detail view and auth dialog from the TripSathi Stitch design using its supplied palette, typography, photography, spacing and responsive card/filter layout.
+- [ ] Admin destination management screens.
+- [x] Add a CSV import command with header/value validation, duplicate-ID rejection, provenance retention and insert-only upsert by default.
+- [ ] Curate direct source URLs/licenses and season evidence; the importer labels source-reported best months unverified and leaves unsupported costs/durations unknown.
+- [x] Add backend tests for search/filter query construction, pagination response metadata, CSV validation and import conflict behavior.
+- [x] Add unit tests for auth validation, hashing, token verification/revocation, role checks, rate limits, admin input constraints and database error responses.
+- [x] Verify auth, public catalog list/detail and catalog import with live PostgreSQL and HTTP requests.
+- [x] Verify admin destination list/create/update/soft-delete with live PostgreSQL and HTTP requests.
+- [ ] Verify desktop/mobile behavior and keyboard flow against a live catalog API.
 
 ### M2 — Recommendations and explanations
 
@@ -86,6 +108,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 
 | Requirement | Acceptance evidence | Status |
 |---|---|---|
+| Destination browsing | paginated search/list/detail/filter tests; frontend loading/error states and live DB exercise | In progress (backend implemented; live DB and UI pending) |
 | FR1 — secure register/login/logout | API and UI integration tests; password hash and logout/revocation behavior verified | Not started |
 | FR2 — budget, days, month, interests | Validated profile schema and frontend form tests | Not started |
 | FR3 — filtered TF-IDF cosine ranking | Formula-level and ranking tests against proposal examples | Not started |
@@ -115,6 +138,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 7. **Ratings and survey:** confirm rating scale, relevance threshold, k values, sample size and missing judgments before collection/evaluation.
 8. **Proposal wording conflict:** the algorithm explicitly says no model is trained and specifies offline TF-IDF indexing; the Gantt text says “model training” starts in week 4. Follow the explicit content-based algorithm unless the supervisor approves a change; describe this as index construction, not supervised training.
 9. **Local tooling:** Docker binaries are installed and the student verified the daemon with `sudo docker info`, but this agent cannot access the daemon socket. Node.js/npm were not system-installed; a checksum-verified Node.js 24.23.0 archive is available temporarily in `/tmp` for frontend tests. Install Node 24 LTS locally for ongoing work. The student must run privileged Docker commands for live container verification unless socket access is granted.
+10. **Auth contract:** access tokens last 30 minutes by default. Logout increments `users.token_version`, invalidating all active tokens for that user. The first admin is promoted by a trusted container CLI; registration never accepts a role. The in-memory rate limit is per backend process and must become shared before multi-worker deployment.
 
 ## Implementation notes for the viva
 
@@ -125,8 +149,13 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - **Unknown values:** cost, visit duration and season evidence are nullable or explicitly `unknown`. This prevents missing data from being treated as free, zero-duration or in-season.
 - **Provenance and historical plans:** destination and month rows can record source references, URLs, retrieval dates and license/evidence notes. Itinerary items keep visit, travel and cost snapshots so later catalog edits do not rewrite an already saved plan.
 - **Data types and deletion:** NPR amounts use `NUMERIC(12,2)` rather than binary floating point. Destinations have an `is_active` soft-delete flag; itinerary references restrict hard deletion.
-- **No fake destination content:** the landing page uses a CSS illustration and an explicit catalogue-preparation state. The 162-row CSV is available, but results stay absent until a provenance-aware import and browse API are implemented.
+- **No fake destination content:** the landing page uses a CSS illustration and fetches real catalog data from the API. It reports unavailable catalog/API states explicitly and shows cost/duration as unavailable when unknown.
 - **Algorithm restraint:** this scaffold does not train a model or compute recommendations. Later work will implement the proposal's offline TF-IDF index and exact formula, with filters applied before ranking; unresolved baseline and budget semantics remain documented.
+- **Destination catalog import and browse API:** `GET /api/v1/destinations` supports stable pagination, text search and province/tag/budget-tier filters; `GET /api/v1/destinations/{id}` hides inactive records. The PostgreSQL CSV importer validates the 19-column source file, preserves IDs/tags/source notes/status, skips existing IDs by default, and updates only supplied source fields when explicitly requested. Best-month claims are labeled unverified; missing costs, visit durations, source URLs and licenses remain unknown.
+- **Account API contract:** `POST /auth/register` accepts display name, password and email and/or E.164 `phone_number`; `POST /auth/login` accepts an `identifier` (email or phone) and password, while retaining the legacy `email` field. `POST /auth/google` accepts a Google Identity Services `credential`. The current frontend remains email-only and must be updated separately to expose phone and Google controls.
+- **Authentication:** passwords are Argon2id-hashed; local login errors do not distinguish unknown email/phone from a wrong password. HS256 access tokens require a unique 32-byte `JWT_SECRET` and expire after 30 minutes by default. The database token version is checked for every authenticated request; logout increments it, revoking tokens immediately across all devices. Auth attempts are limited to 10 per client IP per minute in this single-process MVP. Phone ownership is not SMS-verified because no provider is configured.
+- **Google authentication:** the server validates the RS256 signature, issuer, audience and expiry with Google's rotating JWKS; Google `sub` is the unique federated identifier. `GOOGLE_CLIENT_ID` configures the accepted web client. First sign-in creates a passwordless account; only Gmail or Workspace identities can automatically link to an existing email account.
+- **Admin bootstrap:** public registration always creates a traveler. Promote an existing account by email or E.164 phone using `python -m app.services.auth.promote_admin ACCOUNT_IDENTIFIER` from the trusted backend container; admin destination deletion is a soft delete to preserve itinerary references.
 
 ## Work log
 
@@ -144,3 +173,13 @@ This checklist tracks implementation against the repository `agents.md` and the 
 | 2026-12-09 | Final scaffold checks | `docker compose --env-file .env.example config --quiet`; `uv lock --check`; `git diff --check` | Compose interpolation, backend lockfile consistency and tracked-file whitespace checks passed. Node archive checksum matched official SHA-256 `2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369`. |
 | 2026-12-09 | Schema metadata extension | `data/destinations.csv` header/row check; added SQLAlchemy models and initial Alembic revision | Retained string destination IDs and supplied fields; added provenance, location, estimate, season, soft-delete and snapshot fields. Ratings scale and unsupported CSV estimates remain pending. |
 | 2026-12-09 | Schema milestone verification | `uv run pytest`; Ruff checks; `uv run alembic upgrade head --sql` (from `backend/`) | 8 tests passed; lint and formatting passed after import fixes; Alembic emitted PostgreSQL DDL offline. No live migration was run because the agent cannot access Docker. |
+| 2026-12-09 | M1 destination catalog backend | Added searchable/filterable list and detail endpoints, typed response schemas, and PostgreSQL upsert importer for `data/destinations.csv`; Compose mounts source data read-only and README documents migration/import commands | Implemented on `feature/destination-catalog`; frontend and live database verification remain pending. |
+| 2026-12-09 | Destination catalog verification | `uv run pytest`; Ruff check/format; `docker compose config --quiet`; `uv run alembic upgrade head --sql`; `git diff --check` | 20 backend tests passed; lint, formatting, Compose interpolation and offline PostgreSQL DDL passed. Parser validated 162 records; not imported into a live database. |
+| 2026-12-09 | Destination browsing UI | `npm run test`; `npm run lint`; `npm run build` (from `frontend/`) | 4 frontend tests passed; lint and production build passed. The UI fetches real API results and includes list/detail, filters, pagination, provenance and loading/empty/error states; live API integration remains pending. |
+| 2026-12-09 | Backend image download timeout fix | Docker build log showed `scipy==1.18.1` timing out at uv's default 30 seconds; separated uv installation into a cacheable Docker layer and set `UV_HTTP_TIMEOUT=600` for dependency sync | Dockerfile change is ready for retry; this environment cannot run the Docker daemon build. |
+| 2026-12-09 | Account UI | Added registration/login dialog, API error handling, in-memory session token, `/auth/me` lookup and sign-out request | 8 frontend tests passed; lint and production build passed. UI tests mock API responses; live auth checks are pending. |
+| 2026-12-09 | Backend auth and admin API | Added Argon2id/JWT auth, token-version migration, per-IP auth rate limit, safe database error responses, admin destination CRUD and trusted admin promotion CLI | 36 backend tests passed; Ruff and offline Alembic DDL passed. Live Docker migration, CSV import and HTTP checks await sudo Docker access. |
+| 2026-12-09 | Backend Docker bootstrap | Added a container entrypoint that upgrades Alembic to head, imports the checked-in CSV (insert-only by default), then starts Uvicorn; documented the one-command Compose startup | Backend tests: 39 passed; Ruff, frontend tests (8), lint/build, Compose interpolation and offline PostgreSQL DDL passed. Shell syntax passed. Actual image/startup and live PostgreSQL checks remain unverified because this shell cannot access the Docker socket. |
+| 2026-12-09 | Live Docker verification | Built both images and started PostgreSQL, backend and frontend; backend startup migrated the schema and imported the dataset; HTTP checks covered health, destination list/detail, register/login/me/logout/token revocation and admin list/create/update/soft-delete; removed all temporary test data | PostgreSQL contains 162 destinations; Alembic is at `20261209_02`; all three containers are running and the backend/frontend return HTTP 200. The frontend build context initially copied host `node_modules` with root ownership; added `frontend/.dockerignore`, rebuilt, and verified the permission fix. Clean shutdown was not tested. |
+| 2026-12-09 | Stitch frontend redesign | Applied the TripSathi Stitch visual system to the shared styles, landing/catalog/detail/auth views; added Stitch hero and destination photography and connected hero search to the existing catalog API; corrected account copy to avoid claiming trip-saving behavior | Frontend tests: 9 passed; ESLint and Vite production build passed; `git diff --check` passed. Desktop/mobile rendering was not visually inspected against the live API. |
+| 2026-12-09 | Email, phone and Google auth backend | Added E.164 phone identifiers, optional email/phone account fields, backward-compatible login identifier parsing, Google ID-token verification/account resolution, Compose client-ID configuration, migration `20261209_03`, API documentation and auth decisions | 52 backend tests passed; Ruff check/format, offline upgrade/downgrade SQL, Compose config and `git diff --check` passed. Live PostgreSQL applied `20261209_03`; HTTP smoke checks passed for register, email login, phone login, `/me` and logout revocation; the temporary account was deleted. Real Google sign-in remains unverified until a web OAuth client ID is configured. |

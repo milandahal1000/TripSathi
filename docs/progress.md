@@ -20,8 +20,9 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Raise the backend dependency download timeout after the Docker build hit uv's 30-second SciPy download timeout; keep uv installation in its own cacheable image layer.
 - [ ] Confirm the rating scale before adding the sixth (`ratings`) table.
 - [ ] Curate numeric daily-cost and visit-minute estimates and direct source metadata; the current CSV has only budget tiers, typical stay days and free-text source notes.
-- [ ] Run the full Docker Compose stack and verify automatic startup migration/import. The Docker socket is installed but this shell requires an unavailable sudo password; live migration/import checks remain pending.
-- [ ] Exercise list/detail, auth and admin endpoints against live PostgreSQL after the student starts the privileged Compose stack.
+- [x] Build and start the full Docker Compose stack; backend startup applied migrations and imported all 162 destination records.
+- [x] Live HTTP smoke-check health, catalog list/detail, registration, login, current-user, logout and token revocation against PostgreSQL; delete the temporary verification account afterward.
+- [x] Live-check administrator destination list/create/update/soft-delete against PostgreSQL and remove temporary test data.
 
 ## Milestones
 
@@ -37,12 +38,13 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Add a forward migration for `users.token_version`, used to revoke tokens at logout.
 - [ ] Add the ratings table after the scale is approved.
 - [x] Configure the backend container to apply migrations and import the bundled CSV before starting the API; startup is idempotent for the checked-in dataset.
-- [ ] Verify clean container startup, live health/readiness, migration and shutdown; record exact commands/results.
+- [x] Verify image builds, clean container startup, database health/readiness, automatic schema migration and catalog import; services are running.
+- [ ] Verify clean shutdown behavior without removing the PostgreSQL data volume.
 
 ### M1 — Accounts and destination browsing (Phase 1)
 
 - [x] FR1 backend: registration, login, current-user and logout routes; Argon2id, 30-minute JWTs, token-version revocation, strict validation, no public role assignment and auth rate limiting.
-- [ ] FR1 live integration: exercise registration/login/logout and token expiry/revocation against PostgreSQL after Docker starts.
+- [x] FR1 live integration: register/login/current-user/logout and verify a revoked token is rejected against PostgreSQL.
 - [x] FR10 backend: admin-only destination list/create/read/update/soft-delete routes; promote the first admin only from the trusted container CLI.
 - [x] Backend destination browsing: paginated searchable list, province/tag/budget-tier filters and active-record detail; responses include provenance and uncertainty metadata.
 - [x] Frontend destination browsing: list/detail views, filters, pagination, loading/empty/error states and honest data-status display.
@@ -52,7 +54,8 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [ ] Curate direct source URLs/licenses and season evidence; the importer labels source-reported best months unverified and leaves unsupported costs/durations unknown.
 - [x] Add backend tests for search/filter query construction, pagination response metadata, CSV validation and import conflict behavior.
 - [x] Add unit tests for auth validation, hashing, token verification/revocation, role checks, rate limits, admin input constraints and database error responses.
-- [ ] Verify auth, admin CRUD and catalog import with live PostgreSQL and HTTP requests.
+- [x] Verify auth, public catalog list/detail and catalog import with live PostgreSQL and HTTP requests.
+- [x] Verify admin destination list/create/update/soft-delete with live PostgreSQL and HTTP requests.
 - [ ] Verify desktop/mobile behavior and keyboard flow against a live catalog API.
 
 ### M2 — Recommendations and explanations
@@ -144,7 +147,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - **No fake destination content:** the landing page uses a CSS illustration and fetches real catalog data from the API. It reports unavailable catalog/API states explicitly and shows cost/duration as unavailable when unknown.
 - **Algorithm restraint:** this scaffold does not train a model or compute recommendations. Later work will implement the proposal's offline TF-IDF index and exact formula, with filters applied before ranking; unresolved baseline and budget semantics remain documented.
 - **Destination catalog import and browse API:** `GET /api/v1/destinations` supports stable pagination, text search and province/tag/budget-tier filters; `GET /api/v1/destinations/{id}` hides inactive records. The PostgreSQL CSV importer validates the 19-column source file, preserves IDs/tags/source notes/status, skips existing IDs by default, and updates only supplied source fields when explicitly requested. Best-month claims are labeled unverified; missing costs, visit durations, source URLs and licenses remain unknown.
-- **Account UI contract:** the frontend calls `POST /auth/register` with display name/email/password, `POST /auth/login` for an access token, `GET /auth/me` with that token, and `POST /auth/logout`. Tokens stay in memory and are cleared on sign-out. These backend routes now exist; live HTTP behavior is pending Docker verification.
+- **Account UI contract:** the frontend calls `POST /auth/register` with display name/email/password, `POST /auth/login` for an access token, `GET /auth/me` with that token, and `POST /auth/logout`. Tokens stay in memory and are cleared on sign-out. The routes were exercised live, including rejection of the revoked token.
 - **Authentication:** passwords are Argon2id-hashed; login errors do not distinguish unknown email from wrong password. HS256 access tokens require a unique 32-byte `JWT_SECRET` and expire after 30 minutes by default. The database token version is checked for every authenticated request; logout increments it, revoking tokens immediately across all devices. Auth attempts are limited to 10 per client IP per minute in this single-process MVP.
 - **Admin bootstrap:** public registration always creates a traveler. Promote an existing account using `python -m app.services.auth.promote_admin EMAIL` from the trusted backend container; admin destination deletion is a soft delete to preserve itinerary references.
 
@@ -171,3 +174,4 @@ This checklist tracks implementation against the repository `agents.md` and the 
 | 2026-12-09 | Account UI | Added registration/login dialog, API error handling, in-memory session token, `/auth/me` lookup and sign-out request | 8 frontend tests passed; lint and production build passed. UI tests mock API responses; live auth checks are pending. |
 | 2026-12-09 | Backend auth and admin API | Added Argon2id/JWT auth, token-version migration, per-IP auth rate limit, safe database error responses, admin destination CRUD and trusted admin promotion CLI | 36 backend tests passed; Ruff and offline Alembic DDL passed. Live Docker migration, CSV import and HTTP checks await sudo Docker access. |
 | 2026-12-09 | Backend Docker bootstrap | Added a container entrypoint that upgrades Alembic to head, imports the checked-in CSV (insert-only by default), then starts Uvicorn; documented the one-command Compose startup | Backend tests: 39 passed; Ruff, frontend tests (8), lint/build, Compose interpolation and offline PostgreSQL DDL passed. Shell syntax passed. Actual image/startup and live PostgreSQL checks remain unverified because this shell cannot access the Docker socket. |
+| 2026-12-09 | Live Docker verification | Built both images and started PostgreSQL, backend and frontend; backend startup migrated the schema and imported the dataset; HTTP checks covered health, destination list/detail, register/login/me/logout/token revocation and admin list/create/update/soft-delete; removed all temporary test data | PostgreSQL contains 162 destinations; Alembic is at `20261209_02`; all three containers are running and the backend/frontend return HTTP 200. The frontend build context initially copied host `node_modules` with root ownership; added `frontend/.dockerignore`, rebuilt, and verified the permission fix. Clean shutdown was not tested. |

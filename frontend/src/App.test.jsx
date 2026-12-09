@@ -71,7 +71,7 @@ describe("TripSathi destination discovery", () => {
       }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("heading", { name: "Find your kind of journey." }),
+      screen.getByRole("heading", { name: "Find your way across all seven provinces of Nepal." }),
     ).toBeTruthy();
     expect(await screen.findByRole("heading", { name: "Ilam Tea Gardens" })).toBeTruthy();
     expect(screen.getByText("Approximate")).toBeTruthy();
@@ -80,6 +80,22 @@ describe("TripSathi destination discovery", () => {
     const requestUrl = new URL(fetchMock.mock.calls[0][0]);
     expect(requestUrl.pathname).toBe("/api/v1/destinations");
     expect(requestUrl.searchParams.get("page_size")).toBe("12");
+  });
+
+  it("sends hero search text to the destination catalog", async () => {
+    const fetchMock = vi.fn(() => jsonResponse(page));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    await screen.findByRole("heading", { name: "Ilam Tea Gardens" });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search Nepal destinations" }), {
+      target: { value: "Pokhara" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(new URL(fetchMock.mock.calls[1][0]).searchParams.get("q")).toBe("Pokhara");
+    expect(screen.getByPlaceholderText("Name, district or province").value).toBe("Pokhara");
   });
 
   it("submits search filters and shows an honest empty state", async () => {
@@ -96,7 +112,7 @@ describe("TripSathi destination discovery", () => {
     fireEvent.change(screen.getByLabelText("Interest tag"), {
       target: { value: "nature" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /search catalog/i }));
+    fireEvent.click(screen.getByRole("button", { name: /apply filters/i }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     const requestUrl = new URL(fetchMock.mock.calls[1][0]);

@@ -107,8 +107,8 @@ export default function AuthDialog({ onAuthenticated, onClose }) {
         <h2 id="auth-title">{registering ? "Create your account." : "Welcome back."}</h2>
         <p className="auth-intro">
           {registering
-            ? "Save your trips and keep your planning together."
-            : "Sign in to continue planning your journey."}
+            ? "Create an account to get started with TripSathi."
+            : "Sign in to continue to TripSathi."}
         </p>
 
         {notice && <p className="auth-notice" role="status">{notice}</p>}

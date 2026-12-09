@@ -796,6 +796,11 @@ a:focus-visible {
   font-weight: 700;
 }
 
+.auth-field-group {
+  display: grid;
+  gap: 7px;
+}
+
 .auth-form input {
   width: 100%;
   min-height: 44px;
@@ -806,6 +811,12 @@ a:focus-visible {
   background: white;
   font: inherit;
   font-size: 13px;
+}
+
+.auth-field-hint {
+  color: var(--color-muted);
+  font-size: 10px;
+  font-weight: 400;
 }
 
 .auth-form input:focus-visible,

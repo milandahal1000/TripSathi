@@ -138,16 +138,26 @@ export default function AuthDialog({ onAuthenticated, onClose }) {
               value={email}
             />
           </label>
-          <label>
-            Password
-            <input
-              autoComplete={registering ? "new-password" : "current-password"}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-              type="password"
-              value={password}
-            />
-          </label>
+          <div className="auth-field-group">
+            <label>
+              Password
+              <input
+                aria-describedby={registering ? "password-hint" : undefined}
+                autoComplete={registering ? "new-password" : "current-password"}
+                maxLength={128}
+                minLength={registering ? 12 : undefined}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+                type="password"
+                value={password}
+              />
+            </label>
+            {registering && (
+              <span className="auth-field-hint" id="password-hint">
+                At least 12 characters.
+              </span>
+            )}
+          </div>
           <button className="primary-action auth-submit" disabled={submitting} type="submit">
             {submitting
               ? "Please wait…"

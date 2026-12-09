@@ -56,6 +56,8 @@ def test_itinerary_items_keep_cost_and_time_snapshots() -> None:
 
 
 def test_user_email_and_role_constraints_are_registered() -> None:
+    assert User.__table__.columns.token_version.server_default.arg == "0"
+    assert not User.__table__.columns.token_version.nullable
     assert User.__table__.columns.email.unique is None
     assert any(
         constraint.name == "uq_users_email" for constraint in User.__table__.constraints

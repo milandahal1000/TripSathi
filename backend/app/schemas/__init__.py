@@ -39,6 +39,7 @@ class DestinationRead(BaseModel):
     data_status: str
     verified_fields: list[str]
     notes: str | None
+    is_active: bool
     updated_at: datetime
 
 

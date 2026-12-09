@@ -10,9 +10,11 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Confirm Docker Engine 29.10.1 and Docker Compose 5.8.1 are installed. The student supplied successful `sudo docker info` output; this agent's shell cannot access `/var/run/docker.sock` without sudo.
 - [x] Scaffold pinned React/Vite/Tailwind and FastAPI/SQLAlchemy/Alembic dependency environments; lockfiles are present.
 - [x] Add an honest responsive landing shell and versioned database health endpoint with tests.
-- [ ] Restore/locate the destination dataset. No `data/` directory or CSV exists in the current checkout, although the proposal requires curated destination data.
+- [x] Confirm `data/destinations.csv` exists with 162 records and the expected 19 columns.
 - [x] Obtain a verified temporary Node.js 24.23.0 LTS runtime in `/tmp` for frontend checks. It is not a system installation.
-- [ ] Reconcile the ERD with implementation fields before creating production migrations.
+- [x] Reconcile destination/user/itinerary metadata against the proposal ERD and the suggested extensions in `agents.md`.
+- [ ] Confirm the rating scale before adding the sixth (`ratings`) table.
+- [ ] Curate numeric daily-cost and visit-minute estimates and direct source metadata; the current CSV has only budget tiers, typical stay days and free-text source notes.
 - [ ] Run the full Docker Compose stack. The Docker daemon works under the student's `sudo` account, but this agent's shell cannot access its socket.
 
 ## Milestones
@@ -25,7 +27,8 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Add PostgreSQL service, persistent volume and health check; Compose syntax is validated.
 - [x] Add environment-based configuration and `.env.example`; keep real secrets out of Git.
 - [x] Add backend and frontend container definitions and Docker Compose wiring; Compose syntax is validated.
-- [ ] Add database migration environment and initial schema only after ERD reconciliation.
+- [x] Add the initial migration for users, destinations, destination months, itineraries and itinerary items; include the confirmed metadata fields.
+- [ ] Add the ratings table after the scale is approved.
 - [ ] Verify clean container startup, live health/readiness, migration and shutdown; record exact commands/results.
 
 ### M1 — Accounts and destination browsing (Phase 1)
@@ -103,7 +106,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 
 ## Decisions and blockers before dependent features
 
-1. **Schema/data mismatch:** the proposal ERD has six tables (`users`, `destinations`, `destination_months`, `itineraries`, `itineraryItems`, `ratings`). `agents.md` provides suggested extensions (coordinates, tags, source metadata, estimated costs, durations and historical cost snapshots). Confirm the approved fields against the source ERD before migrations. The dataset used in earlier conversation is absent from this checkout; do not recreate or invent it.
+1. **Schema/data reconciliation:** the proposal ERD's names are retained (`users`, `destinations`, `destination_months`, `itineraries`, `itinerary_items`); the user approved including the suggested metadata (coordinates, tags, source metadata, nullable estimated costs/durations, and historical itinerary-item snapshots). The ratings table is still pending a scale decision. The current CSV has 162 records but lacks numeric daily costs, visit minutes, direct source URLs/licenses and per-month source evidence; keep these values unknown until curated.
 2. **Budget meaning:** the proposal compares estimated daily cost × trip days with the traveler's budget, while `agents.md` describes a budget range and says the upper bound is the cap. Confirm whether the entered amount is total-trip or daily budget before implementing filters.
 3. **Season evidence:** proposal source is still `[cited source]`; agree on trustworthy source URLs and month-to-season mapping. Missing suitability must not be treated as suitable.
 4. **Baseline:** proposal leaves the ranking rule as `[define baseline rule]`. `agents.md` suggests distinct matching-tag overlap; confirm before freezing evaluation.
@@ -118,8 +121,11 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - **Three-tier modular monolith:** the browser calls the versioned FastAPI REST API, and only the API connects to PostgreSQL. Keeping the four project modules in one backend makes deployment simple while preserving service boundaries for explanation and testing.
 - **Health check:** `GET /api/v1/health` runs `SELECT 1` and returns 503 with a generic response if PostgreSQL is unavailable. This tests the dependency the host actually needs and keeps database error details in server logs only.
 - **Database sessions:** SQLAlchemy sessions are request-scoped and always closed. The engine uses `pool_pre_ping` to detect stale connections before using them.
-- **Migration restraint:** the migration environment exists, but no tables are generated yet. The proposal ERD and suggested extended fields are not identical; choosing fields before reconciliation could silently change the approved design.
-- **No fake destination content:** the landing page uses a CSS illustration and an explicit catalogue-preparation state. It does not invent destinations or display pretend recommendations while the current checkout has no dataset.
+- **Schema reconciliation:** use the proposal's six conceptual entities and table names; add the user's approved metadata extensions. Destination IDs remain strings such as `D001`, matching the CSV. Ratings are deferred until their scale is confirmed.
+- **Unknown values:** cost, visit duration and season evidence are nullable or explicitly `unknown`. This prevents missing data from being treated as free, zero-duration or in-season.
+- **Provenance and historical plans:** destination and month rows can record source references, URLs, retrieval dates and license/evidence notes. Itinerary items keep visit, travel and cost snapshots so later catalog edits do not rewrite an already saved plan.
+- **Data types and deletion:** NPR amounts use `NUMERIC(12,2)` rather than binary floating point. Destinations have an `is_active` soft-delete flag; itinerary references restrict hard deletion.
+- **No fake destination content:** the landing page uses a CSS illustration and an explicit catalogue-preparation state. The 162-row CSV is available, but results stay absent until a provenance-aware import and browse API are implemented.
 - **Algorithm restraint:** this scaffold does not train a model or compute recommendations. Later work will implement the proposal's offline TF-IDF index and exact formula, with filters applied before ranking; unresolved baseline and budget semantics remain documented.
 
 ## Work log
@@ -136,3 +142,5 @@ This checklist tracks implementation against the repository `agents.md` and the 
 | 2026-12-09 | Test issue and retest | `uv run pytest` and `npm run test` during iteration | FastAPI test-client calls hung in this environment, so backend verification uses direct route-function tests plus OpenAPI registration. The first frontend assertion exposed split heading whitespace and duplicate logos; both were corrected and the final suite passed. Live HTTP integration remains pending. |
 | 2026-12-09 | Runtime hardening | Reviewed backend and frontend Dockerfiles | API container runs as a dedicated non-root user; frontend container uses the Node image's non-root `node` user. Image builds remain unverified until Compose can run. |
 | 2026-12-09 | Final scaffold checks | `docker compose --env-file .env.example config --quiet`; `uv lock --check`; `git diff --check` | Compose interpolation, backend lockfile consistency and tracked-file whitespace checks passed. Node archive checksum matched official SHA-256 `2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369`. |
+| 2026-12-09 | Schema metadata extension | `data/destinations.csv` header/row check; added SQLAlchemy models and initial Alembic revision | Retained string destination IDs and supplied fields; added provenance, location, estimate, season, soft-delete and snapshot fields. Ratings scale and unsupported CSV estimates remain pending. |
+| 2026-12-09 | Schema milestone verification | `uv run pytest`; Ruff checks; `uv run alembic upgrade head --sql` (from `backend/`) | 8 tests passed; lint and formatting passed after import fixes; Alembic emitted PostgreSQL DDL offline. No live migration was run because the agent cannot access Docker. |

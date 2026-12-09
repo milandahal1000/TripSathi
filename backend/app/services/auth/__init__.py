@@ -1,1 +1,1 @@
-"""Account and authentication services."""
+"""Account services."""

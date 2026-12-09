@@ -9,14 +9,15 @@ RUN groupadd --system tripsathi \
     && useradd --system --gid tripsathi --create-home tripsathi
 
 COPY pyproject.toml uv.lock ./
-RUN pip install --no-cache-dir uv==0.13.10 \
-    && uv sync --frozen --no-dev \
+RUN pip install --no-cache-dir uv==0.13.10
+RUN UV_HTTP_TIMEOUT=600 uv sync --frozen --no-dev \
     && chown -R tripsathi:tripsathi /app
 
 COPY --chown=tripsathi:tripsathi app ./app
 COPY --chown=tripsathi:tripsathi alembic.ini ./alembic.ini
 COPY --chown=tripsathi:tripsathi alembic ./alembic
+COPY --chown=tripsathi:tripsathi entrypoint.sh ./entrypoint.sh
 
 EXPOSE 8000
 USER tripsathi
-CMD ["/app/.venv/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

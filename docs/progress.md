@@ -15,6 +15,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Reconcile destination/user/itinerary metadata against the proposal ERD and the suggested extensions in `agents.md`.
 - [x] Start M1 backend catalog work on dedicated branch `feature/destination-catalog`.
 - [x] Add public destination list/detail API, a validated CSV import command and frontend catalog views; automated checks pass.
+- [x] Raise the backend dependency download timeout after the Docker build hit uv's 30-second SciPy download timeout; keep uv installation in its own cacheable image layer.
 - [ ] Confirm the rating scale before adding the sixth (`ratings`) table.
 - [ ] Curate numeric daily-cost and visit-minute estimates and direct source metadata; the current CSV has only budget tiers, typical stay days and free-text source notes.
 - [ ] Run the full Docker Compose stack. The Docker daemon works under the student's `sudo` account, but this agent's shell cannot access its socket.
@@ -155,3 +156,4 @@ This checklist tracks implementation against the repository `agents.md` and the 
 | 2026-12-09 | M1 destination catalog backend | Added searchable/filterable list and detail endpoints, typed response schemas, and PostgreSQL upsert importer for `data/destinations.csv`; Compose mounts source data read-only and README documents migration/import commands | Implemented on `feature/destination-catalog`; frontend and live database verification remain pending. |
 | 2026-12-09 | Destination catalog verification | `uv run pytest`; Ruff check/format; `docker compose config --quiet`; `uv run alembic upgrade head --sql`; `git diff --check` | 20 backend tests passed; lint, formatting, Compose interpolation and offline PostgreSQL DDL passed. Parser validated 162 records; not imported into a live database. |
 | 2026-12-09 | Destination browsing UI | `npm run test`; `npm run lint`; `npm run build` (from `frontend/`) | 4 frontend tests passed; lint and production build passed. The UI fetches real API results and includes list/detail, filters, pagination, provenance and loading/empty/error states; live API integration remains pending. |
+| 2026-12-09 | Backend image download timeout fix | Docker build log showed `scipy==1.18.1` timing out at uv's default 30 seconds; separated uv installation into a cacheable Docker layer and set `UV_HTTP_TIMEOUT=600` for dependency sync | Dockerfile change is ready for retry; this environment cannot run the Docker daemon build. |

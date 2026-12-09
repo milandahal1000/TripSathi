@@ -9,8 +9,8 @@ RUN groupadd --system tripsathi \
     && useradd --system --gid tripsathi --create-home tripsathi
 
 COPY pyproject.toml uv.lock ./
-RUN pip install --no-cache-dir uv==0.13.10 \
-    && uv sync --frozen --no-dev \
+RUN pip install --no-cache-dir uv==0.13.10
+RUN UV_HTTP_TIMEOUT=600 uv sync --frozen --no-dev \
     && chown -R tripsathi:tripsathi /app
 
 COPY --chown=tripsathi:tripsathi app ./app

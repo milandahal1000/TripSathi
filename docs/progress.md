@@ -24,6 +24,10 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Build and start the full Docker Compose stack; backend startup applied migrations and imported all 162 destination records.
 - [x] Live HTTP smoke-check health, catalog list/detail, registration, login, current-user, logout and token revocation against PostgreSQL; delete the temporary verification account afterward.
 - [x] Live-check administrator destination list/create/update/soft-delete against PostgreSQL and remove temporary test data.
+- [x] Finish the administrator catalog screens, extend phone/Google sign-in UI, and cover their primary flows with frontend tests.
+- [x] Rebuild and restart the Compose application; verify API health, all 162 imported destinations, frontend HTTP 200, and database-volume persistence after a PostgreSQL restart.
+- [ ] Configure a real Google web OAuth client and complete a real Google sign-in.
+- [ ] Review the rendered application at desktop and mobile widths in a browser. Keyboard behavior is covered by frontend tests; visual browser review is still outstanding.
 
 ## Milestones
 
@@ -54,14 +58,16 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Frontend destination browsing: list/detail views, filters, pagination, loading/empty/error states and honest data-status display.
 - [x] Frontend registration/login/sign-out dialog with server errors, loading state, keyboard dismissal and in-memory token handling.
 - [x] Restyle the landing page, destination catalog, detail view and auth dialog from the TripSathi Stitch design using its supplied palette, typography, photography, spacing and responsive card/filter layout.
-- [ ] Admin destination management screens.
+- [x] Admin destination management screens for listing, creating, editing and soft-deactivating records; route is only rendered for an administrator session.
 - [x] Add a CSV import command with header/value validation, duplicate-ID rejection, provenance retention and insert-only upsert by default.
 - [ ] Curate direct source URLs/licenses and season evidence; the importer labels source-reported best months unverified and leaves unsupported costs/durations unknown.
 - [x] Add backend tests for search/filter query construction, pagination response metadata, CSV validation and import conflict behavior.
 - [x] Add unit tests for auth validation, hashing, token verification/revocation, role checks, rate limits, admin input constraints and database error responses.
 - [x] Verify auth, public catalog list/detail and catalog import with live PostgreSQL and HTTP requests.
 - [x] Verify admin destination list/create/update/soft-delete with live PostgreSQL and HTTP requests.
-- [ ] Verify desktop/mobile behavior and keyboard flow against a live catalog API.
+- [x] Verify admin catalog API access is rejected without authentication; frontend tests cover phone-only registration/login, Google credential handoff, admin create flow and account-dialog keyboard dismissal.
+- [x] Rebuild the Compose stack; health and catalog API returned successfully with 162 destinations after PostgreSQL restart, confirming the mounted database volume preserved imported records.
+- [ ] Visually review desktop/mobile layouts in a browser against the live catalog; no browser automation/runtime is installed in this environment.
 
 ### M2 — Recommendations and explanations
 
@@ -108,8 +114,8 @@ This checklist tracks implementation against the repository `agents.md` and the 
 
 | Requirement | Acceptance evidence | Status |
 |---|---|---|
-| Destination browsing | paginated search/list/detail/filter tests; frontend loading/error states and live DB exercise | In progress (backend implemented; live DB and UI pending) |
-| FR1 — secure register/login/logout | API and UI integration tests; password hash and logout/revocation behavior verified | Not started |
+| Destination browsing | paginated search/list/detail/filter tests; frontend loading/error states; live catalog returned 162 records after database restart | Implemented and live verified; visual browser review pending |
+| FR1 — secure register/login/logout | API and UI tests; password hash and logout/revocation behavior; email/phone login and Google credential flow | Implemented; email/phone verified against live PostgreSQL, Google awaits configured client ID |
 | FR2 — budget, days, month, interests | Validated profile schema and frontend form tests | Not started |
 | FR3 — filtered TF-IDF cosine ranking | Formula-level and ranking tests against proposal examples | Not started |
 | FR4 — season mapping and exclusion | Month-map tests; unsuitable destinations absent after relaxation | Not started |
@@ -118,11 +124,11 @@ This checklist tracks implementation against the repository `agents.md` and the 
 | FR7 — daily assignment, cost and time constraints | Planner tests plus exhaustive comparison on small fixtures | Not started |
 | FR8 — save/view/delete itineraries (Should) | PostgreSQL integration tests, including cross-user denial | Not started |
 | FR9 — persist recommendation ratings (Should) | Rating validation, ownership and persistence tests | Not started |
-| FR10 — admin destination CRUD | Role-protected CRUD integration tests and index refresh evidence | Not started |
+| FR10 — admin destination CRUD | Role-protected CRUD tests; live PostgreSQL CRUD; admin frontend create-flow and role-gated route tests | Implemented and API verified; rendered admin screen needs browser review |
 | FR11 — admin evaluation view (Could) | Real evaluation results only; defer until Must items are complete | Deferred |
 | NFR1 — under 3 seconds | Reproducible latency report with p95 and test conditions | Not started |
 | NFR2 — security | Auth/input/role/ownership/security tests; production HTTPS and secrets configuration | Not started |
-| NFR3 — usability | Desktop/mobile and keyboard/accessibility review | Not started |
+| NFR3 — usability | Automated keyboard/dialog coverage; desktop/mobile browser review | In progress (keyboard tests pass; visual browser review pending) |
 | NFR4 — reliability | Controlled validation, DB, index and provider failure tests | Not started |
 | NFR5 — maintainability | Modular code, tests, conventional commits and CI evidence | Not started |
 | NFR6 — portability | Container startup, migrations, persistent volume and deployment guide | Not started |
@@ -152,7 +158,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - **No fake destination content:** the landing page uses a CSS illustration and fetches real catalog data from the API. It reports unavailable catalog/API states explicitly and shows cost/duration as unavailable when unknown.
 - **Algorithm restraint:** this scaffold does not train a model or compute recommendations. Later work will implement the proposal's offline TF-IDF index and exact formula, with filters applied before ranking; unresolved baseline and budget semantics remain documented.
 - **Destination catalog import and browse API:** `GET /api/v1/destinations` supports stable pagination, text search and province/tag/budget-tier filters; `GET /api/v1/destinations/{id}` hides inactive records. The PostgreSQL CSV importer validates the 19-column source file, preserves IDs/tags/source notes/status, skips existing IDs by default, and updates only supplied source fields when explicitly requested. Best-month claims are labeled unverified; missing costs, visit durations, source URLs and licenses remain unknown.
-- **Account API contract:** `POST /auth/register` accepts display name, password and email and/or E.164 `phone_number`; `POST /auth/login` accepts an `identifier` (email or phone) and password, while retaining the legacy `email` field. `POST /auth/google` accepts a Google Identity Services `credential`. The current frontend remains email-only and must be updated separately to expose phone and Google controls.
+- **Account API contract:** `POST /auth/register` accepts display name, password and email and/or E.164 `phone_number`; `POST /auth/login` accepts an `identifier` (email or phone) and password, while retaining the legacy `email` field. `POST /auth/google` accepts a Google Identity Services `credential`. The frontend exposes email/phone registration and login and conditionally displays the Google Identity Services button when `VITE_GOOGLE_CLIENT_ID` is configured.
 - **Authentication:** passwords are Argon2id-hashed; local login errors do not distinguish unknown email/phone from a wrong password. HS256 access tokens require a unique 32-byte `JWT_SECRET` and expire after 30 minutes by default. The database token version is checked for every authenticated request; logout increments it, revoking tokens immediately across all devices. Auth attempts are limited to 10 per client IP per minute in this single-process MVP. Phone ownership is not SMS-verified because no provider is configured.
 - **Google authentication:** the server validates the RS256 signature, issuer, audience and expiry with Google's rotating JWKS; Google `sub` is the unique federated identifier. `GOOGLE_CLIENT_ID` configures the accepted web client. First sign-in creates a passwordless account; only Gmail or Workspace identities can automatically link to an existing email account.
 - **Admin bootstrap:** public registration always creates a traveler. Promote an existing account by email or E.164 phone using `python -m app.services.auth.promote_admin ACCOUNT_IDENTIFIER` from the trusted backend container; admin destination deletion is a soft delete to preserve itinerary references.
@@ -183,3 +189,4 @@ This checklist tracks implementation against the repository `agents.md` and the 
 | 2026-12-09 | Live Docker verification | Built both images and started PostgreSQL, backend and frontend; backend startup migrated the schema and imported the dataset; HTTP checks covered health, destination list/detail, register/login/me/logout/token revocation and admin list/create/update/soft-delete; removed all temporary test data | PostgreSQL contains 162 destinations; Alembic is at `20261209_02`; all three containers are running and the backend/frontend return HTTP 200. The frontend build context initially copied host `node_modules` with root ownership; added `frontend/.dockerignore`, rebuilt, and verified the permission fix. Clean shutdown was not tested. |
 | 2026-12-09 | Stitch frontend redesign | Applied the TripSathi Stitch visual system to the shared styles, landing/catalog/detail/auth views; added Stitch hero and destination photography and connected hero search to the existing catalog API; corrected account copy to avoid claiming trip-saving behavior | Frontend tests: 9 passed; ESLint and Vite production build passed; `git diff --check` passed. Desktop/mobile rendering was not visually inspected against the live API. |
 | 2026-12-09 | Email, phone and Google auth backend | Added E.164 phone identifiers, optional email/phone account fields, backward-compatible login identifier parsing, Google ID-token verification/account resolution, Compose client-ID configuration, migration `20261209_03`, API documentation and auth decisions | 52 backend tests passed; Ruff check/format, offline upgrade/downgrade SQL, Compose config and `git diff --check` passed. Live PostgreSQL applied `20261209_03`; HTTP smoke checks passed for register, email login, phone login, `/me` and logout revocation; the temporary account was deleted. Real Google sign-in remains unverified until a web OAuth client ID is configured. |
+| 2026-12-09 | Phase 1 frontend completion and live stack retest | Added admin destination list/create/edit/deactivate screens, role-gated `#admin` route, phone registration/login fields, conditional Google Identity Services button and auth API handoff; fixed phone-only registration switching into login | Frontend: 13 tests passed, ESLint and Vite production build passed. Backend: 52 tests, Ruff and formatting passed. Rebuilt Compose services; database/backend healthy, frontend and API returned HTTP 200, catalog total remained 162 after PostgreSQL restart, and unauthenticated admin list returned 401. UI Google handoff uses a mocked credential; real Google OAuth and browser-based responsive visual review remain pending. |

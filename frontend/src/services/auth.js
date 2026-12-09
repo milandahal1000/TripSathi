@@ -38,3 +38,7 @@ export function getCurrentUser(token) {
 export function logoutAccount(token) {
   return requestAuth("logout", { method: "POST", token });
 }
+
+export function googleLogin(credential) {
+  return requestAuth("google", { method: "POST", body: { credential } });
+}

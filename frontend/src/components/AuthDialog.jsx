@@ -2,14 +2,18 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   getCurrentUser,
+  googleLogin,
   loginAccount,
   registerAccount,
 } from "../services/auth.js";
+
+import GoogleSignIn from "./GoogleSignIn.jsx";
 
 export default function AuthDialog({ onAuthenticated, onClose }) {
   const [mode, setMode] = useState("login");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -32,22 +36,29 @@ export default function AuthDialog({ onAuthenticated, onClose }) {
     };
   }, []);
 
-  async function submit(event) {
-    event.preventDefault();
+  async function authenticate(credential) {
+    if (submittingRef.current) return;
     setError("");
     setNotice("");
     submittingRef.current = true;
     setSubmitting(true);
     try {
-      if (mode === "register") {
-        await registerAccount({ display_name: displayName.trim(), email, password });
+      if (!credential && mode === "register") {
+        await registerAccount({
+          display_name: displayName.trim(), password,
+          ...(email.trim() && { email: email.trim() }),
+          ...(phone.trim() && { phone_number: phone.trim() }),
+        });
+        setEmail(email.trim() || phone.trim());
         setMode("login");
         setPassword("");
         setNotice("Account created. Sign in with your new details.");
         return;
       }
 
-      const credentials = await loginAccount({ email, password });
+      const credentials = credential
+        ? await googleLogin(credential)
+        : await loginAccount({ identifier: email.trim(), password });
       if (!credentials?.access_token) {
         throw new Error("The account service did not return a sign-in token.");
       }
@@ -79,7 +90,7 @@ export default function AuthDialog({ onAuthenticated, onClose }) {
         onKeyDown={(event) => {
           if (event.key === "Tab") {
             const controls = event.currentTarget.querySelectorAll(
-              'a[href], button:not([disabled]), input:not([disabled])',
+              'a[href], button:not([disabled]), input:not([disabled]), iframe',
             );
             const first = controls[0];
             const last = controls[controls.length - 1];
@@ -114,7 +125,7 @@ export default function AuthDialog({ onAuthenticated, onClose }) {
         {notice && <p className="auth-notice" role="status">{notice}</p>}
         {error && <p className="auth-error" role="alert">{error}</p>}
 
-        <form className="auth-form" onSubmit={submit}>
+        <form className="auth-form" onSubmit={(event) => { event.preventDefault(); authenticate(); }}>
           {registering && (
             <label>
               Name
@@ -128,16 +139,23 @@ export default function AuthDialog({ onAuthenticated, onClose }) {
             </label>
           )}
           <label>
-            Email address
+            {registering ? "Email address" : "Email or phone number"}
             <input
-              autoComplete="email"
+              autoComplete={registering ? "email" : "username"}
               maxLength={320}
               onChange={(event) => setEmail(event.target.value)}
-              required
-              type="email"
+              required={!registering || !phone.trim()}
+              type={registering ? "email" : "text"}
               value={email}
             />
           </label>
+          {registering && <label>
+            Phone number
+            <input type="tel" autoComplete="tel" value={phone} required={!email.trim()}
+              pattern="[+][1-9][0-9]{7,14}" placeholder="+977…"
+              onChange={(event) => setPhone(event.target.value)} />
+            <span className="auth-field-hint">Enter an email, an international phone number, or both.</span>
+          </label>}
           <div className="auth-field-group">
             <label>
               Password
@@ -167,12 +185,17 @@ export default function AuthDialog({ onAuthenticated, onClose }) {
           </button>
         </form>
 
+        {import.meta.env.VITE_GOOGLE_CLIENT_ID &&
+          <GoogleSignIn clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID} onCredential={authenticate} />}
         <p className="auth-switch">
           {registering ? "Already have an account?" : "New to TripSathi?"}{" "}
           <button
             disabled={submitting}
             onClick={() => {
               setMode(registering ? "login" : "register");
+              setPassword("");
+              if (registering && !email.trim() && phone.trim()) setEmail(phone.trim());
+              if (!registering && email.startsWith("+")) { setPhone(email); setEmail(""); }
               setError("");
               setNotice("");
             }}

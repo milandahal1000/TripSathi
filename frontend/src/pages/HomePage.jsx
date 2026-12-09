@@ -49,6 +49,7 @@ export default function HomePage({ notice, onSignIn, onSignOut, session }) {
           <div className="header-account">
             {session ? (
               <>
+                {session.user.role === "admin" && <a className="header-auth-action" href="#admin">Manage catalog</a>}
                 <span className="account-greeting">Hi, {session.user.display_name}</span>
                 <button className="header-auth-action" onClick={onSignOut} type="button">
                   Sign out

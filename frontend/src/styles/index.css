@@ -267,3 +267,21 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
 }
+
+.admin-main { margin-block: 24px; }
+.admin-main h1, .admin-main h2, .admin-fields legend { font-family: var(--font-display); color: var(--color-forest); font-weight: 600; }
+.admin-main h1 { font-size: clamp(28px, 4vw, 44px); line-height: 1.15; }
+.admin-main h2 { font-size: 23px; }
+.admin-records { padding: 0; list-style: none; }
+.admin-records li, .admin-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.admin-records li { justify-content: space-between; padding: 16px; border-bottom: 1px solid var(--color-border); background: white; overflow-wrap: anywhere; }
+.admin-records p, .admin-main .catalog-result-count { margin-block: 8px; color: var(--color-muted); font-size: 13px; }
+.admin-main .section-heading { margin-bottom: 20px; }
+.admin-actions button:not(.primary-action) { min-height: 40px; padding: 6px 12px; border: 1px solid var(--color-border); border-radius: 10px; color: var(--color-forest); }
+.admin-main button:disabled { opacity: .55; }
+.admin-editor { grid-template-columns: 1fr; }
+.admin-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 15px; margin-top: 18px; }
+.admin-fields legend { padding-bottom: 8px; }
+.admin-editor textarea { padding: 10px; background: var(--color-well); border: 1px solid var(--color-border); border-radius: 12px; font: inherit; }
+.admin-editor textarea:focus-visible { outline: 3px solid #ff8843; outline-offset: 3px; }
+@media (max-width: 700px) { .header-account .account-greeting { display: none; } }

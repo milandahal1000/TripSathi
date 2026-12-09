@@ -7,10 +7,10 @@ export const apiBaseUrl = (
 async function readResponse(response) {
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    const message =
-      typeof payload?.detail === "string"
-        ? payload.detail
-        : "The destination service returned an error.";
+    const detail = payload?.detail;
+    const message = Array.isArray(detail)
+      ? detail.map(({ loc, msg }) => `${loc.slice(1).join(".")}: ${msg}`).join(" ")
+      : (typeof detail === "string" ? detail : "The destination service returned an error.");
     throw new Error(message);
   }
   return payload;
@@ -38,5 +38,19 @@ export async function getDestination(destinationId, signal) {
     `${apiBaseUrl}/destinations/${encodeURIComponent(destinationId)}`,
     { signal },
   );
+  return readResponse(response);
+}
+
+export async function adminDestinations(token, path, { method = "GET", body, signal } = {}) {
+  const response = await fetch(`${apiBaseUrl}/admin/destinations${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(body && { "Content-Type": "application/json" }),
+    },
+    ...(body && { body: JSON.stringify(body) }),
+    signal,
+  });
+  if (response.status === 204) return null;
   return readResponse(response);
 }

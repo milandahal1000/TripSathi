@@ -1,6 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("./components/GoogleSignIn.jsx", () => ({
+  default: ({ onCredential }) => (
+    <button onClick={() => onCredential("mock-google-id-token")}>Mock Google sign-in</button>
+  ),
+}));
+
 import App from "./App.jsx";
 
 const destination = {
@@ -57,6 +63,8 @@ function jsonResponse(payload, ok = true) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  window.location.hash = "";
 });
 
 describe("TripSathi destination discovery", () => {
@@ -153,7 +161,7 @@ describe("TripSathi destination discovery", () => {
   it("registers, signs in, and signs out through the account API", async () => {
     const fetchMock = vi.fn((url) => {
       const path = new URL(url).pathname;
-      if (path.endsWith("/destinations")) return jsonResponse(emptyPage);
+      if (path === "/api/v1/destinations") return jsonResponse(emptyPage);
       if (path.endsWith("/auth/login")) {
         return jsonResponse({ access_token: "temporary-token", token_type: "bearer" });
       }
@@ -172,7 +180,7 @@ describe("TripSathi destination discovery", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     const dialog = screen.getByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("Email address"), {
+    fireEvent.change(within(dialog).getByLabelText("Email or phone number"), {
       target: { value: "milan@example.com" },
     });
     fireEvent.change(within(dialog).getByLabelText("Password"), {
@@ -223,7 +231,146 @@ describe("TripSathi destination discovery", () => {
       email: "milan@example.com",
       password: "secure-password",
     });
-    expect(within(dialog).getByLabelText("Email address")).toBeTruthy();
+    expect(within(dialog).getByLabelText("Email or phone number")).toBeTruthy();
+  });
+
+  it("registers with phone only and carries it into phone sign-in", async () => {
+    const fetchMock = vi.fn((url) => {
+      const path = new URL(url).pathname;
+      if (path === "/api/v1/destinations") return jsonResponse(emptyPage);
+      if (path.endsWith("/auth/register")) return jsonResponse({ id: 9 });
+      if (path.endsWith("/auth/login")) return jsonResponse({ access_token: "phone-token" });
+      if (path.endsWith("/auth/me")) {
+        return jsonResponse({ id: 9, display_name: "Milan", phone_number: "+9779812345678", role: "user" });
+      }
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create an account" }));
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Milan" } });
+    fireEvent.change(within(dialog).getByPlaceholderText("+977…"), { target: { value: "+9779812345678" } });
+    fireEvent.change(within(dialog).getByLabelText("Password"), { target: { value: "secure-password" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create account" }));
+
+    expect(await screen.findByText("Account created. Sign in with your new details.")).toBeTruthy();
+    const registerCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/auth/register"));
+    expect(JSON.parse(registerCall[1].body)).toEqual({
+      display_name: "Milan", phone_number: "+9779812345678", password: "secure-password",
+    });
+    expect(within(dialog).getByLabelText("Email or phone number").value).toBe("+9779812345678");
+    fireEvent.change(within(dialog).getByLabelText("Password"), { target: { value: "secure-password" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("Hi, Milan")).toBeTruthy();
+    const loginCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/auth/login"));
+    expect(JSON.parse(loginCall[1].body)).toEqual({ identifier: "+9779812345678", password: "secure-password" });
+  });
+
+  it("signs in with the Google credential returned by the identity button", async () => {
+    vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "test-web-client");
+    const fetchMock = vi.fn((url) => {
+      const path = new URL(url).pathname;
+      if (path.endsWith("/destinations")) return jsonResponse(emptyPage);
+      if (path.endsWith("/auth/google")) return jsonResponse({ access_token: "google-token" });
+      if (path.endsWith("/auth/me")) return jsonResponse({ id: 10, display_name: "Milan", role: "user" });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Mock Google sign-in" }));
+    expect(await screen.findByText("Hi, Milan")).toBeTruthy();
+    const googleCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/auth/google"));
+    expect(JSON.parse(googleCall[1].body)).toEqual({ credential: "mock-google-id-token" });
+  });
+
+  it("lets an administrator create catalog entries in the admin screen", async () => {
+    let catalogItem = null;
+    const fetchMock = vi.fn((url, options = {}) => {
+      const path = new URL(url).pathname;
+      if (path === "/api/v1/destinations") return jsonResponse(emptyPage);
+      if (path.endsWith("/auth/login")) return jsonResponse({ access_token: "admin-token" });
+      if (path.endsWith("/auth/me")) return jsonResponse({ id: 1, display_name: "Admin", role: "admin" });
+      if (path.endsWith("/admin/destinations") && options.method === "POST") {
+        catalogItem = { id: "D900", name_en: "Test Lake", province: "Gandaki", is_active: true };
+        return jsonResponse(catalogItem);
+      }
+      if (path.endsWith("/admin/destinations/D900") && options.method === "PATCH") {
+        catalogItem = { ...catalogItem, ...JSON.parse(options.body) };
+        return jsonResponse(catalogItem);
+      }
+      if (path.endsWith("/admin/destinations/D900") && options.method === "DELETE") {
+        catalogItem = { ...catalogItem, is_active: false };
+        return { status: 204, ok: true };
+      }
+      if (path.endsWith("/admin/destinations")) {
+        return jsonResponse({ items: catalogItem ? [catalogItem] : [], total: catalogItem ? 1 : 0, total_pages: catalogItem ? 1 : 0 });
+      }
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    window.location.hash = "#admin";
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Email or phone number"), { target: { value: "admin@example.com" } });
+    fireEvent.change(within(dialog).getByLabelText("Password"), { target: { value: "secure-password" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Sign in" }));
+
+    expect(await screen.findByRole("heading", { name: "Manage destinations" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add destination" }));
+    const form = screen.getByRole("heading", { name: "Add destination" }).closest("form");
+    fireEvent.change(within(form).getByLabelText("Destination ID"), { target: { value: "D900" } });
+    fireEvent.change(within(form).getByLabelText("English name"), { target: { value: "Test Lake" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save destination" }));
+
+    expect(await screen.findByText("Saved Test Lake (D900).")).toBeTruthy();
+    const createCall = fetchMock.mock.calls.find(([url, options]) =>
+      new URL(url).pathname === "/api/v1/admin/destinations" && options.method === "POST",
+    );
+    expect(new URL(createCall[0]).pathname).toBe("/api/v1/admin/destinations");
+    expect(createCall[1].headers.Authorization).toBe("Bearer admin-token");
+    expect(JSON.parse(createCall[1].body)).toMatchObject({ id: "D900", name_en: "Test Lake" });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Test Lake" }));
+    const editForm = screen.getByRole("heading", { name: "Edit D900" }).closest("form");
+    fireEvent.change(within(editForm).getByLabelText("English name"), { target: { value: "Renamed Lake" } });
+    fireEvent.click(within(editForm).getByRole("button", { name: "Save destination" }));
+    expect(await screen.findByText("Saved Renamed Lake (D900).")).toBeTruthy();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Deactivate Renamed Lake" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm deactivation" }));
+    expect(await screen.findByText("Deactivated Renamed Lake. It is now hidden from travelers.")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([url, options]) =>
+      new URL(url).pathname === "/api/v1/admin/destinations/D900" && options.method === "PATCH",
+    )).toBe(true);
+    expect(fetchMock.mock.calls.some(([url, options]) =>
+      new URL(url).pathname === "/api/v1/admin/destinations/D900" && options.method === "DELETE",
+    )).toBe(true);
+  });
+
+  it("keeps the admin screen unavailable to a traveler session", async () => {
+    const fetchMock = vi.fn((url) => {
+      const path = new URL(url).pathname;
+      if (path === "/api/v1/destinations") return jsonResponse(emptyPage);
+      if (path.endsWith("/auth/login")) return jsonResponse({ access_token: "traveler-token" });
+      if (path.endsWith("/auth/me")) return jsonResponse({ id: 2, display_name: "Traveler", role: "user" });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    window.location.hash = "#admin";
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Email or phone number"), { target: { value: "user@example.com" } });
+    fireEvent.change(within(dialog).getByLabelText("Password"), { target: { value: "secure-password" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Sign in" }));
+
+    expect(await screen.findByText("Hi, Traveler")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Manage destinations" })).toBeNull();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/admin/destinations"))).toBe(false);
   });
 
   it("shows server validation errors without claiming sign-in succeeded", async () => {
@@ -237,7 +384,7 @@ describe("TripSathi destination discovery", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     const dialog = screen.getByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("Email address"), {
+    fireEvent.change(within(dialog).getByLabelText("Email or phone number"), {
       target: { value: "milan@example.com" },
     });
     fireEvent.change(within(dialog).getByLabelText("Password"), {
@@ -258,7 +405,7 @@ describe("TripSathi destination discovery", () => {
     fireEvent.click(trigger);
     const dialog = screen.getByRole("dialog");
 
-    expect(document.activeElement).toBe(within(dialog).getByLabelText("Email address"));
+    expect(document.activeElement).toBe(within(dialog).getByLabelText("Email or phone number"));
     fireEvent.keyDown(dialog, { key: "Escape" });
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

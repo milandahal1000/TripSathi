@@ -9,7 +9,10 @@ Requirements: Docker Engine with Compose, Python 3.11 or newer and `uv`. For fro
 1. Copy `.env.example` to `.env` and change the local PostgreSQL password.
 2. Start the services with `docker compose up --build` (use `sudo docker compose ...` if your account is not allowed to access the Docker socket).
 3. Apply the initial database schema with `docker compose exec backend /app/.venv/bin/alembic upgrade head` (prefix with `sudo` when needed).
-4. Open the frontend at <http://localhost:5173> and API health at <http://localhost:8000/api/v1/health>.
+4. Import the bundled destination catalog with `docker compose exec backend /app/.venv/bin/python -m app.services.destinations.import_csv` (prefix with `sudo` when needed).
+5. Open the frontend at <http://localhost:5173>, API health at <http://localhost:8000/api/v1/health>, and browse the catalog at <http://localhost:8000/api/v1/destinations>.
+
+The catalog importer validates the CSV and skips IDs already in the database by default. Add `--update-existing` to refresh matching source fields; it preserves soft-deleted status. Source-reported best months are retained as unverified notes, and missing costs or visit durations remain unknown.
 
 The database volume is named `tripsathi_postgres_data`. Do not remove it unless you intend to delete the local database.
 
@@ -38,4 +41,4 @@ npm run lint
 npm run build
 ```
 
-The current frontend is only a responsive shell. It does not present sample recommendations or claim that the not-yet-connected catalog is available. Database migrations will be added after the proposal ERD and implementation fields are reconciled.
+The frontend includes destination search, filters, list and detail views. It shows loading, empty and error states and labels estimated or missing data; it does not present recommendations yet. The initial database migration covers the reconciled core tables. The ratings table remains deferred until its scale is approved.

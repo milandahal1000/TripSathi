@@ -13,9 +13,12 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Confirm `data/destinations.csv` exists with 162 records and the expected 19 columns.
 - [x] Obtain a verified temporary Node.js 24.23.0 LTS runtime in `/tmp` for frontend checks. It is not a system installation.
 - [x] Reconcile destination/user/itinerary metadata against the proposal ERD and the suggested extensions in `agents.md`.
+- [x] Start M1 backend catalog work on dedicated branch `feature/destination-catalog`.
+- [x] Add public destination list/detail API, a validated CSV import command and frontend catalog views; automated checks pass.
 - [ ] Confirm the rating scale before adding the sixth (`ratings`) table.
 - [ ] Curate numeric daily-cost and visit-minute estimates and direct source metadata; the current CSV has only budget tiers, typical stay days and free-text source notes.
 - [ ] Run the full Docker Compose stack. The Docker daemon works under the student's `sudo` account, but this agent's shell cannot access its socket.
+- [ ] Import the catalog and exercise list/detail endpoints against live PostgreSQL after the student starts the privileged Compose stack.
 
 ## Milestones
 
@@ -35,11 +38,14 @@ This checklist tracks implementation against the repository `agents.md` and the 
 
 - [ ] FR1: Registration, login and logout; hash passwords, validate input, prevent public admin assignment, define token expiry and real logout/revocation behavior.
 - [ ] FR10: Admin-only destination create, edit and remove operations; enforce authorization server-side and preserve references through an explicit soft-delete policy.
-- [ ] Destination browsing: paginated search/list, filters and details; clearly label estimated or incomplete information.
-- [ ] Frontend: responsive shell, navigation, home/discovery, list/detail, register/login and admin destination screens.
-- [ ] Add migrations, curated seed/import command, deterministic fixture data and provenance tracking.
-- [ ] Test API validation, auth security, role checks, CRUD, data import and PostgreSQL integration.
-- [ ] Verify desktop/mobile behavior, keyboard flow, loading/empty/error states and API contract.
+- [x] Backend destination browsing: paginated searchable list, province/tag/budget-tier filters and active-record detail; responses include provenance and uncertainty metadata.
+- [x] Frontend destination browsing: list/detail views, filters, pagination, loading/empty/error states and honest data-status display.
+- [ ] Frontend registration/login and admin destination screens.
+- [x] Add a CSV import command with header/value validation, duplicate-ID rejection, provenance retention and insert-only upsert by default.
+- [ ] Curate direct source URLs/licenses and season evidence; the importer labels source-reported best months unverified and leaves unsupported costs/durations unknown.
+- [x] Add backend tests for search/filter query construction, pagination response metadata, CSV validation and import conflict behavior.
+- [ ] Test API validation, auth security, role checks, CRUD, data import and PostgreSQL integration against a live database.
+- [ ] Verify desktop/mobile behavior and keyboard flow against a live catalog API.
 
 ### M2 — Recommendations and explanations
 
@@ -86,6 +92,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 
 | Requirement | Acceptance evidence | Status |
 |---|---|---|
+| Destination browsing | paginated search/list/detail/filter tests; frontend loading/error states and live DB exercise | In progress (backend implemented; live DB and UI pending) |
 | FR1 — secure register/login/logout | API and UI integration tests; password hash and logout/revocation behavior verified | Not started |
 | FR2 — budget, days, month, interests | Validated profile schema and frontend form tests | Not started |
 | FR3 — filtered TF-IDF cosine ranking | Formula-level and ranking tests against proposal examples | Not started |
@@ -125,8 +132,9 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - **Unknown values:** cost, visit duration and season evidence are nullable or explicitly `unknown`. This prevents missing data from being treated as free, zero-duration or in-season.
 - **Provenance and historical plans:** destination and month rows can record source references, URLs, retrieval dates and license/evidence notes. Itinerary items keep visit, travel and cost snapshots so later catalog edits do not rewrite an already saved plan.
 - **Data types and deletion:** NPR amounts use `NUMERIC(12,2)` rather than binary floating point. Destinations have an `is_active` soft-delete flag; itinerary references restrict hard deletion.
-- **No fake destination content:** the landing page uses a CSS illustration and an explicit catalogue-preparation state. The 162-row CSV is available, but results stay absent until a provenance-aware import and browse API are implemented.
+- **No fake destination content:** the landing page uses a CSS illustration and fetches real catalog data from the API. It reports unavailable catalog/API states explicitly and shows cost/duration as unavailable when unknown.
 - **Algorithm restraint:** this scaffold does not train a model or compute recommendations. Later work will implement the proposal's offline TF-IDF index and exact formula, with filters applied before ranking; unresolved baseline and budget semantics remain documented.
+- **Destination catalog import and browse API:** `GET /api/v1/destinations` supports stable pagination, text search and province/tag/budget-tier filters; `GET /api/v1/destinations/{id}` hides inactive records. The PostgreSQL CSV importer validates the 19-column source file, preserves IDs/tags/source notes/status, skips existing IDs by default, and updates only supplied source fields when explicitly requested. Best-month claims are labeled unverified; missing costs, visit durations, source URLs and licenses remain unknown.
 
 ## Work log
 
@@ -144,3 +152,6 @@ This checklist tracks implementation against the repository `agents.md` and the 
 | 2026-12-09 | Final scaffold checks | `docker compose --env-file .env.example config --quiet`; `uv lock --check`; `git diff --check` | Compose interpolation, backend lockfile consistency and tracked-file whitespace checks passed. Node archive checksum matched official SHA-256 `2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369`. |
 | 2026-12-09 | Schema metadata extension | `data/destinations.csv` header/row check; added SQLAlchemy models and initial Alembic revision | Retained string destination IDs and supplied fields; added provenance, location, estimate, season, soft-delete and snapshot fields. Ratings scale and unsupported CSV estimates remain pending. |
 | 2026-12-09 | Schema milestone verification | `uv run pytest`; Ruff checks; `uv run alembic upgrade head --sql` (from `backend/`) | 8 tests passed; lint and formatting passed after import fixes; Alembic emitted PostgreSQL DDL offline. No live migration was run because the agent cannot access Docker. |
+| 2026-12-09 | M1 destination catalog backend | Added searchable/filterable list and detail endpoints, typed response schemas, and PostgreSQL upsert importer for `data/destinations.csv`; Compose mounts source data read-only and README documents migration/import commands | Implemented on `feature/destination-catalog`; frontend and live database verification remain pending. |
+| 2026-12-09 | Destination catalog verification | `uv run pytest`; Ruff check/format; `docker compose config --quiet`; `uv run alembic upgrade head --sql`; `git diff --check` | 20 backend tests passed; lint, formatting, Compose interpolation and offline PostgreSQL DDL passed. Parser validated 162 records; not imported into a live database. |
+| 2026-12-09 | Destination browsing UI | `npm run test`; `npm run lint`; `npm run build` (from `frontend/`) | 4 frontend tests passed; lint and production build passed. The UI fetches real API results and includes list/detail, filters, pagination, provenance and loading/empty/error states; live API integration remains pending. |

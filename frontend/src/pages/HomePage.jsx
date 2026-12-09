@@ -1,4 +1,5 @@
 import Brand from "../components/Brand.jsx";
+import DestinationCatalog from "../components/DestinationCatalog.jsx";
 
 const planningSteps = [
   {
@@ -95,10 +96,7 @@ export default function HomePage() {
             </div>
             <span aria-hidden="true" className="catalog-spark">✳</span>
           </div>
-          <p className="catalog-status" role="status">
-            The destination catalogue is being prepared. It will appear here once its
-            sources and details are connected.
-          </p>
+          <DestinationCatalog />
         </section>
       </main>
 

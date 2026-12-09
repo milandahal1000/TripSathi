@@ -28,11 +28,30 @@ def test_register_input_normalizes_email_and_rejects_public_role() -> None:
     payload = RegisterRequest(
         display_name="  Milan Dahal  ",
         email=" MILAN@Example.com ",
+        phone_number=" +9779800000000 ",
         password="a-long-enough-password",
     )
 
     assert payload.display_name == "Milan Dahal"
     assert payload.email == "milan@example.com"
+    assert payload.phone_number == "+9779800000000"
+    phone_only = RegisterRequest(
+        display_name="Milan",
+        phone_number="+9779800000000",
+        password="a-long-enough-password",
+    )
+    assert phone_only.email is None
+    with pytest.raises(ValidationError, match="email address or phone number"):
+        RegisterRequest(
+            display_name="Milan",
+            password="a-long-enough-password",
+        )
+    with pytest.raises(ValidationError, match="E.164"):
+        RegisterRequest(
+            display_name="Milan",
+            phone_number="9800000000",
+            password="a-long-enough-password",
+        )
     with pytest.raises(ValidationError, match="role"):
         RegisterRequest.model_validate(
             {
@@ -62,6 +81,8 @@ def test_password_validation_and_argon2_hashing() -> None:
 def test_login_rejects_malformed_email_and_unknown_fields() -> None:
     with pytest.raises(ValidationError):
         LoginRequest(email="not-an-email", password="password")
+    phone_login = LoginRequest(phone_number=" +9779800000000 ", password="password")
+    assert phone_login.identifier == "+9779800000000"
     with pytest.raises(ValidationError, match="role"):
         LoginRequest.model_validate(
             {"email": "milan@example.com", "password": "password", "role": "admin"}
@@ -213,11 +234,28 @@ def test_registration_hashes_password_and_assigns_user_role() -> None:
     assert verify_password("a-long-enough-password", result.password_hash)
 
 
+def test_phone_only_registration_keeps_email_empty() -> None:
+    db = RegisterRecorder()
+    payload = RegisterRequest(
+        display_name="Milan",
+        phone_number="+9779800000000",
+        password="a-long-enough-password",
+    )
+
+    result = register(payload, db)  # type: ignore[arg-type]
+
+    assert result.email is None
+    assert result.phone_number == "+9779800000000"
+    assert result.role == "user"
+
+
 class LoginLookup:
     def __init__(self, user: User | None) -> None:
         self.user = user
+        self.where_clause = ""
 
-    def scalar(self, _statement: object) -> User | None:
+    def scalar(self, statement: object) -> User | None:
+        self.where_clause = str(statement.whereclause)  # type: ignore[attr-defined]
         return self.user
 
 
@@ -247,7 +285,28 @@ def test_login_uses_generic_error_for_unknown_email() -> None:
         login(payload, LoginLookup(None), Response())  # type: ignore[arg-type]
 
     assert error.value.status_code == 401
-    assert error.value.detail == "Invalid email or password."
+    assert error.value.detail == "Invalid login credentials."
+
+
+def test_login_accepts_phone_number_as_identifier() -> None:
+    user = User(
+        id=12,
+        display_name="Milan",
+        email=None,
+        phone_number="+9779800000000",
+        password_hash=hash_password("a-long-enough-password"),
+        token_version=2,
+        is_active=True,
+    )
+    payload = LoginRequest(
+        identifier="+9779800000000", password="a-long-enough-password"
+    )
+
+    db = LoginLookup(user)
+    result = login(payload, db, Response())  # type: ignore[arg-type]
+
+    assert decode_access_token(result.access_token) == (12, 2)
+    assert "users.phone_number" in db.where_clause
 
 
 def test_logout_increments_token_version() -> None:
@@ -279,6 +338,7 @@ def test_auth_and_admin_routes_are_registered() -> None:
 
     assert "/api/v1/auth/register" in paths
     assert "/api/v1/auth/login" in paths
+    assert "/api/v1/auth/google" in paths
     assert "/api/v1/auth/me" in paths
     assert "/api/v1/auth/logout" in paths
     assert "/api/v1/admin/destinations" in paths

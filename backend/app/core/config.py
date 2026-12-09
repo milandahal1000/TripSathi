@@ -11,6 +11,7 @@ class Settings(BaseSettings):
 
     database_url: str
     jwt_secret: SecretStr
+    google_client_id: str | None = None
     access_token_expire_minutes: int = 30
     environment: str = "development"
     cors_origins: str = "http://localhost:5173"

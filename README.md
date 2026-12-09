@@ -41,4 +41,4 @@ npm run lint
 npm run build
 ```
 
-The frontend includes destination search, filters, list and detail views. It shows loading, empty and error states and labels estimated or missing data; it does not present recommendations yet. The initial database migration covers the reconciled core tables. The ratings table remains deferred until its scale is approved.
+The frontend includes destination search, filters, list and detail views, plus registration/login forms. Catalog views are connected to the API; account forms are ready for the auth endpoints, which are the next backend increment. They show API errors until those routes exist and do not report a successful sign-in without a server response. The frontend does not present recommendations yet. The initial migration covers the reconciled core tables; the ratings table remains deferred until its scale is approved.

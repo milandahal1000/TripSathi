@@ -43,6 +43,14 @@ const page = {
   total_pages: 1,
 };
 
+const emptyPage = {
+  items: [],
+  total: 0,
+  page: 1,
+  page_size: 12,
+  total_pages: 0,
+};
+
 function jsonResponse(payload, ok = true) {
   return Promise.resolve({ ok, json: () => Promise.resolve(payload) });
 }
@@ -124,5 +132,120 @@ describe("TripSathi destination discovery", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Could not load destinations");
+  });
+
+  it("registers, signs in, and signs out through the account API", async () => {
+    const fetchMock = vi.fn((url) => {
+      const path = new URL(url).pathname;
+      if (path.endsWith("/destinations")) return jsonResponse(emptyPage);
+      if (path.endsWith("/auth/login")) {
+        return jsonResponse({ access_token: "temporary-token", token_type: "bearer" });
+      }
+      if (path.endsWith("/auth/me")) {
+        return jsonResponse({
+          id: 7,
+          display_name: "Milan",
+          email: "milan@example.com",
+          role: "user",
+        });
+      }
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Email address"), {
+      target: { value: "milan@example.com" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Password"), {
+      target: { value: "secure-password" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Sign in" }));
+
+    expect(await screen.findByText("Hi, Milan")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(await screen.findByText("You are signed out.")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/auth/logout"))).toBe(
+      true,
+    );
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it("creates an account and returns to sign-in only after API success", async () => {
+    const fetchMock = vi.fn((url) => {
+      const path = new URL(url).pathname;
+      return path.endsWith("/destinations")
+        ? jsonResponse(emptyPage)
+        : jsonResponse({ id: 8, display_name: "Milan", email: "milan@example.com" });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create an account" }));
+    fireEvent.change(within(dialog).getByLabelText("Name"), {
+      target: { value: "Milan" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Email address"), {
+      target: { value: "milan@example.com" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Password"), {
+      target: { value: "secure-password" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create account" }));
+
+    expect(await screen.findByText("Account created. Sign in with your new details.")).toBeTruthy();
+    const registerCall = fetchMock.mock.calls.find(([url]) =>
+      String(url).endsWith("/auth/register"),
+    );
+    expect(registerCall[1].method).toBe("POST");
+    expect(JSON.parse(registerCall[1].body)).toEqual({
+      display_name: "Milan",
+      email: "milan@example.com",
+      password: "secure-password",
+    });
+    expect(within(dialog).getByLabelText("Email address")).toBeTruthy();
+  });
+
+  it("shows server validation errors without claiming sign-in succeeded", async () => {
+    const fetchMock = vi.fn((url) => {
+      const path = new URL(url).pathname;
+      if (path.endsWith("/destinations")) return jsonResponse(emptyPage);
+      return jsonResponse({ detail: "Incorrect email or password." }, false);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Email address"), {
+      target: { value: "milan@example.com" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Password"), {
+      target: { value: "wrong-password" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Sign in" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Incorrect email or password.");
+    expect(screen.queryByText("Hi, Milan")).toBeNull();
+  });
+
+  it("closes the account dialog with Escape and returns focus to its trigger", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => jsonResponse(emptyPage)));
+    render(<App />);
+    const trigger = screen.getByRole("button", { name: "Sign in" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole("dialog");
+
+    expect(document.activeElement).toBe(within(dialog).getByLabelText("Email address"));
+    fireEvent.keyDown(dialog, { key: "Escape" });
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(trigger);
   });
 });

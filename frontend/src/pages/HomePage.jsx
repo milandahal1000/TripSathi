@@ -19,7 +19,7 @@ const planningSteps = [
   },
 ];
 
-export default function HomePage() {
+export default function HomePage({ notice, onSignIn, onSignOut, session }) {
   return (
     <div className="app-shell" id="home">
       <header className="site-header">
@@ -29,9 +29,23 @@ export default function HomePage() {
             <a href="#how-it-works">How it works</a>
             <a href="#destinations">Destinations</a>
           </nav>
-          <a className="header-action" href="#plan">
+          <div className="header-account">
+            {session ? (
+              <>
+                <span className="account-greeting">Hi, {session.user.display_name}</span>
+                <button className="header-auth-action" onClick={onSignOut} type="button">
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <button className="header-auth-action" onClick={onSignIn} type="button">
+                Sign in
+              </button>
+            )}
+            <a className="header-action" href="#plan">
             Start planning <span aria-hidden="true">↗</span>
-          </a>
+            </a>
+          </div>
         </div>
       </header>
 
@@ -99,6 +113,8 @@ export default function HomePage() {
           <DestinationCatalog />
         </section>
       </main>
+
+      {notice && <p className="auth-global-notice" role="status">{notice}</p>}
 
       <footer className="site-footer">
         <Brand />

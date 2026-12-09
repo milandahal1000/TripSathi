@@ -15,6 +15,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Reconcile destination/user/itinerary metadata against the proposal ERD and the suggested extensions in `agents.md`.
 - [x] Start M1 backend catalog work on dedicated branch `feature/destination-catalog`.
 - [x] Add public destination list/detail API, a validated CSV import command and frontend catalog views; automated checks pass.
+- [x] Start separate account UI branch `feature/auth-frontend`; register/login/sign-out views call the proposed auth API contract and keep tokens in memory only.
 - [x] Raise the backend dependency download timeout after the Docker build hit uv's 30-second SciPy download timeout; keep uv installation in its own cacheable image layer.
 - [ ] Confirm the rating scale before adding the sixth (`ratings`) table.
 - [ ] Curate numeric daily-cost and visit-minute estimates and direct source metadata; the current CSV has only budget tiers, typical stay days and free-text source notes.
@@ -41,7 +42,8 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [ ] FR10: Admin-only destination create, edit and remove operations; enforce authorization server-side and preserve references through an explicit soft-delete policy.
 - [x] Backend destination browsing: paginated searchable list, province/tag/budget-tier filters and active-record detail; responses include provenance and uncertainty metadata.
 - [x] Frontend destination browsing: list/detail views, filters, pagination, loading/empty/error states and honest data-status display.
-- [ ] Frontend registration/login and admin destination screens.
+- [x] Frontend registration/login/sign-out dialog with server errors, loading state, keyboard dismissal and in-memory token handling.
+- [ ] Admin destination management screens.
 - [x] Add a CSV import command with header/value validation, duplicate-ID rejection, provenance retention and insert-only upsert by default.
 - [ ] Curate direct source URLs/licenses and season evidence; the importer labels source-reported best months unverified and leaves unsupported costs/durations unknown.
 - [x] Add backend tests for search/filter query construction, pagination response metadata, CSV validation and import conflict behavior.
@@ -123,6 +125,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 7. **Ratings and survey:** confirm rating scale, relevance threshold, k values, sample size and missing judgments before collection/evaluation.
 8. **Proposal wording conflict:** the algorithm explicitly says no model is trained and specifies offline TF-IDF indexing; the Gantt text says “model training” starts in week 4. Follow the explicit content-based algorithm unless the supervisor approves a change; describe this as index construction, not supervised training.
 9. **Local tooling:** Docker binaries are installed and the student verified the daemon with `sudo docker info`, but this agent cannot access the daemon socket. Node.js/npm were not system-installed; a checksum-verified Node.js 24.23.0 archive is available temporarily in `/tmp` for frontend tests. Install Node 24 LTS locally for ongoing work. The student must run privileged Docker commands for live container verification unless socket access is granted.
+10. **Auth contract:** the frontend currently uses the suggested versioned auth routes and a provisional JSON contract. Define access-token expiry and server logout/revocation behavior in the backend before treating FR1 as complete.
 
 ## Implementation notes for the viva
 
@@ -136,6 +139,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - **No fake destination content:** the landing page uses a CSS illustration and fetches real catalog data from the API. It reports unavailable catalog/API states explicitly and shows cost/duration as unavailable when unknown.
 - **Algorithm restraint:** this scaffold does not train a model or compute recommendations. Later work will implement the proposal's offline TF-IDF index and exact formula, with filters applied before ranking; unresolved baseline and budget semantics remain documented.
 - **Destination catalog import and browse API:** `GET /api/v1/destinations` supports stable pagination, text search and province/tag/budget-tier filters; `GET /api/v1/destinations/{id}` hides inactive records. The PostgreSQL CSV importer validates the 19-column source file, preserves IDs/tags/source notes/status, skips existing IDs by default, and updates only supplied source fields when explicitly requested. Best-month claims are labeled unverified; missing costs, visit durations, source URLs and licenses remain unknown.
+- **Account UI contract:** the frontend calls `POST /auth/register` with display name/email/password, `POST /auth/login` for an access token, `GET /auth/me` with that token, and `POST /auth/logout`. Tokens stay in memory and are cleared on sign-out. The backend auth endpoints, expiry and server-side revocation are still pending, so account controls are not ready for use until that API exists.
 
 ## Work log
 
@@ -157,3 +161,4 @@ This checklist tracks implementation against the repository `agents.md` and the 
 | 2026-12-09 | Destination catalog verification | `uv run pytest`; Ruff check/format; `docker compose config --quiet`; `uv run alembic upgrade head --sql`; `git diff --check` | 20 backend tests passed; lint, formatting, Compose interpolation and offline PostgreSQL DDL passed. Parser validated 162 records; not imported into a live database. |
 | 2026-12-09 | Destination browsing UI | `npm run test`; `npm run lint`; `npm run build` (from `frontend/`) | 4 frontend tests passed; lint and production build passed. The UI fetches real API results and includes list/detail, filters, pagination, provenance and loading/empty/error states; live API integration remains pending. |
 | 2026-12-09 | Backend image download timeout fix | Docker build log showed `scipy==1.18.1` timing out at uv's default 30 seconds; separated uv installation into a cacheable Docker layer and set `UV_HTTP_TIMEOUT=600` for dependency sync | Dockerfile change is ready for retry; this environment cannot run the Docker daemon build. |
+| 2026-12-09 | Account UI | Added registration/login dialog, API error handling, in-memory session token, `/auth/me` lookup and sign-out request | 8 frontend tests passed; lint and production build passed. API behavior is mocked because backend auth routes have not been implemented. |

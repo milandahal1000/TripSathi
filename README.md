@@ -1,52 +1,77 @@
 # TripSathi
 
-TripSathi is a Nepal tourism recommendation and personalized trip-planning project. Its approved architecture is a React web client, a FastAPI modular monolith, PostgreSQL, and an offline content-based TF-IDF index. Recommendation and itinerary features will be introduced in later milestones.
+TripSathi is Milan Dahal’s BIT final-year project for tourism discovery and trip planning in Nepal. The current app lets travelers browse 162 destinations, compare details, and see where the information came from. Personalized recommendations, budget-aware itineraries, and route maps are planned milestones. [Project progress and roadmap](docs/progress.md)
 
-## Local development
+## Run locally with Docker
 
-Requirements: Docker Engine with Compose, Python 3.11 or newer and `uv`. For frontend work outside containers, install Node.js 24 LTS and npm.
+Install Docker Engine with the Compose plugin. Run these commands from the repository root.
 
-1. Copy `.env.example` to `.env`, change the local PostgreSQL password, and set `JWT_SECRET` to a unique random value of at least 32 bytes.
-2. Start the services with `docker compose up --build` (use `sudo docker compose ...` if your account is not allowed to access the Docker socket). On backend startup, the container applies Alembic migrations and idempotently imports the bundled destination catalog before serving requests.
-3. Open the frontend at <http://localhost:5173>, API health at <http://localhost:8000/api/v1/health>, and browse the catalog at <http://localhost:8000/api/v1/destinations>.
+1. On first setup, copy the environment template.
 
-To run a migration or catalog import manually, use `docker compose exec backend /app/.venv/bin/alembic upgrade head` and `docker compose exec backend /app/.venv/bin/python -m app.services.destinations.import_csv` (prefix commands with `sudo` when needed). The import skips destination IDs already in the database by default; add `--update-existing` to refresh matching source fields.
+   ```bash
+   cp .env.example .env
+   ```
 
-Register the first account in the app, then grant administrator access from the trusted container shell when needed:
+2. Edit `.env`. Choose a random, URL-safe `POSTGRES_PASSWORD` and set `JWT_SECRET` to a separate random secret of at least 32 bytes. You can run `openssl rand -hex 32` twice to generate the two values. Leave `GOOGLE_CLIENT_ID` blank for local email or phone authentication.
+3. Build and start the services, then check their status.
+
+   ```bash
+   docker compose up --build -d
+   docker compose ps
+   ```
+
+   If your account needs administrator privileges to access Docker, prefix the Compose commands with `sudo`. On startup, the backend waits for PostgreSQL, applies the Alembic migrations, and imports the bundled CSV. Existing destination IDs are skipped.
+
+4. Open the [TripSathi web app](http://localhost:5173) and search for **Ilam**. For an API check, open the [database health endpoint](http://localhost:8000/api/v1/health), [Ilam Tea Gardens record](http://localhost:8000/api/v1/destinations/D001), or [interactive API documentation](http://localhost:8000/docs).
+
+Use `docker compose logs -f backend` to follow migration and import logs. Stop the services with `docker compose down`. PostgreSQL keeps the catalog and accounts in a named volume between runs.
+
+## Available features
+
+| Area | What you can do |
+| --- | --- |
+| Destination catalog | Search by English or Nepali name, district, or province. Filter by province, interest tag, and budget tier. Open a destination to see travel details, sources, and verification status. |
+| Traveler accounts | Register, sign in, and sign out with email and password in the web app. The API also accepts international phone numbers in E.164 format and supports Google ID tokens when a web OAuth client ID is configured. |
+| Catalog administration | Administrators can create, edit, and deactivate destinations through `/api/v1/admin/destinations`. Deactivated records are hidden from public browsing. |
+
+Access tokens expire after 30 minutes by default. Signing out revokes all outstanding tokens for that account. Live Google sign-in verification is pending. [Authentication API and configuration](docs/authentication.md)
+
+## Catalog data and administration
+
+The bundled catalog records budget tiers and typical stays. A budget tier is a relative cost category. Missing daily prices and visit durations are shown as unavailable, and seasonal claims from the CSV are retained as unverified notes. [Destination CSV](data/destinations.csv)
+
+To refresh source fields after editing the CSV, explicitly request an update. This preserves the inactive status of destinations an administrator has removed.
 
 ```bash
-sudo docker compose exec backend /app/.venv/bin/python -m app.services.auth.promote_admin ADMIN_EMAIL
+docker compose exec backend /app/.venv/bin/python -m app.services.destinations.import_csv --update-existing
 ```
 
-Access tokens expire after 30 minutes by default. Signing out increments the user's token version, immediately invalidating all of that user's outstanding tokens. The in-memory auth rate limit is per backend process (10 attempts per client per minute); use a shared limiter before scaling to multiple API workers.
-
-The catalog importer validates all 162 CSV rows before writing and skips IDs already in the database by default. Add `--update-existing` to refresh matching source fields; it preserves soft-deleted status. Source-reported best months are retained as unverified notes, and missing costs or visit durations remain unknown.
-
-The database volume is named `tripsathi_postgres_data`. Do not remove it unless you intend to delete the local database.
-
-### Backend commands
-
-From `backend/`:
+To grant administrator access, first register an account. From a trusted shell, replace the example email with that account’s email or E.164 phone number.
 
 ```bash
-uv sync --all-groups
-uv run uvicorn app.main:app --reload
+docker compose exec backend /app/.venv/bin/python -m app.services.auth.promote_admin admin@example.com
+```
+
+## Development checks
+
+The React frontend uses Vite and Tailwind CSS. It calls a versioned FastAPI REST API under `/api/v1`. The backend uses SQLAlchemy and Alembic with PostgreSQL 17. The offline TF-IDF index and cosine-similarity ranker are planned for the recommendation milestone. [Implementation checklist](docs/progress.md)
+
+For backend checks, use Python 3.11 or newer and `uv`. Run from the repository root.
+
+```bash
+cd backend
+uv sync --frozen --all-groups
 uv run pytest
 uv run ruff check .
 uv run ruff format --check .
-uv run alembic upgrade head
 ```
 
-### Frontend commands
-
-From `frontend/`:
+For frontend checks, use Node.js 24 and npm. Run from the repository root in a separate terminal.
 
 ```bash
+cd frontend
 npm ci
-npm run dev
-npm run test
+npm test
 npm run lint
 npm run build
 ```
-
-The frontend includes destination search, filters, list and detail views, plus email-based registration/login forms connected to the API. The backend also supports E.164 phone credentials and Google Identity Services; configure `GOOGLE_CLIENT_ID` in `.env` to enable Google sign-in. See [docs/authentication.md](docs/authentication.md) for the request contract and verification behavior. The frontend does not present recommendations yet. The ratings table remains deferred until its scale is approved.

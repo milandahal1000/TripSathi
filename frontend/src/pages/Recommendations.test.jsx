@@ -36,8 +36,30 @@ it("sends normalized repeated interests to the authenticated API and explains ea
   expect(screen.getByText(/NPR 2,000 above/)).toBeTruthy();
   expect(within(screen.getByRole("status")).getByText(/\+20%/)).toBeTruthy();
   fireEvent.click(screen.getByText("Why this destination?"));
+  expect(screen.getByText(/NPR 12,000 for 3 days at NPR 4,000 per day\. Synthetic estimate/)).toBeTruthy();
   expect(screen.getByText(/nature \+0.800/)).toBeTruthy();
   expect(screen.getByRole("link",{name:"View seasonal source"}).href).toBe("https://example.org/season");
+});
+
+it("shows the seeded daily range and fees without the import filename or row ID", async () => {
+  const sourceNote = "TripSathi_Destinations_Cost_Seasonal.csv, row D001: estimated daily range NPR 3,400–6,100. Uses the upper estimate for budget checks. Entry and permit fees are not separately added.";
+  const item = {
+    destination_id: "D001", name: "Ilam Tea Gardens", estimated_daily_cost_npr: "6100",
+    estimated_trip_cost_npr: "6100", cost_assumption: sourceNote, within_original_budget: true,
+    score: 0, matched_tags: [], contributions: [], month_source: "Season fixture",
+  };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+    travel_month: 4, season: "dry", original_cap_npr: "10000", results: [item],
+  }) }));
+  render(<Recommendations session={session}/>);
+  preferences();
+  fireEvent.change(screen.getByLabelText("Trip days"), { target: { value: "1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Find destinations" }));
+  fireEvent.click(await screen.findByText("Why this destination?"));
+  const cost = screen.getByText("Cost estimate").parentElement.textContent;
+  expect(cost).toContain("NPR 6,100 for 1 day. Estimated daily range: NPR 3,400–6,100.");
+  expect(cost).toContain("Uses the upper estimate for budget checks. Entry and permit fees are not separately added.");
+  expect(cost).not.toMatch(/\.csv|D001/);
 });
 
 it("shows distinct missing-evidence and service-error states on resubmit", async () => {

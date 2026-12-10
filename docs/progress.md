@@ -80,6 +80,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Refresh after admin catalog edits in a background worker. Publish atomically and report stale/unavailable indexes with HTTP 503.
 - [x] Apply the single 20% budget relaxation when fewer than three destinations fit, retaining the month and evidence requirements.
 - [x] FR5. Return estimated trip cost, original/effective budget caps, per-result excess, month evidence and actual cosine contributions.
+- [x] FR5. Show the trip estimate, daily range and fee assumptions in the traveler card. Keep import filenames and row IDs in the source record. Verified the one-day Ilam example in the frontend test and a seeded result in Chromium against the running Docker stack. All 17 frontend tests, ESLint and the production build passed on the feature branch.
 - [x] Connect the traveler preference form to the API and render ranked results, score contributions, seasonal sources, budget relaxation and no-result states. Verify desktop, mobile and keyboard interaction.
 - [x] Exercise both proposal examples, ties, empty and unknown interests, zero vectors, eligibility boundaries, and a baseline comparison on the same synthetic candidates.
 - [x] Curate traceable daily cost estimates with an explicit range and source seasonal suitability for a real pilot set. The planning seed adds costs for all 162 records and 62 suitable months across 12 destinations. Seven qualify in April before budget filtering.

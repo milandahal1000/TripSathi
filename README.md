@@ -1,6 +1,6 @@
 # TripSathi
 
-TripSathi is Milan Dahal’s BIT final-year project for tourism discovery and trip planning in Nepal. The current app lets travelers browse 162 destinations, compare details, and see where the information came from. Personalized recommendations, budget-aware itineraries, and route maps are planned milestones. [Project progress and roadmap](docs/progress.md)
+TripSathi is Milan Dahal’s BIT final-year project for tourism discovery and trip planning in Nepal. Travelers can browse 162 destinations, compare details and inspect their sources. The backend also supports personalized recommendations. The traveler preference screen is in the Phase 2 backlog. [Project progress and roadmap](docs/progress.md)
 
 ## Run locally with Docker
 
@@ -52,9 +52,29 @@ To grant administrator access, first register an account. From a trusted shell, 
 docker compose exec backend /app/.venv/bin/python -m app.services.auth.promote_admin admin@example.com
 ```
 
+## Try the Phase 2 recommendations API
+
+Use the access token from `POST /api/v1/auth/login` as the bearer token. For example, with that token in the shell variable `TRIPSATHI_TOKEN`, run the following request against the local stack.
+
+```sh
+curl -sS http://localhost:8000/api/v1/recommendations \
+  -H "Authorization: Bearer $TRIPSATHI_TOKEN" -H "Content-Type: application/json" \
+  -d '{"budget_min_npr":3000,"budget_max_npr":12000,"trip_days":3,"travel_month":4,"interests":["trekking","lake"]}'
+```
+
+The response includes the season, original and effective total budget caps, and an ordered list of destinations with estimated trip costs, month sources and tag contributions. An empty list with zero `destinations_with_cost_and_suitable_month` means that the catalog lacks the necessary cost or month evidence. The original seed currently gives that result.
+
+The backend stores the versioned tag index in its own Compose volume. To reproduce the index from active PostgreSQL records, run this command.
+
+```sh
+docker compose exec backend /app/.venv/bin/python -m app.services.recommendations.index
+```
+
+The single backend worker checks for changed tags or active IDs every five seconds. It writes the new index to a temporary file and replaces the previous one in one filesystem operation. Requests that find different catalog and index fingerprints return HTTP 503 until the refresh finishes. Costs and month evidence are read from PostgreSQL on each request.
+
 ## Development checks
 
-The React frontend uses Vite and Tailwind CSS. It calls a versioned FastAPI REST API under `/api/v1`. The backend uses SQLAlchemy and Alembic with PostgreSQL 17. The offline TF-IDF index and cosine-similarity ranker are planned for the recommendation milestone. [Implementation checklist](docs/progress.md)
+The React frontend uses Vite and Tailwind CSS. It calls a versioned FastAPI REST API under `/api/v1`. The backend uses SQLAlchemy and Alembic with PostgreSQL 17. [Implementation checklist](docs/progress.md)
 
 For backend checks, use Python 3.11 or newer and `uv`. Run from the repository root.
 

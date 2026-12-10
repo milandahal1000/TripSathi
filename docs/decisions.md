@@ -18,3 +18,13 @@ Google sign-in creates a passwordless account.
 The forward migration keeps existing email/password accounts intact. Downgrade
 is rejected if phone or Google accounts exist, because reverting then would
 discard a sign-in method or account.
+
+## REC-01 — Phase 2 recommendation rules (2026-12-10)
+
+Milan confirmed the following choices on 10 December.
+
+- The budget range covers the whole trip in NPR. Compare the upper bound with estimated daily cost × trip days. The lower bound is informational.
+- March–May is dry, June–September monsoon, October–November post-monsoon and December–February winter. Eligibility requires a suitable month record with a source. A season label alone cannot establish suitability.
+- Count repeated normalized interests in the traveler vector. Count each distinct matching tag once in the comparison baseline. Both rankers use the same eligible destinations and stable destination ID to resolve ties.
+
+The proposal permits one 20% budget increase if fewer than three records pass the original filters. The response must identify the effective cap and any increase above the original budget for each result.

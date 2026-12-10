@@ -4,6 +4,7 @@ import { logoutAccount } from "./services/auth.js";
 import HomePage from "./pages/HomePage.jsx";
 import AuthDialog from "./components/AuthDialog.jsx";
 
+import Recommendations from "./pages/Recommendations.jsx";
 import AdminCatalog from "./pages/AdminCatalog.jsx";
 
 export default function App() {
@@ -11,9 +12,9 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [notice, setNotice] = useState("");
 
-  const [adminRoute, setAdminRoute] = useState(window.location.hash === "#admin");
+  const [route, setRoute] = useState(window.location.hash);
   useEffect(() => {
-    const onHashChange = () => setAdminRoute(window.location.hash === "#admin");
+    const onHashChange = () => setRoute(window.location.hash);
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
@@ -21,7 +22,7 @@ export default function App() {
   async function signOut() {
     const token = session?.token;
     setSession(null);
-    if (adminRoute) window.location.hash = "home";
+    if (route === "#admin" || route === "#recommendations") window.location.hash = "home";
     setNotice("");
     try {
       if (token) await logoutAccount(token);
@@ -31,13 +32,15 @@ export default function App() {
     }
   }
 
-  if (adminRoute && session?.user.role === "admin") {
+  if (route === "#admin" && session?.user.role === "admin") {
     return <AdminCatalog token={session.token} onSignOut={signOut} />;
   }
 
   return (
     <>
-      <HomePage
+      {route === "#recommendations" ? (
+        <Recommendations session={session} onSignIn={() => setAuthOpen(true)} onSignOut={signOut} />
+      ) : <HomePage
         notice={notice}
         onSignIn={() => {
           setNotice("");
@@ -45,7 +48,7 @@ export default function App() {
         }}
         onSignOut={signOut}
         session={session}
-      />
+      />}
       {authOpen && (
         <AuthDialog
           onAuthenticated={setSession}

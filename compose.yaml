@@ -25,6 +25,8 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
     volumes:
       - ./data:/data:ro
+      - ./docs/TripSathi_Destinations_Cost_Seasonal.csv:/imports/planning.csv:ro
+      - tripsathi_recommendation_index:/app/index
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:
@@ -54,3 +56,4 @@ services:
 
 volumes:
   tripsathi_postgres_data:
+  tripsathi_recommendation_index:

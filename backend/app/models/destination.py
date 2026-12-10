@@ -100,6 +100,9 @@ class Destination(Base):
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=expression.true()
     )
+    planning_seed_applied: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=expression.false()
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

@@ -54,3 +54,13 @@ export async function adminDestinations(token, path, { method = "GET", body, sig
   if (response.status === 204) return null;
   return readResponse(response);
 }
+
+export async function getRecommendations(token, profile, signal) {
+  const response = await fetch(`${apiBaseUrl}/recommendations`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(profile),
+    signal,
+  });
+  return readResponse(response);
+}

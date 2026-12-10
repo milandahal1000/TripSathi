@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
+from app.services.recommendations.runtime import lifespan
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +18,7 @@ def create_app() -> FastAPI:
     """Create the application with versioned routes and configured CORS."""
 
     settings = get_settings()
-    application = FastAPI(title="TripSathi API", version="0.1.0")
+    application = FastAPI(title="TripSathi API", version="0.1.0", lifespan=lifespan)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.allowed_origins,

@@ -44,7 +44,7 @@ export default function HomePage({ notice, onSignIn, onSignOut, session }) {
               Home
             </a>
             <a href="#destinations">Explore destinations</a>
-            <a href="#how-it-works">How it works</a>
+            <a href="#recommendations">Recommendations</a>
           </nav>
           <div className="header-account">
             {session ? (
@@ -104,8 +104,8 @@ export default function HomePage({ notice, onSignIn, onSignOut, session }) {
                 Search
               </button>
             </form>
-            <a className="hero-secondary-action" href="#destinations">
-              Browse all destinations <span aria-hidden="true">↓</span>
+            <a className="hero-secondary-action" href="#recommendations">
+              Find my recommendations <span aria-hidden="true">→</span>
             </a>
           </div>
           <div className="hero-caption">

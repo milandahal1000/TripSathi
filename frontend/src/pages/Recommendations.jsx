@@ -1,0 +1,134 @@
+import { useEffect, useRef, useState } from "react";
+
+import Brand from "../components/Brand.jsx";
+import { catalogTags, destinationPhoto } from "../services/catalogPresentation.js";
+import { getRecommendations } from "../services/destinations.js";
+
+const months = ["January", "February", "March", "April", "May", "June", "July", "August",
+  "September", "October", "November", "December"];
+const currency = new Intl.NumberFormat("en-NP", { maximumFractionDigits: 2 });
+const npr = (amount) => `NPR ${currency.format(Number(amount))}`;
+
+function ResultCard({ item, month, days }) {
+  const photo = destinationPhoto({ name_en: item.name });
+  const linkedSource = /^https?:\/\//i.test(item.month_source);
+  return (
+    <li className="match-card">
+      {photo && <img className="match-image" src={photo.src} alt={photo.alt} loading="lazy" />}
+      <div className="match-body">
+        <span className="match-score">{Math.round(item.score * 100)}% interest match</span>
+        <h3>{item.name}</h3>
+        <p>{npr(item.estimated_trip_cost_npr)} estimated for {days} {days === 1 ? "day" : "days"}</p>
+        <p>{item.within_original_budget ? "Within your budget cap" : `${npr(item.over_budget_npr)} above your original cap`}</p>
+        <details>
+          <summary>Why this destination?</summary>
+          <p><strong>Cost estimate</strong> · {npr(item.estimated_daily_cost_npr)} per day × {days}. {item.cost_assumption}</p>
+          <p><strong>Season</strong> · Suitable in {month}. {linkedSource
+            ? <a href={item.month_source} target="_blank" rel="noreferrer">View seasonal source</a>
+            : item.month_source}</p>
+          <p><strong>Matching interests</strong> · {item.matched_tags.join(", ") || "None"}</p>
+          {item.contributions.length > 0 && <p><strong>Contributions to score</strong> · {item.contributions.map(
+            (term) => `${term.tag} +${term.contribution.toFixed(3)}`,
+          ).join(", ")}</p>}
+          {item.score_note && <p>{item.score_note}</p>}
+        </details>
+      </div>
+    </li>
+  );
+}
+
+export default function Recommendations({ session, onSignIn, onSignOut }) {
+  const [interests, setInterests] = useState("");
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const controller = useRef(null);
+  const heading = useRef(null);
+  useEffect(() => {
+    heading.current?.focus();
+    return () => controller.current?.abort();
+  }, []);
+
+  async function submit(event) {
+    event.preventDefault();
+    setError("");
+    const values = new FormData(event.currentTarget);
+    const tags = interests.split(",").map((tag) => tag.trim()).filter(Boolean);
+    const profile = {
+      budget_min_npr: values.get("min"), budget_max_npr: values.get("max"),
+      trip_days: Number(values.get("days")), travel_month: Number(values.get("month")), interests: tags,
+    };
+    setResult(null);
+    if (Number(profile.budget_min_npr) > Number(profile.budget_max_npr)) {
+      setError("Minimum budget must be at or below the maximum budget.");
+      return;
+    }
+    if (!session) { onSignIn(); return; }
+    controller.current?.abort();
+    const request = new AbortController();
+    controller.current = request;
+    setLoading(true);
+    try {
+      const data = await getRecommendations(session.token, profile, request.signal);
+      if (!request.signal.aborted) setResult({ ...data, days: profile.trip_days });
+    } catch (cause) {
+      if (!request.signal.aborted) setError(cause.message || "Could not load recommendations.");
+    } finally {
+      if (!request.signal.aborted) setLoading(false);
+    }
+  }
+
+  return (
+    <div className="app-shell">
+      <header className="site-header"><div className="header-inner">
+        <Brand /><a href="#destinations">Explore destinations</a>
+        <button className="header-auth-action" type="button" onClick={session ? onSignOut : onSignIn}>
+          {session ? "Sign out" : "Sign in"}
+        </button>
+      </div></header>
+      <main className="recommendations">
+        <div className="match-heading">
+          <p className="eyebrow">Trip preferences</p>
+          <h1 ref={heading} tabIndex={-1}>Personalized recommendations</h1>
+          <p>Find places that fit your total budget, travel month and interests.</p>
+        </div>
+        <form className="catalog-filters preference-form" aria-label="Trip preferences" onSubmit={submit}>
+          <div className="preference-fields">
+            <label>Minimum budget (NPR)<input type="number" name="min" required min="0" step="0.01" defaultValue="0" /></label>
+            <label>Maximum budget (NPR)<input type="number" name="max" required min="0" step="0.01" placeholder="e.g. 40000" /></label>
+            <label>Trip days<input type="number" name="days" min="1" max="32767" step="1" required defaultValue="3" /></label>
+            <label>Travel month<select name="month" required defaultValue="">
+              <option value="" disabled>Select month</option>
+              {months.map((month, i) => <option value={i + 1} key={month}>{month}</option>)}
+            </select></label>
+          </div>
+          <label>Interests<input value={interests} onChange={(e) => setInterests(e.target.value)}
+            aria-describedby="interest-help" placeholder="e.g. trekking, nature" /></label>
+          <span id="interest-help">Separate tags with commas. Repeat an interest to give it more weight.</span>
+          <div className="interest-choices" aria-label="Interest suggestions">
+            {catalogTags.map((tag) => <button key={tag} type="button" aria-label={`Add ${tag}`}
+              onClick={() => setInterests((current) => [current.trim().replace(/,+$/, ""), tag].filter(Boolean).join(", "))}>{tag} +</button>)}
+          </div>
+          <button className="primary-action" disabled={loading}>
+            {loading ? "Finding destinations…" : session ? "Find destinations" : "Sign in to find destinations"}
+          </button>
+        </form>
+        {error && <p role="alert" className="auth-error">{error}</p>}
+        <div role="status" className="match-summary">
+          {loading && "Finding destinations…"}
+          {result && <>
+            <h2>{result.results.length === 1 ? "1 matching destination"
+              : result.results.length ? `${result.results.length} matching destinations` : "No matching destinations"}</h2>
+            <p>{months[result.travel_month - 1]} · {result.season} · Original cap {npr(result.original_cap_npr)}</p>
+            {result.budget_relaxed && <p>Fewer than three places fit the original cap. We also checked up to {npr(result.effective_cap_npr)} (+20%).</p>}
+            {!result.results.length && <p>{result.destinations_with_cost_and_suitable_month
+              ? "Try a higher budget or fewer days." : "No destination has both a cost estimate and confirmed suitability for this month. Try another month."}</p>}
+          </>}
+        </div>
+        {result?.results.length > 0 && <ol className="match-grid">
+          {result.results.map((item) => <ResultCard key={item.destination_id} item={item} days={result.days} month={months[result.travel_month-1]} />)}
+        </ol>}
+      </main>
+    </div>
+  );
+}

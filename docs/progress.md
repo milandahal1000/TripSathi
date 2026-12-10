@@ -7,7 +7,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Read the repository's `agents.md` (lowercase filename in this checkout).
 - [x] Read all 24 pages of the proposal, including the architecture, use-case, ERD and Gantt figures.
 - [x] Create feature branch `feature/phase1-scaffold` before implementation.
-- [x] Confirm Docker Engine 29.10.1 and Docker Compose 5.8.1 are installed. The student supplied successful `sudo docker info` output; this agent's shell cannot access `/var/run/docker.sock` without sudo.
+- [x] Confirm Docker Engine 29.10.1 and Docker Compose 5.8.1 are installed. The student supplied successful `sudo docker info` output; the December 10 verification also used Docker directly from the project shell.
 - [x] Scaffold pinned React/Vite/Tailwind and FastAPI/SQLAlchemy/Alembic dependency environments; lockfiles are present.
 - [x] Add an honest responsive landing shell and versioned database health endpoint with tests.
 - [x] Confirm `data/destinations.csv` exists with 162 records and the expected 19 columns.
@@ -28,7 +28,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Finish the administrator catalog screens, extend phone/Google sign-in UI, and cover their primary flows with frontend tests.
 - [x] Rebuild and restart the Compose application; verify API health, all 162 imported destinations, frontend HTTP 200, and database-volume persistence after a PostgreSQL restart.
 - [ ] Configure a real Google web OAuth client and complete a real Google sign-in.
-- [ ] Review the rendered application at desktop and mobile widths in a browser. Keyboard behavior is covered by frontend tests; visual browser review is still outstanding.
+- [x] Review the Phase 2 traveler journey at desktop and mobile widths, including keyboard focus and result expansion. The Phase 1 admin screens still have a separate outstanding visual check.
 
 ## Milestones
 
@@ -68,7 +68,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Verify admin destination list/create/update/soft-delete with live PostgreSQL and HTTP requests.
 - [x] Verify admin catalog API access is rejected without authentication; frontend tests cover phone-only registration/login, Google credential handoff, admin create flow and account-dialog keyboard dismissal.
 - [x] Rebuild the Compose stack; health and catalog API returned successfully with 162 destinations after PostgreSQL restart, confirming the mounted database volume preserved imported records.
-- [ ] Visually review desktop/mobile layouts in a browser against the live catalog; no browser automation/runtime is installed in this environment.
+- [ ] Visually review desktop/mobile layouts in a browser against the live catalog; Phase 2 review covered the recommendation journey.
 
 ### M2 — Recommendations and explanations
 
@@ -80,12 +80,19 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Refresh after admin catalog edits in a background worker. Publish atomically and report stale/unavailable indexes with HTTP 503.
 - [x] Apply the single 20% budget relaxation when fewer than three destinations fit, retaining the month and evidence requirements.
 - [x] FR5. Return estimated trip cost, original/effective budget caps, per-result excess, month evidence and actual cosine contributions.
-- [ ] Frontend: preference form, ranked results, score explanation, relaxation and no-results states.
+- [x] Connect the traveler preference form to the API and render ranked results, score contributions, seasonal sources, budget relaxation and no-result states. Verify desktop, mobile and keyboard interaction.
 - [x] Exercise both proposal examples, ties, empty and unknown interests, zero vectors, eligibility boundaries, and a baseline comparison on the same synthetic candidates.
 - [x] Curate traceable daily cost estimates with an explicit range and source seasonal suitability for a real pilot set. The planning seed adds costs for all 162 records and 62 suitable months across 12 destinations. Seven qualify in April before budget filtering.
 - [x] Compare TF-IDF and distinct-tag overlap on the same seven April candidates in a regression test using the supplied catalog.
 
 **Backend verification before the planning CSV was added, 10 December.** An isolated Compose project built the backend, migrated a fresh PostgreSQL database and imported the seed. A signed-in traveler received HTTP 200 with an empty list for April. Missing credentials returned 401 and month 13 returned 422. Four synthetic records exercised a two-day budget of NPR 100. A destination at NPR 120 survived the single relaxation with an excess of NPR 20. A destination at NPR 120.02 and one marked unsuitable were excluded. Editing tags changed the order and deactivation removed a result. A backend restart preserved the index fingerprint, ranking and explanations. The live check used a disposable database.
+
+**Phase 2 acceptance, 10 December.** In Chromium at 1440 × 1000 and 390 × 844, a signed-in traveler saw seven April matches for trekking, three days and a total cap of NPR 50,000. Rara Lake ranked first (cosine 0.77536, estimate NPR 46,500). With the cap reduced to NPR 27,000, Shivapuri Nagarjun qualified at NPR 30,300 under a relaxed cap of NPR 32,400. July returned an explanation for zero matches. Keyboard focus reached the form and Enter expanded the evidence. Both viewports had zero console errors and no horizontal overflow. On the disposable database, an admin tag change refreshed the index and clearing the cost removed Rara from the results.
+
+| Browser evidence | Preferences | Expanded result |
+| --- | --- | --- |
+| Desktop | [Form](evidence/phase2/desktop-preferences.jpg) | [Cost, season and score](evidence/phase2/desktop-results.jpg) |
+| Mobile | [Form](evidence/phase2/mobile-preferences.jpg) | [Cost, season and score](evidence/phase2/mobile-results.jpg) |
 
 ### M3 — Itinerary planning, maps and expenses
 
@@ -122,10 +129,10 @@ This checklist tracks implementation against the repository `agents.md` and the 
 |---|---|---|
 | Destination browsing | paginated search/list/detail/filter tests; frontend loading/error states; live catalog returned 162 records after database restart | Implemented and live verified; visual browser review pending |
 | FR1 — secure register/login/logout | API and UI tests; password hash and logout/revocation behavior; email/phone login and Google credential flow | Implemented; email/phone verified against live PostgreSQL, Google awaits configured client ID |
-| FR2 — budget, days, month, interests | Validated request and live 422 for invalid month | API verified, traveler form pending |
+| FR2 — budget, days, month, interests | Validated request and live 422 for invalid month | Verified end to end on desktop and mobile |
 | FR3 — filtered TF-IDF cosine ranking | Worked weight and cosine tests, live ranking after catalog edits | Verified on the planning seed and synthetic fixtures |
 | FR4 — season mapping and exclusion | Twelve month labels, sourced suitable months and a live exclusion after relaxation | Verified against 12 sourced destinations and live seasonal exclusion |
-| FR5 — explanations | API returns budget fit, month source and score contributions | API verified, results view pending |
+| FR5 — explanations | API returns budget fit, month source and score contributions | Verified on expanded results in Chromium |
 | FR6 — select destinations and request itinerary | API/UI flow tests with validated selections | Not started |
 | FR7 — daily assignment, cost and time constraints | Planner tests plus exhaustive comparison on small fixtures | Not started |
 | FR8 — save/view/delete itineraries (Should) | PostgreSQL integration tests, including cross-user denial | Not started |
@@ -134,7 +141,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 | FR11 — admin evaluation view (Could) | Real evaluation results only; defer until Must items are complete | Deferred |
 | NFR1 — under 3 seconds | Reproducible latency report with p95 and test conditions | Not started |
 | NFR2 — security | Auth/input/role/ownership/security tests; production HTTPS and secrets configuration | Not started |
-| NFR3 — usability | Automated keyboard/dialog coverage; desktop/mobile browser review | In progress (keyboard tests pass; visual browser review pending) |
+| NFR3 — usability | Automated keyboard/dialog coverage; desktop/mobile browser review | Phase 2 traveler flow verified in Chromium at two sizes, wider app review pending |
 | NFR4 — reliability | Controlled validation, DB, index and provider failure tests | Not started |
 | NFR5 — maintainability | Modular code, tests, conventional commits and CI evidence | Not started |
 | NFR6 — portability | Container startup, migrations, persistent volume and deployment guide | Not started |
@@ -149,7 +156,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 6. **Itinerary constraints:** agree on daily time limit, start/end locations, lodging/transport assumptions, route-failure behavior and cost-accounting components before planner implementation.
 7. **Ratings and survey:** confirm rating scale, relevance threshold, k values, sample size and missing judgments before collection/evaluation.
 8. **Proposal wording conflict:** the algorithm explicitly says no model is trained and specifies offline TF-IDF indexing; the Gantt text says “model training” starts in week 4. Follow the explicit content-based algorithm unless the supervisor approves a change; describe this as index construction, not supervised training.
-9. **Local tooling:** Docker binaries are installed and the student verified the daemon with `sudo docker info`, but this agent cannot access the daemon socket. Node.js/npm were not system-installed; a checksum-verified Node.js 24.23.0 archive is available temporarily in `/tmp` for frontend tests. Install Node 24 LTS locally for ongoing work. The student must run privileged Docker commands for live container verification unless socket access is granted.
+9. **Local tooling.** Docker Compose can access the daemon from the project shell. Phase 2 used Node.js 24 from the project’s Docker image and a temporary Chromium installation for browser checks.
 10. **Auth contract:** access tokens last 30 minutes by default. Logout increments `users.token_version`, invalidating all active tokens for that user. The first admin is promoted by a trusted container CLI; registration never accepts a role. The in-memory rate limit is per backend process and must become shared before multi-worker deployment.
 
 ## Implementation notes for the viva
@@ -198,3 +205,4 @@ This checklist tracks implementation against the repository `agents.md` and the 
 | 2026-12-09 | Phase 1 frontend completion and live stack retest | Added admin destination list/create/edit/deactivate screens, role-gated `#admin` route, phone registration/login fields, conditional Google Identity Services button and auth API handoff; fixed phone-only registration switching into login | Frontend: 13 tests passed, ESLint and Vite production build passed. Backend: 52 tests, Ruff and formatting passed. Rebuilt Compose services; database/backend healthy, frontend and API returned HTTP 200, catalog total remained 162 after PostgreSQL restart, and unauthenticated admin list returned 401. UI Google handoff uses a mocked credential; real Google OAuth and browser-based responsive visual review remain pending. |
 | 2026-12-10 | Phase 2 backend milestone (FR2–FR5) | From backend: `uv run --frozen pytest -q`, `uv run --frozen ruff check .`, `uv run --frozen ruff format --check .`. Compose config, offline index build and authenticated HTTP checks used an isolated Compose project. | 70 backend tests passed. Ruff and formatting passed. The 162-row index had 7 tags and fingerprint `1f001e9d2acea27463a90c4596e323ed981583a32679bb93c604d311dee66474`. Synthetic end-to-end checks and restart results are recorded under M2. |
 | 2026-12-10 | Phase 2 planning data and migration | Full CSV join, real-seed baseline regression, clean PostgreSQL startup and migration of the existing Docker database to `20261210_04` | 79 backend tests passed, both Ruff checks passed. Both databases had 162 cost estimates, 1,944 month rows, 62 suitable months and 7 April candidates. A replay preserved a deliberately cleared cost on the disposable database. [Data review](phase2-data.md) |
+| 2026-12-10 | Phase 2 traveler experience and verification | `npm test`, `npm run lint`, `npm run build`; Playwright against an isolated Compose project; existing Compose stack rebuilt and HTTP-checked | 16 frontend tests passed, ESLint and Vite build passed. Verified login with entered preferences, seven ranked matches, the single budget relaxation, no July matches and the administrator update. Browser evidence is linked under M2. |

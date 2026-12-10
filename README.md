@@ -1,6 +1,6 @@
 # TripSathi
 
-TripSathi is Milan Dahal’s BIT final-year project for tourism discovery and trip planning in Nepal. Travelers can browse 162 destinations, compare details and inspect their sources. The backend also supports personalized recommendations. The traveler preference screen is in the Phase 2 backlog. [Project progress and roadmap](docs/progress.md)
+TripSathi is Milan Dahal’s BIT final-year project for tourism discovery and trip planning in Nepal. Travelers can browse 162 destinations or enter their trip budget, days, month and interests to get personalized recommendations. Each match shows its estimated cost, seasonal source and the interests that contributed to its score. [Project progress and roadmap](docs/progress.md)
 
 ## Run locally with Docker
 
@@ -20,7 +20,7 @@ Install Docker Engine with the Compose plugin. Run these commands from the repos
    docker compose ps
    ```
 
-   If your account needs administrator privileges to access Docker, prefix the Compose commands with `sudo`. On startup, the backend waits for PostgreSQL, applies the Alembic migrations, and imports the bundled CSV. Existing destination IDs are skipped.
+   If your account needs administrator privileges to access Docker, prefix the Compose commands with `sudo`. The backend waits for PostgreSQL, runs migrations, imports the catalog, and applies the planning data once per destination. This also upgrades an existing catalog and preserves administrator edits.
 
 4. Open the [TripSathi web app](http://localhost:5173) and search for **Ilam**. For an API check, open the [database health endpoint](http://localhost:8000/api/v1/health), [Ilam Tea Gardens record](http://localhost:8000/api/v1/destinations/D001), or [interactive API documentation](http://localhost:8000/docs).
 
@@ -31,6 +31,7 @@ Use `docker compose logs -f backend` to follow migration and import logs. Stop t
 | Area | What you can do |
 | --- | --- |
 | Destination catalog | Search by English or Nepali name, district, or province. Filter by province, interest tag, and budget tier. Open a destination to see travel details, sources, and verification status. |
+| Recommendations | Enter total budget in NPR, days, month and interests. Sign in, view ranked matches and open **Why this destination?** to trace the budget, seasonal evidence and score. |
 | Traveler accounts | Register, sign in, and sign out with email and password in the web app. The API also accepts international phone numbers in E.164 format and supports Google ID tokens when a web OAuth client ID is configured. |
 | Catalog administration | Administrators can create, edit, and deactivate destinations through `/api/v1/admin/destinations`. Deactivated records are hidden from public browsing. |
 
@@ -38,7 +39,7 @@ Access tokens expire after 30 minutes by default. Signing out revokes all outsta
 
 ## Catalog data and administration
 
-The bundled catalog records budget tiers and typical stays. A budget tier is a relative cost category. Missing daily prices and visit durations are shown as unavailable, and seasonal claims from the CSV are retained as unverified notes. [Destination CSV](data/destinations.csv)
+The base catalog records budget tiers and typical stays. The planning CSV adds an estimated daily range in NPR for every destination. The recommender uses the high end of that range. Seasonal eligibility requires both a CSV Peak label and a destination-specific source. The initial pilot covers 12 destinations. [Catalog](data/destinations.csv) · [Planning data and verification queries](docs/phase2-data.md)
 
 To refresh source fields after editing the CSV, explicitly request an update. This preserves the inactive status of destinations an administrator has removed.
 
@@ -52,17 +53,19 @@ To grant administrator access, first register an account. From a trusted shell, 
 docker compose exec backend /app/.venv/bin/python -m app.services.auth.promote_admin admin@example.com
 ```
 
-## Try the Phase 2 recommendations API
+## Try the Phase 2 recommendations
+
+Open the recommendations page, enter a maximum total budget of **NPR 50,000**, select **3 days**, **April** and **trekking**, then sign in and choose **Find destinations**. On the supplied seed, seven destinations qualify. Rara Lake ranks first with an estimated cost of NPR 46,500. With the same preferences and a cap of NPR 27,000, one destination qualifies after the single 20% increase. July returns an empty list with the reason. [Open recommendations locally](http://localhost:5173/#recommendations)
 
 Use the access token from `POST /api/v1/auth/login` as the bearer token. For example, with that token in the shell variable `TRIPSATHI_TOKEN`, run the following request against the local stack.
 
 ```sh
 curl -sS http://localhost:8000/api/v1/recommendations \
   -H "Authorization: Bearer $TRIPSATHI_TOKEN" -H "Content-Type: application/json" \
-  -d '{"budget_min_npr":3000,"budget_max_npr":12000,"trip_days":3,"travel_month":4,"interests":["trekking","lake"]}'
+  -d '{"budget_min_npr":0,"budget_max_npr":50000,"trip_days":3,"travel_month":4,"interests":["trekking"]}'
 ```
 
-The response includes the season, original and effective total budget caps, and an ordered list of destinations with estimated trip costs, month sources and tag contributions. An empty list with zero `destinations_with_cost_and_suitable_month` means that the catalog lacks the necessary cost or month evidence. The original seed currently gives that result.
+The response includes the season, original and effective total budget caps, and ranked destinations with daily and total estimates, month sources and tag contributions. A zero `destinations_with_cost_and_suitable_month` means the catalog lacks the necessary evidence for that month.
 
 The backend stores the versioned tag index in its own Compose volume. To reproduce the index from active PostgreSQL records, run this command.
 

@@ -34,3 +34,9 @@ The proposal permits one 20% budget increase if fewer than three records pass th
 The original 19 fields match the catalog for every ID. The new file supplies a daily NPR range. We use its upper endpoint as the estimate in REC-01 so a traveler can see whether the more expensive end of the estimate fits. The explanation retains the row ID and both endpoints. The daily prices come from broad travel-guide estimates. Fee references in separate columns do not establish the cost of a day, and the recommender does not add a separate permit charge.
 
 A destination qualifies for a month when the CSV labels that month `Peak` and the published destination-specific season includes it. The pilot corroborates 12 destinations using Nepal Tourism Board sources. Other destination-months retain their original labels in the evidence notes with suitability `unknown`. The importer fills missing costs and month rows once per destination. Existing values and subsequent administrator edits take precedence. [Data review and source register](phase2-data.md)
+
+## PLAN-01 — Daily schedule, driving and expense rules (2026-12-10)
+
+Milan approved an eight-hour default for combined driving and visits, adjustable by the traveler. Day one starts at the chosen base. Each subsequent day starts at the preceding day's last stop, including across empty days. Driving times come from OpenRouteService. A missing leg cannot be used. Co-located stops need no driving.
+
+The traveler enters an all-inclusive estimated daily allowance covering food, lodging, transport and entry fees. Charge it once for every requested day, including days with no visits. Compare the sum to the original total budget. A recommendation's relaxed cap and daily price range do not enter the planner's expense calculation. When a catalog visit duration is missing, the traveler may specify planned time on site. Record the origin of each duration in the output.

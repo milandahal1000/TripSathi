@@ -96,10 +96,13 @@ This checklist tracks implementation against the repository `agents.md` and the 
 
 ### M3 — Itinerary planning, maps and expenses
 
+- [x] Start `phase/03-itinerary-planning` from the merged Phase 2 tip on `main`. Record the approved daily limit, overnight location, routing and expense decisions in [PLAN-01](decisions.md).
+- [x] Audit current planner inputs. All 162 active records have coordinates. Zero have stored visit-minute estimates. Neither CSV nor the supplementary interest-tag workbook provides those minutes. Keep missing durations explicit.
+
 - [ ] FR6: Accept selected destination IDs and validated trip context.
 - [ ] FR7: Implement deterministic greedy insertion under per-day time, season and overall budget constraints; recalculate travel, visit and cost totals on the server.
 - [ ] Return partial/infeasible status, unassigned IDs with reasons, day totals and assumptions; never silently drop or duplicate destinations.
-- [ ] Add route-time provider adapter for OpenRouteService, server-side API key, timeout/rate-limit handling and tested provider mocks.
+- [x] Implement the OpenRouteService matrix and GeoJSON adapter, a server-only API key, bounded cache, socket timeout and explicit unavailable legs. Verified normal, asymmetric, missing, malformed, timeout and rate-limited responses with mocked provider tests. A real credential is still needed for hosted-route verification.
 - [ ] Display OpenStreetMap with visible attribution; distinguish real route data from unavailable/estimated fallbacks.
 - [ ] Add expense summary and explicit cost-accounting assumptions; never treat missing cost as free.
 - [ ] Compare the greedy planner with exhaustive search on small fixtures; cover constraints, disconnected routes and exact-limit cases.

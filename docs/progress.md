@@ -100,12 +100,12 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Audit current planner inputs. All 162 active records have coordinates. Zero have stored visit-minute estimates. Neither CSV nor the supplementary interest-tag workbook provides those minutes. Keep missing durations explicit.
 
 - [ ] FR6: Accept selected destination IDs and validated trip context.
-- [ ] FR7: Implement deterministic greedy insertion under per-day time, season and overall budget constraints; recalculate travel, visit and cost totals on the server.
-- [ ] Return partial/infeasible status, unassigned IDs with reasons, day totals and assumptions; never silently drop or duplicate destinations.
+- [x] FR7: Implement deterministic greedy insertion under per-day time, season and overall budget constraints; recalculate travel, visit and cost totals on the server.
+- [x] Return partial/infeasible status, unassigned IDs with reasons, day totals and assumptions; never silently drop or duplicate destinations.
 - [x] Implement the OpenRouteService matrix and GeoJSON adapter, a server-only API key, bounded cache, socket timeout and explicit unavailable legs. Verified normal, asymmetric, missing, malformed, timeout and rate-limited responses with mocked provider tests. A real credential is still needed for hosted-route verification.
 - [ ] Display OpenStreetMap with visible attribution; distinguish real route data from unavailable/estimated fallbacks.
 - [ ] Add expense summary and explicit cost-accounting assumptions; never treat missing cost as free.
-- [ ] Compare the greedy planner with exhaustive search on small fixtures; cover constraints, disconnected routes and exact-limit cases.
+- [x] Compare greedy insertion with exhaustive ordered subsets and day partitions. On three synthetic fixtures the fit-score gaps were 0.30, 0 and 0. Every scheduled route satisfied the limits. Reproduce with `uv run --frozen pytest -q -s tests/test_itinerary_planner.py` in `backend/`. The full backend suite passed 103 tests at this milestone.
 
 ### M4 — Saved trips, ratings and evaluation
 

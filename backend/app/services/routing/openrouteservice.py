@@ -58,7 +58,7 @@ class OpenRouteService:
             raise RoutingUnavailable(
                 "Driving routes are unavailable. Routing is not configured."
             )
-        connection = HTTPSConnection("api.openrouteservice.org", timeout=8)
+        connection = HTTPSConnection("api.heigit.org", timeout=8)
         try:
             connection.request(
                 "POST",
@@ -93,7 +93,7 @@ class OpenRouteService:
         self, points: tuple[Coordinate, ...], interval: int
     ) -> tuple[tuple[Leg | None, ...], ...]:
         raw = self._post(
-            "/v2/matrix/driving-car",
+            "/openrouteservice/v2/matrix/driving-car",
             {
                 "locations": points,
                 "metrics": ["duration", "distance"],
@@ -127,7 +127,7 @@ class OpenRouteService:
         self, points: tuple[Coordinate, ...], interval: int
     ) -> tuple[Coordinate, ...]:
         raw = self._post(
-            "/v2/directions/driving-car/geojson",
+            "/openrouteservice/v2/directions/driving-car/geojson",
             {
                 "coordinates": points,
                 "instructions": False,

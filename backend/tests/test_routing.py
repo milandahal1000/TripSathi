@@ -28,14 +28,14 @@ def test_matrix_preserves_order_direction_and_unreachable_legs(provider, monkeyp
     assert result == ((ors.Leg(0, 0), ors.Leg(2, 124)), (None, ors.Leg(0, 0)))
     method, path = factory.return_value.request.call_args.args
     sent = factory.return_value.request.call_args.kwargs
-    assert (method, path) == ("POST", "/v2/matrix/driving-car")
+    assert (method, path) == ("POST", "/openrouteservice/v2/matrix/driving-car")
     assert json.loads(sent["body"]) == {
         "locations": [[85.3, 27.7], [85.4, 27.8]],
         "metrics": ["duration", "distance"],
         "units": "m",
     }
     assert sent["headers"]["Authorization"] == "fixture-key"
-    factory.assert_called_once_with("api.openrouteservice.org", timeout=8)
+    factory.assert_called_once_with("api.heigit.org", timeout=8)
     assert service.matrix(POINTS) == result
     assert response.read.call_count == 1
     monkeypatch.setattr(ors, "monotonic", lambda: 910)
@@ -70,7 +70,7 @@ def test_geojson_route_uses_provider_line_and_rejects_malformed_geometry(provide
     ).encode()
     assert service.geometry(POINTS) == tuple(line)
     args = factory.return_value.request.call_args
-    assert args.args[1] == "/v2/directions/driving-car/geojson"
+    assert args.args[1] == "/openrouteservice/v2/directions/driving-car/geojson"
     assert json.loads(args.kwargs["body"])["coordinates"] == [list(p) for p in POINTS]
     response.read.return_value = json.dumps(
         {

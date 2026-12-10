@@ -17,6 +17,7 @@ COPY --chown=tripsathi:tripsathi app ./app
 COPY --chown=tripsathi:tripsathi alembic.ini ./alembic.ini
 COPY --chown=tripsathi:tripsathi alembic ./alembic
 COPY --chown=tripsathi:tripsathi entrypoint.sh ./entrypoint.sh
+RUN install -d -o tripsathi -g tripsathi /app/index
 
 EXPOSE 8000
 USER tripsathi

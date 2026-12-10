@@ -20,7 +20,8 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Start phone and Google auth backend work on `feature/phone-google-auth` without staging the student's unrelated workspace files.
 - [x] Raise the backend dependency download timeout after the Docker build hit uv's 30-second SciPy download timeout; keep uv installation in its own cacheable image layer.
 - [ ] Confirm the rating scale before adding the sixth (`ratings`) table.
-- [ ] Curate numeric daily-cost and visit-minute estimates and direct source metadata; the current CSV has only budget tiers, typical stay days and free-text source notes.
+- [x] Import daily NPR cost ranges for 162 destinations and source seasonal eligibility for a 12-destination pilot. [Phase 2 data review](phase2-data.md)
+- [ ] Curate visit-minute estimates and direct source metadata for itinerary planning.
 - [x] Build and start the full Docker Compose stack; backend startup applied migrations and imported all 162 destination records.
 - [x] Live HTTP smoke-check health, catalog list/detail, registration, login, current-user, logout and token revocation against PostgreSQL; delete the temporary verification account afterward.
 - [x] Live-check administrator destination list/create/update/soft-delete against PostgreSQL and remove temporary test data.
@@ -60,7 +61,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Restyle the landing page, destination catalog, detail view and auth dialog from the TripSathi Stitch design using its supplied palette, typography, photography, spacing and responsive card/filter layout.
 - [x] Admin destination management screens for listing, creating, editing and soft-deactivating records; route is only rendered for an administrator session.
 - [x] Add a CSV import command with header/value validation, duplicate-ID rejection, provenance retention and insert-only upsert by default.
-- [ ] Curate direct source URLs/licenses and season evidence; the importer labels source-reported best months unverified and leaves unsupported costs/durations unknown.
+- [ ] Extend source URLs and license coverage beyond the Phase 2 seasonal pilot. Visit-minute estimates are still outstanding.
 - [x] Add backend tests for search/filter query construction, pagination response metadata, CSV validation and import conflict behavior.
 - [x] Add unit tests for auth validation, hashing, token verification/revocation, role checks, rate limits, admin input constraints and database error responses.
 - [x] Verify auth, public catalog list/detail and catalog import with live PostgreSQL and HTTP requests.
@@ -81,10 +82,10 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] FR5. Return estimated trip cost, original/effective budget caps, per-result excess, month evidence and actual cosine contributions.
 - [ ] Frontend: preference form, ranked results, score explanation, relaxation and no-results states.
 - [x] Exercise both proposal examples, ties, empty and unknown interests, zero vectors, eligibility boundaries, and a baseline comparison on the same synthetic candidates.
-- [ ] Curate sourced numeric daily costs with assumptions and destination/month suitability for a real pilot set. The shipped seed has 162 active records and 7 tags. A clean import gave zero April candidates with both a cost and month evidence.
-- [ ] Compare both rankers using consented survey judgments during evaluation.
+- [x] Curate traceable daily cost estimates with an explicit range and source seasonal suitability for a real pilot set. The planning seed adds costs for all 162 records and 62 suitable months across 12 destinations. Seven qualify in April before budget filtering.
+- [x] Compare TF-IDF and distinct-tag overlap on the same seven April candidates in a regression test using the supplied catalog.
 
-**Backend verification, 10 December.** An isolated Compose project built the backend, migrated a fresh PostgreSQL database and imported the seed. A signed-in traveler received HTTP 200 with an empty list for April. Missing credentials returned 401 and month 13 returned 422. Four synthetic records exercised a two-day budget of NPR 100. A destination at NPR 120 survived the single relaxation with an excess of NPR 20. A destination at NPR 120.02 and one marked unsuitable were excluded. Editing tags changed the order and deactivation removed a result. A backend restart preserved the index fingerprint, ranking and explanations. The live check used a disposable database.
+**Backend verification before the planning CSV was added, 10 December.** An isolated Compose project built the backend, migrated a fresh PostgreSQL database and imported the seed. A signed-in traveler received HTTP 200 with an empty list for April. Missing credentials returned 401 and month 13 returned 422. Four synthetic records exercised a two-day budget of NPR 100. A destination at NPR 120 survived the single relaxation with an excess of NPR 20. A destination at NPR 120.02 and one marked unsuitable were excluded. Editing tags changed the order and deactivation removed a result. A backend restart preserved the index fingerprint, ranking and explanations. The live check used a disposable database.
 
 ### M3 — Itinerary planning, maps and expenses
 
@@ -104,6 +105,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [ ] Implement precision@k and NDCG@k with hand-checked fixtures, judgment coverage and a documented short-list policy.
 - [ ] Freeze a survey protocol with consent, anonymization, sample size, rating threshold and k before collecting actual ratings.
 - [ ] Export reproducible profile-level and macro-average evaluation results with dataset/index version and parameters.
+- [ ] Compare TF-IDF and the baseline using consented survey judgments in the evaluation phase.
 - [ ] Report actual performance including p95 recommendation latency under declared hardware, catalog, concurrency and warm/cold conditions.
 
 ### M5 — Release, report and viva evidence
@@ -121,8 +123,8 @@ This checklist tracks implementation against the repository `agents.md` and the 
 | Destination browsing | paginated search/list/detail/filter tests; frontend loading/error states; live catalog returned 162 records after database restart | Implemented and live verified; visual browser review pending |
 | FR1 — secure register/login/logout | API and UI tests; password hash and logout/revocation behavior; email/phone login and Google credential flow | Implemented; email/phone verified against live PostgreSQL, Google awaits configured client ID |
 | FR2 — budget, days, month, interests | Validated request and live 422 for invalid month | API verified, traveler form pending |
-| FR3 — filtered TF-IDF cosine ranking | Worked weight and cosine tests, live ranking after catalog edits | Backend verified, pilot data pending |
-| FR4 — season mapping and exclusion | Twelve month labels, sourced suitable months and a live exclusion after relaxation | Backend verified, real month evidence pending |
+| FR3 — filtered TF-IDF cosine ranking | Worked weight and cosine tests, live ranking after catalog edits | Verified on the planning seed and synthetic fixtures |
+| FR4 — season mapping and exclusion | Twelve month labels, sourced suitable months and a live exclusion after relaxation | Verified against 12 sourced destinations and live seasonal exclusion |
 | FR5 — explanations | API returns budget fit, month source and score contributions | API verified, results view pending |
 | FR6 — select destinations and request itinerary | API/UI flow tests with validated selections | Not started |
 | FR7 — daily assignment, cost and time constraints | Planner tests plus exhaustive comparison on small fixtures | Not started |
@@ -139,9 +141,9 @@ This checklist tracks implementation against the repository `agents.md` and the 
 
 ## Decisions and blockers before dependent features
 
-1. **Schema/data reconciliation:** the proposal ERD's names are retained (`users`, `destinations`, `destination_months`, `itineraries`, `itinerary_items`); the user approved including the suggested metadata (coordinates, tags, source metadata, nullable estimated costs/durations, and historical itinerary-item snapshots). The ratings table is still pending a scale decision. The current CSV has 162 records but lacks numeric daily costs, visit minutes, direct source URLs/licenses and per-month source evidence; keep these values unknown until curated.
+1. **Schema/data reconciliation:** the proposal ERD's names are retained (`users`, `destinations`, `destination_months`, `itineraries`, `itinerary_items`); the user approved including the suggested metadata (coordinates, tags, source metadata, nullable estimated costs/durations, and historical itinerary-item snapshots). The ratings table is still pending a scale decision. The planning CSV adds daily cost ranges for all 162 records. The seasonal pilot has 12 destination-specific sources. Visit minutes and comprehensive source/license coverage are outstanding.
 2. **Budget meaning.** The upper end of the total trip budget in NPR is the cap. The lower end is informational.
-3. **Season evidence.** REC-01 records the approved month labels. Destination-specific evidence still needs collection.
+3. **Season evidence.** REC-01 records the approved month labels. REC-02 documents which months qualify using the supplied CSV and destination-specific sources.
 4. **Baseline.** The approved baseline orders eligible destinations by distinct matching-tag count and then by destination ID.
 5. **Traveler profile vector.** Repeated normalized interests count each time.
 6. **Itinerary constraints:** agree on daily time limit, start/end locations, lodging/transport assumptions, route-failure behavior and cost-accounting components before planner implementation.
@@ -160,7 +162,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - **Provenance and historical plans:** destination and month rows can record source references, URLs, retrieval dates and license/evidence notes. Itinerary items keep visit, travel and cost snapshots so later catalog edits do not rewrite an already saved plan.
 - **Data types and deletion:** NPR amounts use `NUMERIC(12,2)` rather than binary floating point. Destinations have an `is_active` soft-delete flag; itinerary references restrict hard deletion.
 - **No fake destination content:** the landing page uses a CSS illustration and fetches real catalog data from the API. It reports unavailable catalog/API states explicitly and shows cost/duration as unavailable when unknown.
-- **Algorithm restraint:** this scaffold does not train a model or compute recommendations. Later work will implement the proposal's offline TF-IDF index and exact formula, with filters applied before ranking; unresolved baseline and budget semantics remain documented.
+- **Ranking:** the offline index computes raw tag count × log10(N/df) across the active catalog. The API filters eligible destinations by cost and month before scoring. For a trekking-only profile, the overlap baseline ties every April candidate at one tag; cosine ranks Rara Lake first because trekking accounts for a greater proportion of its weighted vector.
 - **Destination catalog import and browse API:** `GET /api/v1/destinations` supports stable pagination, text search and province/tag/budget-tier filters; `GET /api/v1/destinations/{id}` hides inactive records. The PostgreSQL CSV importer validates the 19-column source file, preserves IDs/tags/source notes/status, skips existing IDs by default, and updates only supplied source fields when explicitly requested. Best-month claims are labeled unverified; missing costs, visit durations, source URLs and licenses remain unknown.
 - **Account API contract:** `POST /auth/register` accepts display name, password and email and/or E.164 `phone_number`; `POST /auth/login` accepts an `identifier` (email or phone) and password, while retaining the legacy `email` field. `POST /auth/google` accepts a Google Identity Services `credential`. The frontend exposes email/phone registration and login and conditionally displays the Google Identity Services button when `VITE_GOOGLE_CLIENT_ID` is configured.
 - **Authentication:** passwords are Argon2id-hashed; local login errors do not distinguish unknown email/phone from a wrong password. HS256 access tokens require a unique 32-byte `JWT_SECRET` and expire after 30 minutes by default. The database token version is checked for every authenticated request; logout increments it, revoking tokens immediately across all devices. Auth attempts are limited to 10 per client IP per minute in this single-process MVP. Phone ownership is not SMS-verified because no provider is configured.
@@ -195,3 +197,4 @@ This checklist tracks implementation against the repository `agents.md` and the 
 | 2026-12-09 | Email, phone and Google auth backend | Added E.164 phone identifiers, optional email/phone account fields, backward-compatible login identifier parsing, Google ID-token verification/account resolution, Compose client-ID configuration, migration `20261209_03`, API documentation and auth decisions | 52 backend tests passed; Ruff check/format, offline upgrade/downgrade SQL, Compose config and `git diff --check` passed. Live PostgreSQL applied `20261209_03`; HTTP smoke checks passed for register, email login, phone login, `/me` and logout revocation; the temporary account was deleted. Real Google sign-in remains unverified until a web OAuth client ID is configured. |
 | 2026-12-09 | Phase 1 frontend completion and live stack retest | Added admin destination list/create/edit/deactivate screens, role-gated `#admin` route, phone registration/login fields, conditional Google Identity Services button and auth API handoff; fixed phone-only registration switching into login | Frontend: 13 tests passed, ESLint and Vite production build passed. Backend: 52 tests, Ruff and formatting passed. Rebuilt Compose services; database/backend healthy, frontend and API returned HTTP 200, catalog total remained 162 after PostgreSQL restart, and unauthenticated admin list returned 401. UI Google handoff uses a mocked credential; real Google OAuth and browser-based responsive visual review remain pending. |
 | 2026-12-10 | Phase 2 backend milestone (FR2–FR5) | From backend: `uv run --frozen pytest -q`, `uv run --frozen ruff check .`, `uv run --frozen ruff format --check .`. Compose config, offline index build and authenticated HTTP checks used an isolated Compose project. | 70 backend tests passed. Ruff and formatting passed. The 162-row index had 7 tags and fingerprint `1f001e9d2acea27463a90c4596e323ed981583a32679bb93c604d311dee66474`. Synthetic end-to-end checks and restart results are recorded under M2. |
+| 2026-12-10 | Phase 2 planning data and migration | Full CSV join, real-seed baseline regression, clean PostgreSQL startup and migration of the existing Docker database to `20261210_04` | 79 backend tests passed, both Ruff checks passed. Both databases had 162 cost estimates, 1,944 month rows, 62 suitable months and 7 April candidates. A replay preserved a deliberately cleared cost on the disposable database. [Data review](phase2-data.md) |

@@ -40,6 +40,8 @@ class RecommendedDestination(BaseModel):
     name: str
     score: float
     estimated_trip_cost_npr: Decimal
+    estimated_daily_cost_npr: Decimal
+    cost_assumption: str | None
     within_original_budget: bool
     over_budget_npr: Decimal
     suitability: Literal["suitable"] = "suitable"

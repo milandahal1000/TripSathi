@@ -37,6 +37,7 @@ def recommendations(
                 func.nullif(func.trim(DestinationMonth.source_url), ""),
                 DestinationMonth.source_reference,
             ),
+            Destination.cost_assumption,
         )
         .outerjoin(
             DestinationMonth,

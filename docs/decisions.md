@@ -28,3 +28,9 @@ Milan confirmed the following choices on 10 December.
 - Count repeated normalized interests in the traveler vector. Count each distinct matching tag once in the comparison baseline. Both rankers use the same eligible destinations and stable destination ID to resolve ties.
 
 The proposal permits one 20% budget increase if fewer than three records pass the original filters. The response must identify the effective cap and any increase above the original budget for each result.
+
+## REC-02 — Cost and seasonal evidence in the supplied planning CSV (2026-12-10)
+
+The original 19 fields match the catalog for every ID. The new file supplies a daily NPR range. We use its upper endpoint as the estimate in REC-01 so a traveler can see whether the more expensive end of the estimate fits. The explanation retains the row ID and both endpoints. The daily prices come from broad travel-guide estimates. Fee references in separate columns do not establish the cost of a day, and the recommender does not add a separate permit charge.
+
+A destination qualifies for a month when the CSV labels that month `Peak` and the published destination-specific season includes it. The pilot corroborates 12 destinations using Nepal Tourism Board sources. Other destination-months retain their original labels in the evidence notes with suitability `unknown`. The importer fills missing costs and month rows once per destination. Existing values and subsequent administrator edits take precedence. [Data review and source register](phase2-data.md)

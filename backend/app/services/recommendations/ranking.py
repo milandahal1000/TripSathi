@@ -30,6 +30,7 @@ class CatalogRecord:
     daily_cost: Decimal | None
     suitability: str | None
     month_source: str | None
+    cost_assumption: str | None = None
 
 
 class StaleIndexError(ValueError):
@@ -101,6 +102,8 @@ def recommend(
                 name=item.name,
                 score=float(terms.sum()),
                 estimated_trip_cost_npr=costs[item.id],
+                estimated_daily_cost_npr=item.daily_cost,
+                cost_assumption=item.cost_assumption,
                 within_original_budget=costs[item.id] <= original,
                 over_budget_npr=max(Decimal(0), costs[item.id] - original),
                 month_source=item.month_source,

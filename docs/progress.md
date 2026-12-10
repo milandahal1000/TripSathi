@@ -51,6 +51,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 
 - [x] FR1 backend: registration, login, current-user and logout routes; Argon2id, 30-minute JWTs, token-version revocation, strict validation, no public role assignment and auth rate limiting.
 - [x] FR1 extension: registration accepts email and/or E.164 phone; login accepts either identifier; Google ID-token sign-in creates or resolves traveler accounts.
+- [x] FR1. Apply the revised password policy on account creation and accept existing credentials at sign-in. Auth validation errors exclude submitted values. Verified length boundaries, uppercase letters, digits, symbols, and the existing-account sign-in path with 90 backend tests and 16 frontend tests passing on the feature branch. Ruff, ESLint and the production build passed. [Password requirements](authentication.md)
 - [x] Apply migration `20261209_03` to live PostgreSQL and verify registration/login by email and phone, `/me`, logout revocation and temporary-account cleanup.
 - [ ] Verify Google sign-in against a real Google web client; `GOOGLE_CLIENT_ID` is not configured yet.
 - [x] FR1 live integration: register/login/current-user/logout and verify a revoked token is rejected against PostgreSQL.

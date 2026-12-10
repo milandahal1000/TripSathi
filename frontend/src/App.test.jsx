@@ -216,9 +216,17 @@ describe("TripSathi destination discovery", () => {
     fireEvent.change(within(dialog).getByLabelText("Email address"), {
       target: { value: "milan@example.com" },
     });
-    fireEvent.change(within(dialog).getByLabelText("Password"), {
-      target: { value: "secure-password" },
-    });
+    const password = within(dialog).getByLabelText("Password");
+    expect(document.getElementById(password.getAttribute("aria-describedby")).textContent)
+      .toContain("8–128 characters with at least one uppercase letter, one number, and one special character");
+    for (const value of ["Trai#42", "trail#42", "Trail#xx", "Trails42", "Trail 42", "A1!" + "x".repeat(126)]) {
+      fireEvent.change(password, { target: { value } });
+      expect(password.checkValidity()).toBe(false);
+    }
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create account" }));
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/auth/register"))).toBe(false);
+    fireEvent.change(password, { target: { value: "Trail#42" } });
+    expect(password.checkValidity()).toBe(true);
     fireEvent.click(within(dialog).getByRole("button", { name: "Create account" }));
 
     expect(await screen.findByText("Account created. Sign in with your new details.")).toBeTruthy();
@@ -229,7 +237,7 @@ describe("TripSathi destination discovery", () => {
     expect(JSON.parse(registerCall[1].body)).toEqual({
       display_name: "Milan",
       email: "milan@example.com",
-      password: "secure-password",
+      password: "Trail#42",
     });
     expect(within(dialog).getByLabelText("Email or phone number")).toBeTruthy();
   });
@@ -252,20 +260,20 @@ describe("TripSathi destination discovery", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Create an account" }));
     fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Milan" } });
     fireEvent.change(within(dialog).getByPlaceholderText("+977…"), { target: { value: "+9779812345678" } });
-    fireEvent.change(within(dialog).getByLabelText("Password"), { target: { value: "secure-password" } });
+    fireEvent.change(within(dialog).getByLabelText("Password"), { target: { value: "Trail#42" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Create account" }));
 
     expect(await screen.findByText("Account created. Sign in with your new details.")).toBeTruthy();
     const registerCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/auth/register"));
     expect(JSON.parse(registerCall[1].body)).toEqual({
-      display_name: "Milan", phone_number: "+9779812345678", password: "secure-password",
+      display_name: "Milan", phone_number: "+9779812345678", password: "Trail#42",
     });
     expect(within(dialog).getByLabelText("Email or phone number").value).toBe("+9779812345678");
-    fireEvent.change(within(dialog).getByLabelText("Password"), { target: { value: "secure-password" } });
+    fireEvent.change(within(dialog).getByLabelText("Password"), { target: { value: "Trail#42" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Sign in" }));
     expect(await screen.findByText("Hi, Milan")).toBeTruthy();
     const loginCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/auth/login"));
-    expect(JSON.parse(loginCall[1].body)).toEqual({ identifier: "+9779812345678", password: "secure-password" });
+    expect(JSON.parse(loginCall[1].body)).toEqual({ identifier: "+9779812345678", password: "Trail#42" });
   });
 
   it("signs in with the Google credential returned by the identity button", async () => {

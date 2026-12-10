@@ -19,6 +19,10 @@ The forward migration keeps existing email/password accounts intact. Downgrade
 is rejected if phone or Google accounts exist, because reverting then would
 discard a sign-in method or account.
 
+## AUTH-03 — New password requirements (2026-12-10)
+
+Milan requested a minimum of eight characters, including at least one uppercase letter, one number and one special character. Both registration paths use the same rules, with the existing 128-character upper limit. The form and API count Unicode characters and accept punctuation or a symbol for the special character. Sign-in verifies the account's stored password hash so travelers who registered under the earlier policy can still sign in.
+
 ## REC-01 — Phase 2 recommendation rules (2026-12-10)
 
 Milan confirmed the following choices on 10 December.

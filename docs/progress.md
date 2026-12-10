@@ -99,13 +99,16 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Start `phase/03-itinerary-planning` from the merged Phase 2 tip on `main`. Record the approved daily limit, overnight location, routing and expense decisions in [PLAN-01](decisions.md).
 - [x] Audit current planner inputs. All 162 active records have coordinates. Zero have stored visit-minute estimates. Neither CSV nor the supplementary interest-tag workbook provides those minutes. Keep missing durations explicit.
 
-- [ ] FR6: Accept selected destination IDs and validated trip context.
+- [x] FR6. Select ranked stops in the browser and submit them with the authenticated traveler’s profile. The API recalculates eligibility and fit and rejects duplicate selections. A new search clears the selection.
 - [x] FR7: Implement deterministic greedy insertion under per-day time, season and overall budget constraints; recalculate travel, visit and cost totals on the server.
 - [x] Return partial/infeasible status, unassigned IDs with reasons, day totals and assumptions; never silently drop or duplicate destinations.
 - [x] Implement the OpenRouteService matrix and GeoJSON adapter, a server-only API key, bounded cache, socket timeout and explicit unavailable legs. Verified normal, asymmetric, missing, malformed, timeout and rate-limited responses with mocked provider tests. A real credential is still needed for hosted-route verification.
-- [ ] Display OpenStreetMap with visible attribution; distinguish real route data from unavailable/estimated fallbacks.
-- [ ] Add expense summary and explicit cost-accounting assumptions; never treat missing cost as free.
+- [x] Display the starting location, scheduled stops, road times and distances on an attributed OpenStreetMap. Draw supplied directions geometry when available. Browser checks covered a provider fixture with a route line and a live outage with markers only.
+- [ ] Verify a successful drive between distinct locations against hosted OpenRouteService with a configured server-side key.
+- [x] Return and display the daily allowance, expense assumption and total for all trip days. A two-day trip at NPR 2,500 per day totals NPR 5,000 even with an empty day. NPR 25,000.01 per day exceeded the NPR 50,000 original cap.
 - [x] Compare greedy insertion with exhaustive ordered subsets and day partitions. On three synthetic fixtures the fit-score gaps were 0.30, 0 and 0. Every scheduled route satisfied the limits. Reproduce with `uv run --frozen pytest -q -s tests/test_itinerary_planner.py` in `backend/`. The full backend suite passed 103 tests at this milestone.
+
+**Phase 3 acceptance, 10 December.** On a fresh Docker/PostgreSQL catalog the API returned a complete Rara Lake visit, a partial itinerary during a routing outage, and an infeasible over-budget itinerary. Chromium checks covered keyboard selection, focus, results, attribution and resetting a selection on desktop (1440 × 1000) and mobile (390 × 844). An isolated provider fixture exercised a two-day trip with a driving leg and a rendered route line. The hosted driving check awaits a key. [Walkthrough, timings and browser captures](phase3-itinerary.md)
 
 ### M4 — Saved trips, ratings and evaluation
 
@@ -136,16 +139,16 @@ This checklist tracks implementation against the repository `agents.md` and the 
 | FR3 — filtered TF-IDF cosine ranking | Worked weight and cosine tests, live ranking after catalog edits | Verified on the planning seed and synthetic fixtures |
 | FR4 — season mapping and exclusion | Twelve month labels, sourced suitable months and a live exclusion after relaxation | Verified against 12 sourced destinations and live seasonal exclusion |
 | FR5 — explanations | API returns budget fit, month source and score contributions | Verified on expanded results in Chromium |
-| FR6 — select destinations and request itinerary | API/UI flow tests with validated selections | Not started |
-| FR7 — daily assignment, cost and time constraints | Planner tests plus exhaustive comparison on small fixtures | Not started |
+| FR6 — select destinations and request itinerary | Authenticated PostgreSQL and browser checks from ranked selection to generated trip, plus 401 and 422 tests | Verified on desktop and mobile |
+| FR7 — daily assignment, cost and time constraints | Day handoff, time and budget boundaries, outage and omission reasons, and three exhaustive reference cases | Verified locally. Hosted road-time and geometry check awaits a key |
 | FR8 — save/view/delete itineraries (Should) | PostgreSQL integration tests, including cross-user denial | Not started |
 | FR9 — persist recommendation ratings (Should) | Rating validation, ownership and persistence tests | Not started |
 | FR10 — admin destination CRUD | Role-protected CRUD tests; live PostgreSQL CRUD; admin frontend create-flow and role-gated route tests | Implemented and API verified; rendered admin screen needs browser review |
 | FR11 — admin evaluation view (Could) | Real evaluation results only; defer until Must items are complete | Deferred |
 | NFR1 — under 3 seconds | Reproducible latency report with p95 and test conditions | Not started |
 | NFR2 — security | Auth/input/role/ownership/security tests; production HTTPS and secrets configuration | Not started |
-| NFR3 — usability | Automated keyboard/dialog coverage; desktop/mobile browser review | Phase 2 traveler flow verified in Chromium at two sizes, wider app review pending |
-| NFR4 — reliability | Controlled validation, DB, index and provider failure tests | Not started |
+| NFR3 — usability | Automated keyboard/dialog coverage; desktop/mobile browser review | Phase 2 recommendations and Phase 3 itineraries verified in Chromium at two sizes. Wider app review pending |
+| NFR4 — reliability | Controlled validation, DB, index and provider failure tests | Routing timeout, rate limit, invalid data and partial plans tested. Wider reliability review pending |
 | NFR5 — maintainability | Modular code, tests, conventional commits and CI evidence | Not started |
 | NFR6 — portability | Container startup, migrations, persistent volume and deployment guide | Not started |
 
@@ -156,7 +159,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 3. **Season evidence.** REC-01 records the approved month labels. REC-02 documents which months qualify using the supplied CSV and destination-specific sources.
 4. **Baseline.** The approved baseline orders eligible destinations by distinct matching-tag count and then by destination ID.
 5. **Traveler profile vector.** Repeated normalized interests count each time.
-6. **Itinerary constraints:** agree on daily time limit, start/end locations, lodging/transport assumptions, route-failure behavior and cost-accounting components before planner implementation.
+6. **Itinerary constraints.** The traveler approved an adjustable eight-hour day, a chosen initial base, overnight carry-over, OpenRouteService driving times and an all-inclusive allowance for every trip day. Missing road legs leave the affected stop unscheduled. [PLAN-01](decisions.md#plan-01--daily-schedule-driving-and-expense-rules-2026-12-10)
 7. **Ratings and survey:** confirm rating scale, relevance threshold, k values, sample size and missing judgments before collection/evaluation.
 8. **Proposal wording conflict:** the algorithm explicitly says no model is trained and specifies offline TF-IDF indexing; the Gantt text says “model training” starts in week 4. Follow the explicit content-based algorithm unless the supervisor approves a change; describe this as index construction, not supervised training.
 9. **Local tooling.** Docker Compose can access the daemon from the project shell. Phase 2 used Node.js 24 from the project’s Docker image and a temporary Chromium installation for browser checks.
@@ -209,3 +212,5 @@ This checklist tracks implementation against the repository `agents.md` and the 
 | 2026-12-10 | Phase 2 backend milestone (FR2–FR5) | From backend: `uv run --frozen pytest -q`, `uv run --frozen ruff check .`, `uv run --frozen ruff format --check .`. Compose config, offline index build and authenticated HTTP checks used an isolated Compose project. | 70 backend tests passed. Ruff and formatting passed. The 162-row index had 7 tags and fingerprint `1f001e9d2acea27463a90c4596e323ed981583a32679bb93c604d311dee66474`. Synthetic end-to-end checks and restart results are recorded under M2. |
 | 2026-12-10 | Phase 2 planning data and migration | Full CSV join, real-seed baseline regression, clean PostgreSQL startup and migration of the existing Docker database to `20261210_04` | 79 backend tests passed, both Ruff checks passed. Both databases had 162 cost estimates, 1,944 month rows, 62 suitable months and 7 April candidates. A replay preserved a deliberately cleared cost on the disposable database. [Data review](phase2-data.md) |
 | 2026-12-10 | Phase 2 traveler experience and verification | `npm test`, `npm run lint`, `npm run build`; Playwright against an isolated Compose project; existing Compose stack rebuilt and HTTP-checked | 16 frontend tests passed, ESLint and Vite build passed. Verified login with entered preferences, seven ranked matches, the single budget relaxation, no July matches and the administrator update. Browser evidence is linked under M2. |
+| 2026-12-10 | Phase 3 routing and itinerary algorithm (FR7) | Backend pytest and Ruff, exhaustive reference on three synthetic schedules | The driving matrix preserves direction and unknown legs. Each feasible insertion respects the daily time limit, overnight handoff and total budget. Recorded fit gaps were 0.30, 0 and 0. |
+| 2026-12-10 | Phase 3 selection, expenses, map and review (FR6–FR7, NFR3) | Backend pytest (104 passed), both Ruff checks, frontend Vitest (18 passed), ESLint, Vite production build and authenticated Docker/PostgreSQL checks | Verified complete, partial and infeasible trips. Chromium covered desktop, mobile and keyboard use. The successful two-day driving case used a synthetic provider. [Reproduction guide](phase3-itinerary.md) |

@@ -41,24 +41,32 @@ const plan = {
   original_budget_npr: "2000",
   estimated_total_npr: "1800",
   daily_limit_minutes: 480,
-  expense_assumption: "Your daily allowance covers food, lodging, transport and fees on every trip day.",
+  expense_assumption:
+    "Your daily allowance covers food, lodging, transport and fees on every trip day.",
   routing_messages: ["Driving routes are unavailable."],
   total_distance_metres: 0,
   total_visit_minutes: 45,
   total_travel_minutes: 0,
+};
+const kathmandu = {
+  id: "geonames-1283240",
+  name: "Kathmandu",
+  area: "Kathmandu",
+  coordinates: [85.3206, 27.70169],
+  exact_match: true,
 };
 const response = (data) => ({ ok: true, json: async () => data });
 
 it("sends selected visits with trip assumptions, explains partial results and clears stale totals on edits", async () => {
   const fetcher = vi
     .fn()
-    .mockResolvedValueOnce(response({ name_en: "Stop one", longitude: "85", latitude: "27" }))
+    .mockResolvedValueOnce(response([kathmandu]))
     .mockResolvedValueOnce(response(plan));
   vi.stubGlobal("fetch", fetcher);
   render(
     <ItineraryBuilder selected={selected} profile={profile} token="fixture" onBack={() => {}} />,
   );
-  fireEvent.change(screen.getByLabelText("Starting location"), { target: { value: "D1" } });
+  fireEvent.change(screen.getByLabelText("Starting point"), { target: { value: "kathmandu" } });
   fireEvent.change(screen.getByLabelText("Daily allowance (NPR)"), { target: { value: "900" } });
   fireEvent.change(screen.getByLabelText("Stop one"), { target: { value: "45" } });
   fireEvent.click(screen.getByRole("button", { name: "Generate itinerary" }));
@@ -68,7 +76,7 @@ it("sends selected visits with trip assumptions, explains partial results and cl
   expect(request.headers.Authorization).toBe("Bearer fixture");
   expect(JSON.parse(request.body)).toEqual({
     profile,
-    origin: [85, 27],
+    origin: kathmandu.coordinates,
     daily_limit_minutes: 480,
     daily_allowance_npr: "900",
     visits: [
@@ -84,19 +92,49 @@ it("sends selected visits with trip assumptions, explains partial results and cl
   expect(screen.queryByRole("heading", { name: "Your itinerary" })).toBeNull();
 });
 
-it("uses custom coordinates and explains server errors", async () => {
-  const fetcher = vi
-    .fn()
-    .mockResolvedValue({ ok: false, json: async () => ({ detail: "Catalog has changed." }) });
+it("requires a choice for ambiguous names and sends the chosen location", async () => {
+  const options = [
+    { ...kathmandu, id: "a", name: "Bhojpur", area: "Banke", coordinates: [81, 28] },
+    { ...kathmandu, id: "b", name: "Bhojpur", area: "Bhojpur", coordinates: [87, 27] },
+  ];
+  const fetcher = vi.fn((url) =>
+    Promise.resolve(
+      url.includes("starting-places")
+        ? response(options)
+        : { ok: false, json: async () => ({ detail: "Catalog has changed." }) },
+    ),
+  );
   vi.stubGlobal("fetch", fetcher);
   render(
     <ItineraryBuilder selected={selected} profile={profile} token="fixture" onBack={() => {}} />,
   );
-  fireEvent.change(screen.getByLabelText("Starting location"), { target: { value: "custom" } });
-  fireEvent.change(screen.getByLabelText("Latitude"), { target: { value: "27.2" } });
-  fireEvent.change(screen.getByLabelText("Longitude"), { target: { value: "85.1" } });
+  fireEvent.change(screen.getByLabelText("Starting point"), { target: { value: "Bhojpur" } });
   fireEvent.change(screen.getByLabelText("Daily allowance (NPR)"), { target: { value: "900" } });
   fireEvent.click(screen.getByRole("button", { name: "Generate itinerary" }));
+  expect((await screen.findByRole("alert")).textContent).toMatch(
+    /Choose a matching starting point/,
+  );
+  expect(fetcher.mock.calls.every(([url]) => url.includes("starting-places"))).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: /Bhojpur Banke/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Generate itinerary" }));
   expect((await screen.findByRole("alert")).textContent).toBe("Catalog has changed.");
-  expect(JSON.parse(fetcher.mock.calls[0][1].body).origin).toEqual([85.1, 27.2]);
+  expect(JSON.parse(fetcher.mock.calls.at(-1)[1].body).origin).toEqual([81, 28]);
+});
+
+it("clears the chosen origin when edited and explains an unknown name", async () => {
+  const fetcher = vi.fn((url) =>
+    Promise.resolve(response(url.includes("Kath") ? [kathmandu] : [])),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  render(
+    <ItineraryBuilder selected={selected} profile={profile} token="fixture" onBack={() => {}} />,
+  );
+  const input = screen.getByLabelText("Starting point");
+  fireEvent.change(input, { target: { value: "Kath" } });
+  fireEvent.click(await screen.findByRole("button", { name: /Kathmandu Kathmandu/ }));
+  fireEvent.change(input, { target: { value: "Unknown place" } });
+  fireEvent.change(screen.getByLabelText("Daily allowance (NPR)"), { target: { value: "900" } });
+  fireEvent.click(screen.getByRole("button", { name: "Generate itinerary" }));
+  expect((await screen.findByRole("alert")).textContent).toMatch(/No matching starting point/);
+  expect(fetcher.mock.calls.every(([url]) => url.includes("starting-places"))).toBe(true);
 });

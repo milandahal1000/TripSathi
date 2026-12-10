@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { generateItinerary, getDestination } from "../services/destinations.js";
+import { findStartingPlaces, generateItinerary } from "../services/destinations.js";
 
 const ItineraryMap = lazy(() => import("../components/ItineraryMap.jsx"));
 const npr = (value) => `NPR ${Number(value).toLocaleString("en-NP")}`;
@@ -116,7 +116,28 @@ function ItineraryView({ plan, startName }) {
 }
 
 export default function ItineraryBuilder({ selected, profile, token, onBack }) {
+  const placeInput = useRef(null);
   const [base, setBase] = useState("");
+  const [place, setPlace] = useState(null);
+  const [lookup, setLookup] = useState(null);
+  const query = base.trim();
+  const matches = lookup?.query === query ? lookup.matches : null;
+  useEffect(() => {
+    if (place || query.length < 2) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const found = await findStartingPlaces(token, query, controller.signal);
+        if (!controller.signal.aborted) setLookup({ query, matches: found });
+      } catch {
+        if (!controller.signal.aborted) setLookup({ query, failed: true });
+      }
+    }, 200);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [place, query, token]);
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -137,21 +158,29 @@ export default function ItineraryBuilder({ selected, profile, token, onBack }) {
     setResult(null);
     setError("");
     try {
-      let origin, startName;
-      if (base === "custom") {
-        origin = [Number(values.get("longitude")), Number(values.get("latitude"))];
-        startName = `${origin[1]}°, ${origin[0]}°`;
-      } else {
-        const place = await getDestination(base, controller.signal);
-        if (place.latitude == null || place.longitude == null)
-          throw new Error("Choose a starting location with coordinates.");
-        origin = [Number(place.longitude), Number(place.latitude)];
-        startName = place.name_en;
+      let start = place;
+      if (!start) {
+        if (query.length < 2)
+          throw new Error("Enter at least two letters for your starting point.");
+        const found = matches ?? (await findStartingPlaces(token, query, controller.signal));
+        if (controller.signal.aborted) return;
+        setLookup({ query, matches: found });
+        const exact = found.filter((item) => item.exact_match);
+        if (exact.length !== 1) {
+          throw new Error(
+            found.length
+              ? "Choose a matching starting point below the place name."
+              : "No matching starting point. Try a nearby town or destination.",
+          );
+        }
+        start = exact[0];
+        setPlace(start);
+        setBase(start.name);
       }
       const plan = await generateItinerary(
         token,
         {
-          origin,
+          origin: start.coordinates,
           profile: {
             ...profile,
             travel_month: Number(values.get("month") || profile.travel_month),
@@ -167,7 +196,12 @@ export default function ItineraryBuilder({ selected, profile, token, onBack }) {
         },
         controller.signal,
       );
-      if (!controller.signal.aborted) setResult({ plan, startName });
+      if (!controller.signal.aborted)
+        setResult({
+          plan,
+          startName:
+            start.area && start.name !== start.area ? `${start.name}, ${start.area}` : start.name,
+        });
     } catch (cause) {
       if (!controller.signal.aborted)
         setError(cause.message || "Could not generate this itinerary.");
@@ -200,30 +234,76 @@ export default function ItineraryBuilder({ selected, profile, token, onBack }) {
         <fieldset disabled={busy}>
           <legend>Trip settings</legend>
           <div className="preference-fields">
-            <label>
-              Starting location
-              <select required value={base} onChange={(e) => setBase(e.target.value)}>
-                <option value="">Choose a starting point</option>
-                <option value="custom">Enter coordinates</option>
-                {selected.map((item) => (
-                  <option key={item.destination_id} value={item.destination_id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {base === "custom" && (
-              <>
-                <label>
-                  Latitude
-                  <input name="latitude" type="number" step="any" min="-90" max="90" required />
-                </label>
-                <label>
-                  Longitude
-                  <input name="longitude" type="number" step="any" min="-180" max="180" required />
-                </label>
-              </>
-            )}
+            <div className="starting-place">
+              <label>
+                Starting point
+                <input
+                  ref={placeInput}
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={120}
+                  autoComplete="off"
+                  value={base}
+                  placeholder="e.g. Kathmandu"
+                  aria-describedby="starting-place-hint"
+                  onChange={(event) => {
+                    setBase(event.target.value);
+                    setPlace(null);
+                  }}
+                />
+              </label>
+              <small id="starting-place-hint">
+                Add a district after a comma to narrow the search.
+              </small>
+              {place && <small>{place.area}</small>}
+              {!place && matches?.length > 0 && (
+                <ul aria-label="Matching starting points">
+                  {matches.map((item) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlace(item);
+                          setBase(item.name);
+                          setError("");
+                          setResult(null);
+                          placeInput.current?.focus();
+                        }}
+                      >
+                        <strong>{item.name}</strong>{" "}
+                        <small>
+                          {item.area} ·{" "}
+                          {item.id.startsWith("geonames-") ? "Settlement" : "Destination"}
+                        </small>
+                      </button>
+                      {matches.some(
+                        (other) =>
+                          other.id !== item.id &&
+                          other.name === item.name &&
+                          other.area === item.area,
+                      ) && (
+                        <a
+                          href={`https://www.openstreetmap.org/?mlat=${item.coordinates[1]}&mlon=${item.coordinates[0]}#map=15/${item.coordinates[1]}/${item.coordinates[0]}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          View on map
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!place && matches?.length === 0 && (
+                <small role="status">No matches. Try a nearby town or destination.</small>
+              )}
+              {!place && lookup?.query === query && lookup.failed && (
+                <small role="status">
+                  Place search is unavailable. Generate your itinerary to retry.
+                </small>
+              )}
+            </div>
             {!profile.travel_month && (
               <label>
                 Travel month for itinerary
@@ -258,6 +338,9 @@ export default function ItineraryBuilder({ selected, profile, token, onBack }) {
             Your allowance covers food, lodging, transport and fees every day. Each day starts where
             the previous day ended.
           </p>
+          <small>
+            Settlement data from <a href="https://www.geonames.org/">GeoNames</a>.
+          </small>
         </fieldset>
         <fieldset disabled={busy}>
           <legend>Time at each stop</legend>

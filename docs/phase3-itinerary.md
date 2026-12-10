@@ -5,7 +5,7 @@ A signed-in traveler chooses ranked destinations, a starting location, an on-sit
 ## Try the supplied catalog
 
 1. Sign in and request recommendations for **April**, **trekking**, **2 days**, maximum total budget **NPR 50,000**.
-2. Select **Rara Lake** and choose **Plan selected stops**. Choose Rara Lake as your starting location. This example assumes you are already there.
+2. Select **Rara Lake** and choose **Plan selected stops**. Type **Rara Lake** in **Starting point** and select the catalog destination. This example assumes you are already there.
 3. Enter **90** visit minutes, **NPR 2,500** daily allowance, and leave the daily limit at **8 hours**. Generate the itinerary. Rara fits on day one with zero driving. Day two has no visits. The expense estimate is **NPR 5,000** for both days.
 4. Go back and also select **Khaptad National Park**. Give it a visit duration. With routing unconfigured the planner can still schedule Rara, and it explains the missing route to Khaptad. A higher allowance of **NPR 25,001** per day exceeds the original cap and produces an infeasible plan.
 
@@ -17,6 +17,14 @@ The default checkout uses the ports documented in the README. The separate local
 - The supplementary workbook has destination names, tags, province and interest ratings. It supplies no route times, visit minutes or itemized expenses. It was inspected without importing it into the catalog.
 - A specific travel month is required to generate a season-checked plan. A stop must still qualify for the underlying recommendation profile. The planner then checks the all-inclusive allowance against the **original** cap. The estimate covers food, lodging, transportation and fees once per trip day. Unscheduled days still count. It gives no itemized prices.
 - Generation accepts 1–20 distinct selections and 1–31 trip days per request to bound the insertion search and simultaneous route work. The server accepts a daily limit of 1–1,440 minutes. The form defaults to eight hours. Omitted durations, inactive destinations, missing coordinates and missing road connections produce explicit omission reasons.
+
+## Finding a starting point by name
+
+Type a settlement or destination, such as **Kathmandu** or **Rara Lake**. The suggestions distinguish settlements from catalog landmarks and show the area. A unique exact name can be submitted directly. For places sharing a name, choose a suggestion or add the district after a comma, such as **Bhojpur, Banke**. A city name denotes its gazetteer point. Street addresses and places absent from both sources require a nearby named place.
+
+The authenticated `GET /api/v1/itineraries/starting-places?q=Kathmandu` endpoint searches active catalog destinations with coordinates and a bundled extract of 8,078 Nepal settlements with a known district. It returns up to ten matches. Exact names precede prefixes. Recorded population orders equally matched settlements. The browser passes the chosen longitude and latitude to the existing planner. Place search runs locally even when the driving service is unavailable.
+
+The settlement extract adapts GeoNames’ Nepal dump of 10 December 2026 (CC BY 4.0). It retains populated places and administrative seats with district information, coordinates, population and selected alternate names, including available Devanagari spellings. To regenerate it from the downloaded archive, run `python backend/scripts/extract_starting_places.py NP.zip > backend/app/services/itineraries/nepal_places.csv` from the repository root. The source archive SHA-256 was `4e9f46a212197bb1e6f80ba9332261cf034ec6f2177b30288c68db07b6bf9279`. [GeoNames Nepal download](https://download.geonames.org/export/dump/NP.zip) · [Source fields](https://download.geonames.org/export/dump/readme.txt) · [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/)
 
 ## Algorithm and comparison
 
@@ -58,7 +66,7 @@ Send the following JSON to `POST /api/v1/itineraries/generate` with a traveler b
 
 ## Verification evidence
 
-| Chromium viewport | Traveler inputs | Partial itinerary during a routing outage |
+| Chromium viewport | Original Phase 3 builder, before place-name search | Partial itinerary during a routing outage |
 | --- | --- | --- |
 | Desktop, 1440 × 1000 | [Builder](evidence/phase3/desktop-builder.jpg) | [Itinerary and map](evidence/phase3/desktop-result.jpg) |
 | Mobile, 390 × 844 | [Builder](evidence/phase3/mobile-builder.jpg) | [Day-by-day result](evidence/phase3/mobile-result.jpg) |

@@ -9,6 +9,14 @@ from app.schemas.recommendations import Money, TravelerProfile
 from app.services.routing.openrouteservice import Coordinate
 
 
+class StartingPlace(BaseModel):
+    id: str
+    name: str
+    area: str
+    coordinates: Coordinate
+    exact_match: bool
+
+
 class SelectedVisit(BaseModel):
     model_config = ConfigDict(extra="forbid")
     destination_id: str = Field(min_length=1, max_length=20)

@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,12 +10,26 @@ from app.api.dependencies import get_current_user
 from app.api.v1.recommendations import current_recommendations
 from app.db.session import get_db
 from app.models import Destination
-from app.schemas.itineraries import ItineraryRequest, ItineraryResult, Omission
+from app.schemas.itineraries import (
+    ItineraryRequest,
+    ItineraryResult,
+    Omission,
+    StartingPlace,
+)
 from app.services.itineraries.generate import generate
+from app.services.itineraries.places import find_starting_places
 from app.services.itineraries.planner import Stop
 from app.services.routing.openrouteservice import OpenRouteService, get_routing_service
 
 router = APIRouter(prefix="/itineraries", tags=["itineraries"])
+
+
+@router.get("/starting-places", dependencies=[Depends(get_current_user)])
+def starting_places(
+    q: Annotated[str, Query(min_length=2, max_length=120)],
+    db: Annotated[Session, Depends(get_db)],
+) -> list[StartingPlace]:
+    return find_starting_places(q, db)
 
 
 @router.post("/generate", dependencies=[Depends(get_current_user)])

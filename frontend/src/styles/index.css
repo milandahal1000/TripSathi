@@ -324,7 +324,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .trip-form legend, .trip-panel h3 { font-family: var(--font-display); font-size: 1.2rem; font-weight: 600; }
 .trip-form p, .trip-panel p { margin: .45rem 0; color: var(--color-muted); }
 .trip-form .primary-action { justify-self: start; }
-.trip-form .preference-fields { margin: .75rem 0; }
+.trip-form .preference-fields { margin: .75rem 0; align-items: start; }
 .trip-columns { display: grid; grid-template-columns: 1.2fr 1fr; align-items: start; gap: 1rem; margin: 1rem 0; }
 .trip-days, .trip-side { display: grid; gap: 1rem; min-width: 0; }
 .trip-panel { border: 1px solid var(--color-border); background: white; border-radius: 16px; padding: 1rem; overflow-wrap: anywhere; }
@@ -334,3 +334,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .trip-panel li { margin-block: .65rem; }
 .itinerary-map { height: 300px; isolation: isolate; margin-top: .6rem; border-radius: 10px; }
 @media (max-width: 700px) { .trip-columns { grid-template-columns: 1fr; } }
+
+.starting-place { grid-column: span 2; min-width: 0; }
+.starting-place small { display: block; margin-top: .25rem; color: var(--color-muted); }
+.starting-place ul { list-style: none; padding: 0; margin: .4rem 0; max-height: 13rem; overflow: auto; border: 1px solid var(--color-border); border-radius: .5rem; }
+.starting-place button { width: 100%; text-align: left; padding: .45rem .7rem; background: white; border: 0; cursor: pointer; }
+.starting-place button:hover, .starting-place button:focus-visible { background: #e8f0e8; }
+.starting-place li { display: flex; align-items: center; }
+.starting-place li a { flex-shrink: 0; margin-right: .7rem; font-size: .8rem; }

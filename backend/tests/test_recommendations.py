@@ -143,6 +143,30 @@ def test_three_inside_original_cap_excludes_fourth_even_if_interest_matches():
     assert [item.destination_id for item in result.results] == list("ABC")
 
 
+@pytest.mark.parametrize("optional_month", [{}, {"travel_month": None}])
+def test_flexible_dates_skip_only_seasonal_filter(optional_month):
+    traveler = TravelerProfile(
+        **profile().model_dump(exclude={"travel_month"}), **optional_month
+    )
+    records = [
+        place("A", cost="50", suitability=None, source=None),
+        place("B", cost="60", suitability="unsuitable"),
+        place("C", cost="60.01"),
+        place("D", cost=None),
+    ]
+    result = recommend(indexed(records), records, traveler)
+    assert result.travel_month is None and result.season is None
+    assert result.candidates_before_budget == 3
+    assert result.destinations_with_cost_and_suitable_month is None
+    assert result.budget_relaxed and result.effective_cap_npr == 120
+    assert [item.destination_id for item in result.results] == ["A", "B"]
+    assert baseline_order(result) == ["A", "B"]
+    assert all(
+        item.suitability == "not_evaluated" and item.month_source is None
+        for item in result.results
+    )
+
+
 @pytest.mark.parametrize("interests", [[], ["new tag"], ["lake"]])
 def test_common_tag_or_unknown_profile_scores_zero_with_stable_ties(interests):
     records = [place("B", ["lake"]), place("A", ["lake"])]
@@ -166,6 +190,9 @@ def test_empty_catalog_and_stale_index():
     "changes",
     [
         {"trip_days": 0},
+        {"travel_month": 0},
+        {"travel_month": ""},
+        {"travel_month": True},
         {"travel_month": 13},
         {"budget_min_npr": -1},
         {"budget_min_npr": 101},

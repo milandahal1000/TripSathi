@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import ItineraryBuilder from "./ItineraryBuilder.jsx";
 import Brand from "../components/Brand.jsx";
 import { catalogTags, destinationPhoto } from "../services/catalogPresentation.js";
 import { getRecommendations } from "../services/destinations.js";
@@ -9,7 +10,7 @@ const months = ["January", "February", "March", "April", "May", "June", "July", 
 const currency = new Intl.NumberFormat("en-NP", { maximumFractionDigits: 2 });
 const npr = (amount) => `NPR ${currency.format(Number(amount))}`;
 
-function ResultCard({ item, month, days }) {
+function ResultCard({ item, month, days, selected, onSelect, atLimit }) {
   const photo = destinationPhoto({ name_en: item.name });
   const linkedSource = /^https?:\/\//i.test(item.month_source);
   return (
@@ -32,6 +33,10 @@ function ResultCard({ item, month, days }) {
           ).join(", ")}</p>}
           {item.score_note && <p>{item.score_note}</p>}
         </details>
+        <label className="trip-choice"><input type="checkbox" checked={selected} disabled={!selected && atLimit}
+          aria-label={`Include ${item.name} in itinerary`} onChange={() => onSelect(item.destination_id)}/>
+          Include in itinerary
+        </label>
       </div>
     </li>
   );
@@ -39,6 +44,9 @@ function ResultCard({ item, month, days }) {
 
 export default function Recommendations({ session, onSignIn, onSignOut }) {
   const [interests, setInterests] = useState("");
+  const [selected, setSelected] = useState([]);
+  const [building, setBuilding] = useState(false);
+  const buildButton = useRef(null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -59,6 +67,8 @@ export default function Recommendations({ session, onSignIn, onSignOut }) {
       trip_days: Number(values.get("days")), travel_month: Number(values.get("month")), interests: tags,
     };
     setResult(null);
+    setSelected([]);
+    setBuilding(false);
     if (Number(profile.budget_min_npr) > Number(profile.budget_max_npr)) {
       setError("Minimum budget must be at or below the maximum budget.");
       return;
@@ -70,7 +80,7 @@ export default function Recommendations({ session, onSignIn, onSignOut }) {
     setLoading(true);
     try {
       const data = await getRecommendations(session.token, profile, request.signal);
-      if (!request.signal.aborted) setResult({ ...data, days: profile.trip_days });
+      if (!request.signal.aborted) setResult({ ...data, days: profile.trip_days, profile });
     } catch (cause) {
       if (!request.signal.aborted) setError(cause.message || "Could not load recommendations.");
     } finally {
@@ -87,6 +97,9 @@ export default function Recommendations({ session, onSignIn, onSignOut }) {
         </button>
       </div></header>
       <main className="recommendations">
+        {building && <ItineraryBuilder selected={result.results.filter((item) => selected.includes(item.destination_id))}
+          profile={result.profile} token={session.token} onBack={() => { setBuilding(false); requestAnimationFrame(() => buildButton.current?.focus()); }}/> }
+        <div hidden={building}>
         <div className="match-heading">
           <p className="eyebrow">Trip preferences</p>
           <h1 ref={heading} tabIndex={-1}>Personalized recommendations</h1>
@@ -125,9 +138,18 @@ export default function Recommendations({ session, onSignIn, onSignOut }) {
               ? "Try a higher budget or fewer days." : "No destination has both a cost estimate and confirmed suitability for this month. Try another month."}</p>}
           </>}
         </div>
+        {result?.results.length > 0 && <div className="trip-selection">
+          <span aria-live="polite">{selected.length} of 20 stops selected</span>
+          {result.days > 31 ? <p>Choose up to 31 trip days to generate an itinerary.</p>
+            : <button ref={buildButton} className="primary-action" type="button" disabled={!selected.length}
+                onClick={() => setBuilding(true)}>Plan selected stops</button>}
+        </div>}
         {result?.results.length > 0 && <ol className="match-grid">
-          {result.results.map((item) => <ResultCard key={item.destination_id} item={item} days={result.days} month={months[result.travel_month-1]} />)}
+          {result.results.map((item) => <ResultCard key={item.destination_id} item={item} days={result.days}
+            selected={selected.includes(item.destination_id)} atLimit={selected.length >= 20}
+            onSelect={(id) => setSelected((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])} month={months[result.travel_month-1]} />)}
         </ol>}
+        </div>
       </main>
     </div>
   );

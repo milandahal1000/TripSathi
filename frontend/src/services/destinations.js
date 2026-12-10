@@ -64,3 +64,12 @@ export async function getRecommendations(token, profile, signal) {
   });
   return readResponse(response);
 }
+
+export async function generateItinerary(token, itinerary, signal) {
+  const response = await fetch(`${apiBaseUrl}/itineraries/generate`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(itinerary), signal,
+  });
+  return readResponse(response);
+}

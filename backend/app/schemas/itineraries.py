@@ -70,6 +70,10 @@ class ItineraryResult(BaseModel):
     unassigned: list[Omission]
     original_budget_npr: Decimal
     estimated_total_npr: Decimal
+    expense_assumption: str = (
+        "Your daily allowance covers food, lodging, transport and fees "
+        "on every trip day."
+    )
     daily_limit_minutes: int
     total_visit_minutes: int
     total_travel_minutes: int

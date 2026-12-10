@@ -311,3 +311,26 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .match-body summary { padding: 12px 0; cursor: pointer; font-weight: 600; color: var(--color-forest); }
 .match-body details a { color: var(--color-forest); text-decoration: underline; }
 @media (max-width: 700px) { .preference-fields { grid-template-columns: repeat(2,minmax(0,1fr)); } .match-grid { grid-template-columns: 1fr; } }
+
+.trip-selection, .trip-choice { display: flex; align-items: center; gap: .7rem; }
+.trip-selection { justify-content: space-between; flex-wrap: wrap; margin: 1rem 0; }
+.trip-choice { min-height: 44px; margin-top: .5rem; cursor: pointer; }
+.trip-choice input { width: 1.1rem; height: 1.1rem; accent-color: var(--color-forest); }
+.trip-builder .match-heading h2 { font: 600 clamp(24px, 4vw, 38px)/1.15 var(--font-display); letter-spacing: -.035em; }
+.trip-panel .trip-over-budget { color: var(--color-terracotta); font-weight: 600; }
+.trip-back { margin-bottom: 1rem; color: var(--color-forest); min-height: 44px; }
+.trip-form { display: grid; grid-template-columns: 1fr; margin: 1rem 0 2rem; }
+.trip-form fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+.trip-form legend, .trip-panel h3 { font-family: var(--font-display); font-size: 1.2rem; font-weight: 600; }
+.trip-form p, .trip-panel p { margin: .45rem 0; color: var(--color-muted); }
+.trip-form .primary-action { justify-self: start; }
+.trip-form .preference-fields { margin: .75rem 0; }
+.trip-columns { display: grid; grid-template-columns: 1.2fr 1fr; align-items: start; gap: 1rem; margin: 1rem 0; }
+.trip-days, .trip-side { display: grid; gap: 1rem; min-width: 0; }
+.trip-panel { border: 1px solid var(--color-border); background: white; border-radius: 16px; padding: 1rem; overflow-wrap: anywhere; }
+.trip-panel ol, .trip-panel ul { padding-inline-start: 1.5rem; }
+.trip-panel ol { list-style: decimal; }
+.trip-panel ul { list-style: disc; }
+.trip-panel li { margin-block: .65rem; }
+.itinerary-map { height: 300px; isolation: isolate; margin-top: .6rem; border-radius: 10px; }
+@media (max-width: 700px) { .trip-columns { grid-template-columns: 1fr; } }

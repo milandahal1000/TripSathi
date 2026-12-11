@@ -19,7 +19,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Start backend implementation on `feature/backend-core`; auth, admin CRUD, automatic container migrations and catalog import are implemented and pass automated checks.
 - [x] Start phone and Google auth backend work on `feature/phone-google-auth` without staging the student's unrelated workspace files.
 - [x] Raise the backend dependency download timeout after the Docker build hit uv's 30-second SciPy download timeout; keep uv installation in its own cacheable image layer.
-- [ ] Confirm the rating scale before adding the sixth (`ratings`) table.
+- [x] Confirm the rating scale before adding the sixth (`ratings`) table.
 - [x] Import daily NPR cost ranges for 162 destinations and source seasonal eligibility for a 12-destination pilot. [Phase 2 data review](phase2-data.md)
 - [ ] Curate visit-minute estimates and direct source metadata for itinerary planning.
 - [x] Build and start the full Docker Compose stack; backend startup applied migrations and imported all 162 destination records.
@@ -113,11 +113,15 @@ This checklist tracks implementation against the repository `agents.md` and the 
 
 ### M4 — Saved trips, ratings and evaluation
 
+- [x] Start `phase/04-saved-trips-and-ratings` at Phase 3 commit `5a71b45` with the student's approval to keep PR #8 open.
+- [x] Record whole-star ratings from 0 to 5, one editable value per traveler and destination. Zero is a recorded judgment. Missing means unrated.
+- [x] Record the [approved anonymous survey protocol](phase4-evaluation-protocol.md) before collection.
+
 - [ ] FR8 (Should): Save, list, inspect and delete only the current user's itineraries.
 - [ ] FR9 (Should): Persist ratings with an approved scale and uniqueness rule.
 - [ ] FR11 (Could): Add an admin evaluation view only after core Must requirements are complete.
 - [ ] Implement precision@k and NDCG@k with hand-checked fixtures, judgment coverage and a documented short-list policy.
-- [ ] Freeze a survey protocol with consent, anonymization, sample size, rating threshold and k before collecting actual ratings.
+- [x] Freeze a survey protocol with consent, anonymization, sample size, rating threshold and k before collecting actual ratings.
 - [ ] Export reproducible profile-level and macro-average evaluation results with dataset/index version and parameters.
 - [ ] Compare TF-IDF and the baseline using consented survey judgments in the evaluation phase.
 - [ ] Report actual performance including p95 recommendation latency under declared hardware, catalog, concurrency and warm/cold conditions.

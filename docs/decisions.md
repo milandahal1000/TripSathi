@@ -40,3 +40,9 @@ A destination qualifies for a month when the CSV labels that month `Peak` and th
 Milan approved an eight-hour default for combined driving and visits, adjustable by the traveler. Day one starts at the chosen base. Each subsequent day starts at the preceding day's last stop, including across empty days. Driving times come from OpenRouteService. A missing leg cannot be used. Co-located stops need no driving.
 
 The traveler enters an all-inclusive estimated daily allowance covering food, lodging, transport and entry fees. Charge it once for every requested day, including days with no visits. Compare the sum to the original total budget. A recommendation's relaxed cap and daily price range do not enter the planner's expense calculation. When a catalog visit duration is missing, the traveler may specify planned time on site. Record the origin of each duration in the output.
+
+## TRIP-04 — Saving itineraries and rating recommendations (2026-12-11)
+
+Phase 4 branches from the reviewed Phase 3 commit while Milan handles the Phase 3 merge. An authenticated traveler may keep one editable rating from zero through five whole stars for each destination. Absence of a row means unrated. Ratings are private to the account and do not alter the TF-IDF ranking.
+
+The approved survey targets 20 consenting travelers and uses separate anonymous profile-specific judgments. [Evaluation protocol](phase4-evaluation-protocol.md)

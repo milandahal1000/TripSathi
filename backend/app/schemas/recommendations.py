@@ -36,6 +36,7 @@ class TagContribution(BaseModel):
 
 
 class RecommendedDestination(BaseModel):
+    your_rating: int | None = None
     destination_id: str
     name: str
     score: float

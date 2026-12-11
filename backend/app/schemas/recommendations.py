@@ -15,7 +15,7 @@ class TravelerProfile(BaseModel):
     budget_min_npr: Money
     budget_max_npr: Money
     trip_days: int = Field(gt=0, le=32767, strict=True)
-    travel_month: int = Field(ge=1, le=12, strict=True)
+    travel_month: int | None = Field(default=None, ge=1, le=12, strict=True)
     interests: list[Annotated[str, Field(max_length=80)]] = Field(max_length=50)
 
     @field_validator("interests")
@@ -44,8 +44,8 @@ class RecommendedDestination(BaseModel):
     cost_assumption: str | None
     within_original_budget: bool
     over_budget_npr: Decimal
-    suitability: Literal["suitable"] = "suitable"
-    month_source: str
+    suitability: Literal["suitable", "not_evaluated"]
+    month_source: str | None
     matched_tags: list[str]
     contributions: list[TagContribution]
     score_note: str | None
@@ -53,11 +53,12 @@ class RecommendedDestination(BaseModel):
 
 class RecommendationResult(BaseModel):
     catalog_fingerprint: str
-    travel_month: int
-    season: Season
+    travel_month: int | None
+    season: Season | None
     original_cap_npr: Decimal
     effective_cap_npr: Decimal
     budget_relaxed: bool
     active_destinations: int
-    destinations_with_cost_and_suitable_month: int
+    candidates_before_budget: int
+    destinations_with_cost_and_suitable_month: int | None
     results: list[RecommendedDestination]

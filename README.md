@@ -32,6 +32,7 @@ Use `docker compose logs -f backend` to follow migration and import logs. Stop t
 | --- | --- |
 | Destination catalog | Search by English or Nepali name, district, or province. Filter by province, interest tag, and budget tier. Open a destination to see travel details, sources, and verification status. |
 | Recommendations | Enter total budget in NPR, days and interests. Choose a travel month or leave **Any month** selected. Sign in, view ranked matches and open **Why this destination?** to trace the budget, seasonal evidence and score. |
+| Itinerary planning | Select ranked stops, set a start, time limit and daily allowance, then inspect the day-by-day plan, expenses, map and reasons for omitted stops. [Demo and API](docs/phase3-itinerary.md) |
 | Traveler accounts | Register, sign in, and sign out with email and password in the web app. The API also accepts international phone numbers in E.164 format and supports Google ID tokens when a web OAuth client ID is configured. |
 | Catalog administration | Administrators can create, edit, and deactivate destinations through `/api/v1/admin/destinations`. Deactivated records are hidden from public browsing. |
 

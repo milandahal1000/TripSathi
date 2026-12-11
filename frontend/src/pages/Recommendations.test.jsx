@@ -29,6 +29,16 @@ it("sends normalized repeated interests to the authenticated API and explains ea
   fireEvent.click(add);
   fireEvent.click(screen.getByRole("button", { name: "Find destinations" }));
   await screen.findByRole("heading", {name:"Example lake"});
+  const choice = screen.getByRole("checkbox", {name: "Include Example lake in itinerary"});
+  const build = screen.getByRole("button", {name: "Plan selected stops"});
+  expect(build.disabled).toBe(true);
+  fireEvent.click(choice);
+  fireEvent.click(build);
+  expect(screen.getByRole("heading", {name:"Plan your Nepal trip"})).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", {name:"← Back to ranked stops"}));
+  expect(choice.checked).toBe(true);
+  fireEvent.click(choice);
+  expect(build.disabled).toBe(true);
   const [url, request] = fetcher.mock.calls[0];
   expect(url).toMatch(/\/recommendations$/);
   expect(request.headers.Authorization).toBe("Bearer test-token");

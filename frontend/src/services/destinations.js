@@ -64,3 +64,20 @@ export async function getRecommendations(token, profile, signal) {
   });
   return readResponse(response);
 }
+
+export async function findStartingPlaces(token, name, signal) {
+  const query = new URLSearchParams({ q: name });
+  const response = await fetch(`${apiBaseUrl}/itineraries/starting-places?${query}`, {
+    headers: { Authorization: `Bearer ${token}` }, signal,
+  });
+  return readResponse(response);
+}
+
+export async function generateItinerary(token, itinerary, signal) {
+  const response = await fetch(`${apiBaseUrl}/itineraries/generate`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(itinerary), signal,
+  });
+  return readResponse(response);
+}

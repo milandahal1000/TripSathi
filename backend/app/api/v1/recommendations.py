@@ -23,6 +23,12 @@ router = APIRouter(prefix="/recommendations", tags=["recommendations"])
 def recommendations(
     profile: TravelerProfile, request: Request, db: Annotated[Session, Depends(get_db)]
 ) -> RecommendationResult:
+    return current_recommendations(profile, request, db)
+
+
+def current_recommendations(
+    profile: TravelerProfile, request: Request, db: Session
+) -> RecommendationResult:
     index = request.app.state.recommendation_index
     if index is None:
         raise HTTPException(503, "Recommendation index unavailable. Try again shortly.")

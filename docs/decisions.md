@@ -42,3 +42,9 @@ A destination qualifies for a month when the CSV labels that month `Peak` and th
 ## REC-03 — Optional travel month for recommendations (2026-12-10)
 
 Milan requested flexible dates for destination recommendations. Leaving the month blank skips the seasonal check. The engine considers active destinations with a daily cost estimate, applies the trip budget and single 20% relaxation, then ranks by the existing interest score. A flexible-dates result makes no claim about year-round suitability. Supplying a month from 1 through 12 activates the sourced suitability requirement in REC-02, including after budget relaxation.
+
+## PLAN-01 — Daily schedule, driving and expense rules (2026-12-10)
+
+Milan approved an eight-hour default for combined driving and visits, adjustable by the traveler. Day one starts at the chosen base. Each subsequent day starts at the preceding day's last stop, including across empty days. Driving times come from OpenRouteService. A missing leg cannot be used. Co-located stops need no driving.
+
+The traveler enters an all-inclusive estimated daily allowance covering food, lodging, transport and entry fees. Charge it once for every requested day, including days with no visits. Compare the sum to the original total budget. A recommendation's relaxed cap and daily price range do not enter the planner's expense calculation. When a catalog visit duration is missing, the traveler may specify planned time on site. Record the origin of each duration in the output.

@@ -2,7 +2,7 @@
 
 This checklist tracks implementation against the repository `agents.md` and the full proposal in `docs/project_proposal_Milan.pdf`. A box is checked only when the work exists and the stated evidence has been recorded. Untested work stays incomplete.
 
-## Current state (10 December 2026)
+## Current state (11 December 2026)
 
 - [x] Read the repository's `agents.md` (lowercase filename in this checkout).
 - [x] Read all 24 pages of the proposal, including the architecture, use-case, ERD and Gantt figures.
@@ -19,7 +19,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Start backend implementation on `feature/backend-core`; auth, admin CRUD, automatic container migrations and catalog import are implemented and pass automated checks.
 - [x] Start phone and Google auth backend work on `feature/phone-google-auth` without staging the student's unrelated workspace files.
 - [x] Raise the backend dependency download timeout after the Docker build hit uv's 30-second SciPy download timeout; keep uv installation in its own cacheable image layer.
-- [ ] Confirm the rating scale before adding the sixth (`ratings`) table.
+- [x] Confirm the rating scale before adding the sixth (`ratings`) table.
 - [x] Import daily NPR cost ranges for 162 destinations and source seasonal eligibility for a 12-destination pilot. [Phase 2 data review](phase2-data.md)
 - [ ] Curate visit-minute estimates and direct source metadata for itinerary planning.
 - [x] Build and start the full Docker Compose stack; backend startup applied migrations and imported all 162 destination records.
@@ -42,7 +42,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Add backend and frontend container definitions and Docker Compose wiring; Compose syntax is validated.
 - [x] Add the initial migration for users, destinations, destination months, itineraries and itinerary items; include the confirmed metadata fields.
 - [x] Add a forward migration for `users.token_version`, used to revoke tokens at logout.
-- [ ] Add the ratings table after the scale is approved.
+- [x] Add the ratings table after the scale is approved. Migration `20261211_05` enforces 0–5 stars and a unique traveler/destination pair.
 - [x] Configure the backend container to apply migrations and import the bundled CSV before starting the API; startup is idempotent for the checked-in dataset.
 - [x] Verify image builds, clean container startup, database health/readiness, automatic schema migration and catalog import; services are running.
 - [ ] Verify clean shutdown behavior without removing the PostgreSQL data volume.
@@ -115,11 +115,20 @@ This checklist tracks implementation against the repository `agents.md` and the 
 
 ### M4 — Saved trips, ratings and evaluation
 
-- [ ] FR8 (Should): Save, list, inspect and delete only the current user's itineraries.
-- [ ] FR9 (Should): Persist ratings with an approved scale and uniqueness rule.
+- [x] Start `phase/04-saved-trips-and-ratings` at Phase 3 commit `5a71b45` with the student's approval to keep PR #8 open.
+- [x] Record whole-star ratings from 0 to 5, one editable value per traveler and destination. Zero is a recorded judgment. Missing means unrated.
+- [x] Record the [approved anonymous survey protocol](phase4-evaluation-protocol.md) before collection.
+
+- [x] FR8. Save, list, inspect and delete the signed-in traveler’s own itineraries. The Docker/PostgreSQL regression verifies two concurrent saves produce one trip, a second user receives 404, partial plans keep omissions, and deleting a trip removes its ordered stops.
+- [x] FR9. Persist 0–5 whole stars per traveler and destination. The authenticated regression writes zero, updates it to five, checks a second account independently and rejects six.
+- [x] Verify the Stitch My Trips layout at 1440 × 1000 and 390 × 844. Generate and save a trip, reopen it after a full reload and fresh sign-in, cancel a keyboard-triggered deletion and then delete. A desktop run also restarted PostgreSQL before reopening.
+- [x] Exercise the included HTTP regression against the isolated seeded Docker stack. After integrating the changes already on main, the full suite passed 130 backend tests and 23 frontend tests. Ruff, ESLint and the production build passed.
+
+### Phase 5 — Evaluation and hardening
+
 - [ ] FR11 (Could): Add an admin evaluation view only after core Must requirements are complete.
 - [ ] Implement precision@k and NDCG@k with hand-checked fixtures, judgment coverage and a documented short-list policy.
-- [ ] Freeze a survey protocol with consent, anonymization, sample size, rating threshold and k before collecting actual ratings.
+- [x] Freeze a survey protocol with consent, anonymization, sample size, rating threshold and k before collecting actual ratings.
 - [ ] Export reproducible profile-level and macro-average evaluation results with dataset/index version and parameters.
 - [ ] Compare TF-IDF and the baseline using consented survey judgments in the evaluation phase.
 - [ ] Report actual performance including p95 recommendation latency under declared hardware, catalog, concurrency and warm/cold conditions.
@@ -144,26 +153,26 @@ This checklist tracks implementation against the repository `agents.md` and the 
 | FR5 — explanations | API returns budget fit, month source and score contributions | Verified on expanded results in Chromium |
 | FR6 — select destinations and request itinerary | Authenticated PostgreSQL and browser checks from ranked selection to generated trip, plus 401 and 422 tests | Verified on desktop and mobile |
 | FR7 — daily assignment, cost and time constraints | Day handoff, time and budget boundaries, outage and omission reasons, and three exhaustive reference cases | Verified locally. Hosted road-time and geometry check awaits a key |
-| FR8 — save/view/delete itineraries (Should) | PostgreSQL integration tests, including cross-user denial | Not started |
-| FR9 — persist recommendation ratings (Should) | Rating validation, ownership and persistence tests | Not started |
+| FR8 — save/view/delete itineraries (Should) | PostgreSQL ownership and concurrent retry tests, browser save/reopen/delete | Verified on desktop and mobile, including a database restart |
+| FR9 — persist recommendation ratings (Should) | Strict 0–5 validation, account isolation, edit and reload | Verified against PostgreSQL and in Chromium |
 | FR10 — admin destination CRUD | Role-protected CRUD tests; live PostgreSQL CRUD; admin frontend create-flow and role-gated route tests | Implemented and API verified; rendered admin screen needs browser review |
 | FR11 — admin evaluation view (Could) | Real evaluation results only; defer until Must items are complete | Deferred |
 | NFR1 — under 3 seconds | Reproducible latency report with p95 and test conditions | Not started |
 | NFR2 — security | Auth/input/role/ownership/security tests; production HTTPS and secrets configuration | Not started |
-| NFR3 — usability | Automated keyboard/dialog coverage; desktop/mobile browser review | Phase 2 recommendations and Phase 3 itineraries verified in Chromium at two sizes. Wider app review pending |
+| NFR3 — usability | Automated keyboard/dialog coverage; desktop/mobile browser review | Recommendations, generated itineraries, saved trips and ratings verified in Chromium at two sizes. Wider app review pending |
 | NFR4 — reliability | Controlled validation, DB, index and provider failure tests | Routing timeout, rate limit, invalid data and partial plans tested. Wider reliability review pending |
 | NFR5 — maintainability | Modular code, tests, conventional commits and CI evidence | Not started |
 | NFR6 — portability | Container startup, migrations, persistent volume and deployment guide | Not started |
 
 ## Decisions and blockers before dependent features
 
-1. **Schema/data reconciliation:** the proposal ERD's names are retained (`users`, `destinations`, `destination_months`, `itineraries`, `itinerary_items`); the user approved including the suggested metadata (coordinates, tags, source metadata, nullable estimated costs/durations, and historical itinerary-item snapshots). The ratings table is still pending a scale decision. The planning CSV adds daily cost ranges for all 162 records. The seasonal pilot has 12 destination-specific sources. Visit minutes and comprehensive source/license coverage are outstanding.
+1. **Schema/data reconciliation:** the proposal ERD's names are retained (`users`, `destinations`, `destination_months`, `itineraries`, `itinerary_items`); the user approved including the suggested metadata (coordinates, tags, source metadata, nullable estimated costs/durations, and historical itinerary-item snapshots). The ratings table uses the approved 0–5 scale. The planning CSV adds daily cost ranges for all 162 records. The seasonal pilot has 12 destination-specific sources. Visit minutes and comprehensive source/license coverage are outstanding.
 2. **Budget meaning.** The upper end of the total trip budget in NPR is the cap. The lower end is informational.
 3. **Season evidence.** REC-01 records the approved month labels. REC-02 documents which months qualify using the supplied CSV and destination-specific sources.
 4. **Baseline.** The approved baseline orders eligible destinations by distinct matching-tag count and then by destination ID.
 5. **Traveler profile vector.** Repeated normalized interests count each time.
 6. **Itinerary constraints.** The traveler approved an adjustable eight-hour day, a chosen initial base, overnight carry-over, OpenRouteService driving times and an all-inclusive allowance for every trip day. Missing road legs leave the affected stop unscheduled. [PLAN-01](decisions.md#plan-01--daily-schedule-driving-and-expense-rules-2026-12-10)
-7. **Ratings and survey:** confirm rating scale, relevance threshold, k values, sample size and missing judgments before collection/evaluation.
+7. **Ratings and survey.** The approved protocol specifies 20 consenting travelers, a 3-star relevance threshold, cutoffs 3/5/10 and fully judged profiles. [Protocol and coverage rules](phase4-evaluation-protocol.md)
 8. **Proposal wording conflict:** the algorithm explicitly says no model is trained and specifies offline TF-IDF indexing; the Gantt text says “model training” starts in week 4. Follow the explicit content-based algorithm unless the supervisor approves a change; describe this as index construction, not supervised training.
 9. **Local tooling.** Docker Compose can access the daemon from the project shell. Phase 2 used Node.js 24 from the project’s Docker image and a temporary Chromium installation for browser checks.
 10. **Auth contract:** access tokens last 30 minutes by default. Logout increments `users.token_version`, invalidating all active tokens for that user. The first admin is promoted by a trusted container CLI; registration never accepts a role. The in-memory rate limit is per backend process and must become shared before multi-worker deployment.
@@ -173,7 +182,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - **Three-tier modular monolith:** the browser calls the versioned FastAPI REST API, and only the API connects to PostgreSQL. Keeping the four project modules in one backend makes deployment simple while preserving service boundaries for explanation and testing.
 - **Health check:** `GET /api/v1/health` runs `SELECT 1` and returns 503 with a generic response if PostgreSQL is unavailable. This tests the dependency the host actually needs and keeps database error details in server logs only.
 - **Database sessions:** SQLAlchemy sessions are request-scoped and always closed. The engine uses `pool_pre_ping` to detect stale connections before using them.
-- **Schema reconciliation:** use the proposal's six conceptual entities and table names; add the user's approved metadata extensions. Destination IDs remain strings such as `D001`, matching the CSV. Ratings are deferred until their scale is confirmed.
+- **Schema reconciliation:** use the proposal's six conceptual entities and table names; add the user's approved metadata extensions. Destination IDs remain strings such as `D001`, matching the CSV. Phase 4 adds the sixth table for the confirmed star scale.
 - **Unknown values:** cost, visit duration and season evidence are nullable or explicitly `unknown`. This prevents missing data from being treated as free, zero-duration or in-season.
 - **Provenance and historical plans:** destination and month rows can record source references, URLs, retrieval dates and license/evidence notes. Itinerary items keep visit, travel and cost snapshots so later catalog edits do not rewrite an already saved plan.
 - **Data types and deletion:** NPR amounts use `NUMERIC(12,2)` rather than binary floating point. Destinations have an `is_active` soft-delete flag; itinerary references restrict hard deletion.
@@ -220,3 +229,5 @@ This checklist tracks implementation against the repository `agents.md` and the 
 | 2026-12-10 | Phase 3 selection, expenses, map and review (FR6–FR7, NFR3) | Backend pytest (104 passed), both Ruff checks, frontend Vitest (18 passed), ESLint, Vite production build and authenticated Docker/PostgreSQL checks | Verified complete, partial and infeasible trips. Chromium covered desktop, mobile and keyboard use. The successful two-day driving case used a synthetic provider. [Reproduction guide](phase3-itinerary.md) |
 | 2026-12-10 | Phase 3 review update for named starting points (FR6, NFR3) | 106 backend tests and 19 frontend tests passed, with Ruff, ESLint and Vite build. Rebuilding the Nepal settlement extract reproduced the checked-in CSV byte for byte. | On the Docker preview, Chromium accepted a typed Kathmandu name, keyboard selection, ambiguous matches, recovery from a missing name and a catalog origin. The first frontend run exposed concatenated names in accessibility queries. An explicit text space fixed the accessible names and the suite passed. |
 | 2026-12-11 | Phase 3 compatibility with merged optional-month and password changes | 122 backend tests and 20 frontend tests, Ruff, ESLint and Vite production build | A traveler may search with Any month, select ranked stops, then specify a month for the itinerary’s seasonal check. |
+| 2026-12-11 | Phase 4 (FR8, FR9) | Alembic head `20261211_05`; `uv run --frozen pytest -q` with a live API and database, both Ruff checks, `npm test`, `npm run lint`, `npm run build`, Docker and desktop/mobile Playwright | 114 backend and 22 frontend tests passed. Concurrent requests saved one trip, another traveler could neither read nor delete it, zero and five persisted, and signed-in users reopened the reviewed plan after a database restart. Survey protocol approved before collection. |
+| 2026-12-11 | Phase 4 branch integration | Rebuilt the isolated Compose stack after merging the updated Phase 3 branch. Ran the full backend suite against the live API and PostgreSQL, frontend tests, Ruff, ESLint and Vite build. | 130 backend tests and 23 frontend tests passed, including the flexible-month and password policy regressions. |

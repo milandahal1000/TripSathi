@@ -58,6 +58,27 @@ sha256sum evaluation/{catalog-v1.json,private/rebuilt.json}
 
 5. Show only that traveler's shuffled `sheet.csv`. Ask “How well does this destination fit the trip you described?” Enter a whole number from 0 (no fit) to 5 (excellent fit) in `stars`. Leave skipped answers blank. Keep the supplied row order, identifiers, and descriptions. If the sheet is empty, retain the packet so the report counts the empty pool. For a withdrawal, remove the participant's packet and any remaining input, sheet, or report copies containing their response. Regenerate the reports.
 
+## Conduct the survey with Google Forms
+
+**Part 1 — Trip preferences.** In a new Google Apps Script project, paste the form script into a blank script file, save, select `createTripSurvey`, and click **Run**. Authorize Forms access with the Google account that will own the study. The execution log contains the form **edit** link. Running the same function again in that project returns the existing draft. [Form script](../evaluation/google-forms.gs) · [Google Apps Script form service](https://developers.google.com/apps-script/reference/forms/form-app)
+
+The form asks for consent first. Declining ends the survey before any trip questions. Consenting travelers enter their assigned random study code, travel month, trip days, lower and upper **whole-trip** budgets in NPR, and a comma-separated list of interests. Give each participant the UUID generated in the collection instructions above. Ask them to keep it for Part 2 or withdrawal.
+
+Preview both consent paths. Check responder access using a signed-out browser before recruiting, since Google Workspace policies may limit the audience. The script creates an unpublished draft with email collection and response summaries off. When ready, publish the intake and share its **responder** link. Keep edit links with the researcher.
+
+Read consented responses in Google Forms. Map the month to 1–12 and split interests on commas, preserving repeats. Use one profile per participant. Resolve duplicate codes or an inconsistent budget with the traveler before preparing their packet. Follow the existing `survey prepare` command above.
+
+**Part 2 — Destination fit.** From the repository root, set `packet` to that traveler's actual prepared folder and run:
+
+```bash
+packet=evaluation/private/packets/YOUR-PARTICIPANT-UUID
+python3 evaluation/google_rating_form.py "$packet" > "$packet/Ratings.gs"
+```
+
+In the same Apps Script project, add a separate script file for the generated function (or replace the previous traveler's generated function), paste `Ratings.gs`, save and run `createTravelerRatings`. Review the resulting draft. Publish its responder link only for the traveler whose code appears in its title. An empty pool needs no rating form.
+
+Each place appears in the shuffled packet order with its name, tags and estimated whole-trip cost. The optional question is **“How well does this destination fit the trip you described?”** Its scale runs from **0 (no fit)** to **5 (excellent fit)**. Copy answers back into the original packet's `stars` column by destination ID. Preserve zeros and leave skipped ratings blank. If a participant withdraws, remove their Google Forms responses and private copies as well as their local packet before regenerating the report.
+
 ## Score and check coverage
 
 From `backend/`, run the commands against the private packet directory. Keep synthetic rehearsals in a separate directory. The JSON includes profile counts, pool sizes, judgment coverage, frozen versions, per-profile scores and macro averages. The CSV contains one row per scored profile/ranker/cutoff and one per macro average. The private directory is ignored by Git.

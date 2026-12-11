@@ -1,6 +1,7 @@
 """Inputs and transient results for a single itinerary generation."""
 
 from decimal import Decimal
+from hashlib import sha256
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -87,3 +88,10 @@ class ItineraryResult(BaseModel):
     total_travel_minutes: int
     total_distance_metres: int
     routing_messages: list[str]
+
+    def fingerprint(self) -> str:
+        return sha256(self.model_dump_json().encode()).hexdigest()
+
+
+class GeneratedItinerary(ItineraryResult):
+    preview_hash: str

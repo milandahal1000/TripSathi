@@ -11,6 +11,7 @@ from app.api.v1.recommendations import current_recommendations
 from app.db.session import get_db
 from app.models import Destination
 from app.schemas.itineraries import (
+    GeneratedItinerary,
     ItineraryRequest,
     ItineraryResult,
     Omission,
@@ -38,6 +39,13 @@ def generate_itinerary(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
     routing: Annotated[OpenRouteService, Depends(get_routing_service)],
+) -> GeneratedItinerary:
+    plan = calculate_itinerary(payload, request, db, routing)
+    return GeneratedItinerary(**plan.model_dump(), preview_hash=plan.fingerprint())
+
+
+def calculate_itinerary(
+    payload: ItineraryRequest, request: Request, db: Session, routing: OpenRouteService
 ) -> ItineraryResult:
     ranked = current_recommendations(payload.profile, request, db)
     scores = {row.destination_id: row.score for row in ranked.results}

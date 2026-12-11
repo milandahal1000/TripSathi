@@ -42,7 +42,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Add backend and frontend container definitions and Docker Compose wiring; Compose syntax is validated.
 - [x] Add the initial migration for users, destinations, destination months, itineraries and itinerary items; include the confirmed metadata fields.
 - [x] Add a forward migration for `users.token_version`, used to revoke tokens at logout.
-- [ ] Add the ratings table after the scale is approved.
+- [x] Add the ratings table after the scale is approved. Migration `20261211_05` enforces 0–5 stars and a unique traveler/destination pair.
 - [x] Configure the backend container to apply migrations and import the bundled CSV before starting the API; startup is idempotent for the checked-in dataset.
 - [x] Verify image builds, clean container startup, database health/readiness, automatic schema migration and catalog import; services are running.
 - [ ] Verify clean shutdown behavior without removing the PostgreSQL data volume.
@@ -117,8 +117,8 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] Record whole-star ratings from 0 to 5, one editable value per traveler and destination. Zero is a recorded judgment. Missing means unrated.
 - [x] Record the [approved anonymous survey protocol](phase4-evaluation-protocol.md) before collection.
 
-- [ ] FR8 (Should): Save, list, inspect and delete only the current user's itineraries.
-- [ ] FR9 (Should): Persist ratings with an approved scale and uniqueness rule.
+- [x] FR8. Save, list, inspect and delete the signed-in traveler’s own itineraries. The Docker/PostgreSQL regression verifies two concurrent saves produce one trip, a second user receives 404, partial plans keep omissions, and deleting a trip removes its ordered stops.
+- [x] FR9. Persist 0–5 whole stars per traveler and destination. The authenticated regression writes zero, updates it to five, checks a second account independently and rejects six.
 - [ ] FR11 (Could): Add an admin evaluation view only after core Must requirements are complete.
 - [ ] Implement precision@k and NDCG@k with hand-checked fixtures, judgment coverage and a documented short-list policy.
 - [x] Freeze a survey protocol with consent, anonymization, sample size, rating threshold and k before collecting actual ratings.

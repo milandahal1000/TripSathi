@@ -9,6 +9,7 @@ from app.api.v1.health import router as health_router
 from app.api.v1.itineraries import router as itineraries_router
 from app.api.v1.ratings import router as ratings_router
 from app.api.v1.recommendations import router as recommendations_router
+from app.api.v1.saved_trips import router as saved_trips_router
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(health_router)
@@ -18,3 +19,4 @@ api_router.include_router(admin_destinations_router)
 api_router.include_router(recommendations_router)
 api_router.include_router(itineraries_router)
 api_router.include_router(ratings_router)
+api_router.include_router(saved_trips_router)

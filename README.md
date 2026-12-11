@@ -1,6 +1,6 @@
 # TripSathi
 
-TripSathi is Milan Dahal’s BIT final-year project for tourism discovery and trip planning in Nepal. Travelers can browse 162 destinations or enter their trip budget, days, month and interests to get personalized recommendations. Each match shows its estimated cost, seasonal source and the interests that contributed to its score. [Project progress and roadmap](docs/progress.md)
+TripSathi is Milan Dahal’s BIT final-year project for tourism discovery and trip planning in Nepal. Travelers can browse 162 destinations or enter their trip budget, days, interests and an optional travel month to get personalized recommendations. Each match shows its estimated cost and the interests that contributed to its score. Choosing a month adds a seasonal source. [Project progress and roadmap](docs/progress.md)
 
 ## Run locally with Docker
 
@@ -31,7 +31,7 @@ Use `docker compose logs -f backend` to follow migration and import logs. Stop t
 | Area | What you can do |
 | --- | --- |
 | Destination catalog | Search by English or Nepali name, district, or province. Filter by province, interest tag, and budget tier. Open a destination to see travel details, sources, and verification status. |
-| Recommendations | Enter total budget in NPR, days, month and interests. Sign in, view ranked matches and open **Why this destination?** to trace the budget, seasonal evidence and score. |
+| Recommendations | Enter total budget in NPR, days and interests. Choose a travel month or leave **Any month** selected. Sign in, view ranked matches and open **Why this destination?** to trace the budget, seasonal evidence and score. |
 | Itinerary planning | Select ranked stops, set a start, time limit and daily allowance, then inspect the day-by-day plan, expenses, map and reasons for omitted stops. [Demo and API](docs/phase3-itinerary.md) |
 | My trips and ratings | Save a complete or partial plan, reopen or delete it from My trips, and rate recommendations from 0 to 5 stars. [Phase 4 walkthrough](docs/phase4-traveler.md) |
 | Traveler accounts | Register, sign in, and sign out with email and password in the web app. The API also accepts international phone numbers in E.164 format and supports Google ID tokens when a web OAuth client ID is configured. |
@@ -67,7 +67,9 @@ curl -sS http://localhost:8000/api/v1/recommendations \
   -d '{"budget_min_npr":0,"budget_max_npr":50000,"trip_days":3,"travel_month":4,"interests":["trekking"]}'
 ```
 
-The response includes the season, original and effective total budget caps, and ranked destinations with daily and total estimates, month sources and tag contributions. A zero `destinations_with_cost_and_suitable_month` means the catalog lacks the necessary evidence for that month.
+For flexible dates, leave **Any month** selected in the form, or omit `travel_month` from the API request (explicit `null` also works). Budget filtering and interest ranking still apply. The response sets `season` and `month_source` to `null` and marks each result’s suitability as `not_evaluated`.
+
+With a selected month, results require a sourced suitable month and include its evidence. In either mode, `candidates_before_budget` counts active destinations with a daily estimate that pass the requested seasonal filter, if any. The response also includes the original and effective budget caps, daily and total estimates, and tag contributions.
 
 The backend stores the versioned tag index in its own Compose volume. To reproduce the index from active PostgreSQL records, run this command.
 

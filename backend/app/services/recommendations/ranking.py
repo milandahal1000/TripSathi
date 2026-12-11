@@ -28,8 +28,8 @@ class CatalogRecord:
     name: str
     tags: list[str]
     daily_cost: Decimal | None
-    suitability: str | None
-    month_source: str | None
+    suitability: str | None = None
+    month_source: str | None = None
     cost_assumption: str | None = None
 
 
@@ -55,13 +55,15 @@ def recommend(
         raise StaleIndexError("Destination tags or active IDs have changed")
 
     original = profile.budget_max_npr
+    month = profile.travel_month
     costs = {
         item.id: item.daily_cost * profile.trip_days
         for item in records
         if item.daily_cost is not None
-        and item.suitability == "suitable"
-        and item.month_source
-        and item.month_source.strip()
+        and (
+            month is None
+            or (item.suitability == "suitable" and (item.month_source or "").strip())
+        )
     }
     relaxed = sum(cost <= original for cost in costs.values()) < 3
     # A cap in paisa can never round up beyond the allowed 20% increase.
@@ -106,7 +108,8 @@ def recommend(
                 cost_assumption=item.cost_assumption,
                 within_original_budget=costs[item.id] <= original,
                 over_budget_npr=max(Decimal(0), costs[item.id] - original),
-                month_source=item.month_source,
+                suitability="not_evaluated" if month is None else "suitable",
+                month_source=item.month_source if month is not None else None,
                 matched_tags=sorted(counts.keys() & set(normalized_tags(item.tags))),
                 contributions=contributions,
                 score_note=note,
@@ -115,13 +118,16 @@ def recommend(
     results.sort(key=lambda result: (-result.score, result.destination_id))
     return RecommendationResult(
         catalog_fingerprint=snapshot,
-        season=season_for(profile.travel_month),
-        travel_month=profile.travel_month,
+        season=season_for(month) if month is not None else None,
+        travel_month=month,
         original_cap_npr=original,
         effective_cap_npr=cap,
         budget_relaxed=relaxed,
         active_destinations=len(records),
-        destinations_with_cost_and_suitable_month=len(costs),
+        candidates_before_budget=len(costs),
+        destinations_with_cost_and_suitable_month=len(costs)
+        if month is not None
+        else None,
         results=results,
     )
 

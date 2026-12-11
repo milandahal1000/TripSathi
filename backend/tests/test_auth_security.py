@@ -29,7 +29,7 @@ def test_register_input_normalizes_email_and_rejects_public_role() -> None:
         display_name="  Milan Dahal  ",
         email=" MILAN@Example.com ",
         phone_number=" +9779800000000 ",
-        password="a-long-enough-password",
+        password="Trail#42",
     )
 
     assert payload.display_name == "Milan Dahal"
@@ -38,39 +38,53 @@ def test_register_input_normalizes_email_and_rejects_public_role() -> None:
     phone_only = RegisterRequest(
         display_name="Milan",
         phone_number="+9779800000000",
-        password="a-long-enough-password",
+        password="Trail#42",
     )
     assert phone_only.email is None
     with pytest.raises(ValidationError, match="email address or phone number"):
         RegisterRequest(
             display_name="Milan",
-            password="a-long-enough-password",
+            password="Trail#42",
         )
     with pytest.raises(ValidationError, match="E.164"):
         RegisterRequest(
             display_name="Milan",
             phone_number="9800000000",
-            password="a-long-enough-password",
+            password="Trail#42",
         )
     with pytest.raises(ValidationError, match="role"):
         RegisterRequest.model_validate(
             {
                 "display_name": "Milan",
                 "email": "milan@example.com",
-                "password": "a-long-enough-password",
+                "password": "Trail#42",
                 "role": "admin",
             }
         )
 
 
-def test_password_validation_and_argon2_hashing() -> None:
+@pytest.mark.parametrize(
+    "password",
+    ["Trai#42", "trail#42", "Trail#xx", "Trails42", "Trail 42", "A1!" + "x" * 126],
+)
+def test_registration_rejects_invalid_passwords(password: str) -> None:
     with pytest.raises(ValidationError):
         RegisterRequest(
-            display_name="Milan",
-            email="milan@example.com",
-            password="too-short",
+            display_name="Milan", email="milan@example.com", password=password
         )
 
+
+@pytest.mark.parametrize("password", ["TRAIL#42", "Éverest१_", "A1!" + "x" * 125])
+def test_registration_accepts_passwords_at_boundaries_and_unicode(
+    password: str,
+) -> None:
+    payload = RegisterRequest(
+        display_name="Milan", email="milan@example.com", password=password
+    )
+    assert payload.password.get_secret_value() == password
+
+
+def test_argon2_password_hashing() -> None:
     hashed = hash_password("a-long-enough-password")
 
     assert hashed.startswith("$argon2id$")
@@ -223,15 +237,15 @@ def test_registration_hashes_password_and_assigns_user_role() -> None:
     payload = RegisterRequest(
         display_name="Milan",
         email="milan@example.com",
-        password="a-long-enough-password",
+        password="Trail#42",
     )
 
     result = register(payload, db)  # type: ignore[arg-type]
 
     assert db.committed
     assert result.role == "user"
-    assert result.password_hash != "a-long-enough-password"
-    assert verify_password("a-long-enough-password", result.password_hash)
+    assert result.password_hash != "Trail#42"
+    assert verify_password("Trail#42", result.password_hash)
 
 
 def test_phone_only_registration_keeps_email_empty() -> None:
@@ -239,7 +253,7 @@ def test_phone_only_registration_keeps_email_empty() -> None:
     payload = RegisterRequest(
         display_name="Milan",
         phone_number="+9779800000000",
-        password="a-long-enough-password",
+        password="Trail#42",
     )
 
     result = register(payload, db)  # type: ignore[arg-type]
@@ -259,7 +273,7 @@ class LoginLookup:
         return self.user
 
 
-def test_login_returns_token_for_valid_password() -> None:
+def test_login_accepts_an_existing_pre_policy_password() -> None:
     user = User(
         id=11,
         display_name="Milan",

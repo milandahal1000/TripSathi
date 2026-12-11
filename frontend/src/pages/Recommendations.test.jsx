@@ -7,12 +7,12 @@ afterEach(() => vi.unstubAllGlobals());
 const session = { token: "test-token" };
 function preferences() {
   fireEvent.change(screen.getByLabelText("Maximum budget (NPR)"), { target: { value: "10000" } });
-  fireEvent.change(screen.getByLabelText("Travel month"), { target: { value: "4" } });
+  fireEvent.change(screen.getByLabelText("Travel month (optional)"), { target: { value: "4" } });
 }
 it("sends normalized repeated interests to the authenticated API and explains each match", async () => {
   const data = {
     travel_month: 4, season: "dry", original_cap_npr: "10000", effective_cap_npr: "12000",
-    budget_relaxed: true, destinations_with_cost_and_suitable_month: 1,
+    budget_relaxed: true, candidates_before_budget: 1, destinations_with_cost_and_suitable_month: 1,
     results: [{
       destination_id: "TEST", name: "Example lake", score: 0.8, estimated_trip_cost_npr: "12000",
       estimated_daily_cost_npr: "4000", within_original_budget: false, over_budget_npr: "2000",
@@ -50,9 +50,30 @@ it("sends normalized repeated interests to the authenticated API and explains ea
   expect(screen.getByRole("link",{name:"View seasonal source"}).href).toBe("https://example.org/season");
 });
 
+it("submits flexible dates by default and after clearing a selected month", async () => {
+  const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+    travel_month: null, season: null, original_cap_npr: "10000", budget_relaxed: false,
+    candidates_before_budget: 0, destinations_with_cost_and_suitable_month: null, results: [],
+  }) });
+  vi.stubGlobal("fetch", fetcher);
+  render(<Recommendations session={session}/>);
+  fireEvent.change(screen.getByLabelText("Maximum budget (NPR)"), { target: { value: "10000" } });
+  const month = screen.getByRole("combobox", { name: "Travel month (optional)" });
+  const submit = screen.getByRole("button", { name: "Find destinations" });
+  expect(month.required).toBe(false);
+  expect(month.selectedOptions[0].textContent).toBe("Any month");
+  fireEvent.click(submit);
+  expect(await screen.findByText(/Any month · Season unchecked/)).toBeTruthy();
+  fireEvent.change(month, { target: { value: "4" } });
+  fireEvent.change(month, { target: { value: "" } });
+  fireEvent.click(submit);
+  expect(await screen.findByText("No active destination has a cost estimate.")).toBeTruthy();
+  expect(fetcher.mock.calls.map(([, init]) => JSON.parse(init.body).travel_month)).toEqual([null, null]);
+});
+
 it("shows distinct missing-evidence and service-error states on resubmit", async () => {
   vi.stubGlobal("fetch", vi.fn()
-    .mockResolvedValueOnce({ok:true,json:async()=>({travel_month:4,season:"dry",original_cap_npr:"10000",effective_cap_npr:"12000",budget_relaxed:true,destinations_with_cost_and_suitable_month:0,results:[]})})
+    .mockResolvedValueOnce({ok:true,json:async()=>({travel_month:4,season:"dry",original_cap_npr:"10000",effective_cap_npr:"12000",budget_relaxed:true,candidates_before_budget:0,destinations_with_cost_and_suitable_month:0,results:[]})})
     .mockResolvedValueOnce({ok:false,json:async()=>({detail:"Catalog has changed. Try again shortly."})}));
   render(<Recommendations session={session}/>);
   preferences();

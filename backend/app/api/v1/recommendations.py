@@ -47,29 +47,28 @@ def current_recommendations(
     index = request.app.state.recommendation_index
     if index is None:
         raise HTTPException(503, "Recommendation index unavailable. Try again shortly.")
-    query = (
-        select(
-            Destination.id,
-            Destination.name_en,
-            Destination.tags,
-            Destination.estimated_daily_cost_npr,
-            DestinationMonth.suitability,
-            func.coalesce(
-                func.nullif(func.trim(DestinationMonth.source_url), ""),
-                DestinationMonth.source_reference,
-            ),
-            Destination.cost_assumption,
-        )
-        .outerjoin(
+    query = select(
+        Destination.id,
+        Destination.name_en.label("name"),
+        Destination.tags,
+        Destination.estimated_daily_cost_npr.label("daily_cost"),
+        Destination.cost_assumption,
+    ).where(Destination.is_active)
+    if profile.travel_month is not None:
+        query = query.outerjoin(
             DestinationMonth,
             and_(
                 DestinationMonth.destination_id == Destination.id,
                 DestinationMonth.month == profile.travel_month,
             ),
+        ).add_columns(
+            DestinationMonth.suitability,
+            func.coalesce(
+                func.nullif(func.trim(DestinationMonth.source_url), ""),
+                DestinationMonth.source_reference,
+            ).label("month_source"),
         )
-        .where(Destination.is_active)
-    )
-    records = [CatalogRecord(*row) for row in db.execute(query)]
+    records = [CatalogRecord(**row) for row in db.execute(query).mappings()]
     try:
         return recommend(index, records, profile)
     except StaleIndexError as error:

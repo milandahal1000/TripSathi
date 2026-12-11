@@ -18,16 +18,16 @@ def test_plan_uses_server_scores_and_reports_each_ineligible_or_incomplete_stop(
         app=SimpleNamespace(state=SimpleNamespace(recommendation_index=index))
     )
     db = Mock()
-    db.execute.return_value = [
-        (
-            key,
-            key,
-            tags[key],
-            Decimal(50),
-            "unknown" if key == "OFF_SEASON" else "suitable",
-            "fixture",
-            None,
-        )
+    db.execute.return_value.mappings.return_value = [
+        {
+            "id": key,
+            "name": key,
+            "tags": tags[key],
+            "daily_cost": Decimal(50),
+            "suitability": "unknown" if key == "OFF_SEASON" else "suitable",
+            "month_source": "fixture",
+            "cost_assumption": None,
+        }
         for key in keys
     ]
     db.scalars.return_value = [

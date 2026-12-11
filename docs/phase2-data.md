@@ -13,7 +13,7 @@ The cost basis describes travel-guide ranges. The CSV gives neither independentl
 
 ## How to trace a seasonal decision
 
-The source register gives a destination ID, the months supported by the published description, a reference, a URL and the retrieval date. For Koshi Tappu (D003), the CSV says April is Peak, while the tourism board recommends October through March. The importer keeps April unknown and admits March. A month with unknown suitability stays out of recommendations even if the budget increases. It remains available for catalog browsing. [Source register](../data/season_evidence.csv) · [Nepal Tourism Board park profiles](https://trade.ntb.gov.np/tourist-destination/park-reserves/)
+The source register gives a destination ID, the months supported by the published description, a reference, a URL and the retrieval date. For Koshi Tappu (D003), the CSV says April is Peak, while the tourism board recommends October through March. The importer keeps April unknown and admits March. When the traveler selects a month, unknown suitability excludes the destination even if the budget increases. With flexible dates the engine skips this check and labels seasonality as unevaluated. [Source register](../data/season_evidence.csv) · [Nepal Tourism Board park profiles](https://trade.ntb.gov.np/tourist-destination/park-reserves/)
 
 ## Verify the seed in PostgreSQL
 

@@ -51,6 +51,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 
 - [x] FR1 backend: registration, login, current-user and logout routes; Argon2id, 30-minute JWTs, token-version revocation, strict validation, no public role assignment and auth rate limiting.
 - [x] FR1 extension: registration accepts email and/or E.164 phone; login accepts either identifier; Google ID-token sign-in creates or resolves traveler accounts.
+- [x] FR1. Apply the revised password policy on account creation and accept existing credentials at sign-in. Auth validation errors exclude submitted values. Verified length boundaries, uppercase letters, digits, symbols, and the existing-account sign-in path with 90 backend tests and 16 frontend tests passing on the feature branch. Ruff, ESLint and the production build passed. [Password requirements](authentication.md)
 - [x] Apply migration `20261209_03` to live PostgreSQL and verify registration/login by email and phone, `/me`, logout revocation and temporary-account cleanup.
 - [ ] Verify Google sign-in against a real Google web client; `GOOGLE_CLIENT_ID` is not configured yet.
 - [x] FR1 live integration: register/login/current-user/logout and verify a revoked token is rejected against PostgreSQL.
@@ -72,9 +73,10 @@ This checklist tracks implementation against the repository `agents.md` and the 
 
 ### M2 — Recommendations and explanations
 
+- [x] FR2–FR5. Make travel month optional for recommendations. With flexible dates, the app checks the trip budget and ranks by interests. Selecting a month also checks sourced suitability. [Decision REC-03](decisions.md)
 - [x] Record the student's approved budget, season, traveler vector and baseline decisions in [REC-01](decisions.md).
-- [x] FR2. Validate the total budget range in NPR, trip days, month and normalized interests in the authenticated recommendations API.
-- [x] FR4. Apply all twelve approved month mappings. A candidate requires a numeric daily cost and a source for its suitable destination/month record.
+- [x] FR2. Validate the total budget range in NPR, trip days, optional travel month and normalized interests in the authenticated recommendations API.
+- [x] FR4. Apply all twelve approved month mappings. Every candidate requires a numeric daily cost. Selecting a month also requires a sourced suitability record for that month.
 - [x] FR3. Fit destination TF-IDF weights on all active records using raw counts and unsmoothed base-10 IDF. Compute cosine only for eligible destinations and resolve ties by destination ID.
 - [x] Build a versioned index offline, load it at startup and fingerprint the active destination IDs and tags. Tag counts are independent of row order.
 - [x] Refresh after admin catalog edits in a background worker. Publish atomically and report stale/unavailable indexes with HTTP 503.
@@ -120,7 +122,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 - [x] FR8. Save, list, inspect and delete the signed-in traveler’s own itineraries. The Docker/PostgreSQL regression verifies two concurrent saves produce one trip, a second user receives 404, partial plans keep omissions, and deleting a trip removes its ordered stops.
 - [x] FR9. Persist 0–5 whole stars per traveler and destination. The authenticated regression writes zero, updates it to five, checks a second account independently and rejects six.
 - [x] Verify the Stitch My Trips layout at 1440 × 1000 and 390 × 844. Generate and save a trip, reopen it after a full reload and fresh sign-in, cancel a keyboard-triggered deletion and then delete. A desktop run also restarted PostgreSQL before reopening.
-- [x] Exercise the included HTTP regression against the isolated seeded Docker stack. The full suite passed 114 backend tests and 22 frontend tests. Ruff, ESLint and the production build passed.
+- [x] Exercise the included HTTP regression against the isolated seeded Docker stack. After integrating the changes already on main, the full suite passed 130 backend tests and 23 frontend tests. Ruff, ESLint and the production build passed.
 
 ### Phase 5 — Evaluation and hardening
 
@@ -145,7 +147,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 |---|---|---|
 | Destination browsing | paginated search/list/detail/filter tests; frontend loading/error states; live catalog returned 162 records after database restart | Implemented and live verified; visual browser review pending |
 | FR1 — secure register/login/logout | API and UI tests; password hash and logout/revocation behavior; email/phone login and Google credential flow | Implemented; email/phone verified against live PostgreSQL, Google awaits configured client ID |
-| FR2 — budget, days, month, interests | Validated request and live 422 for invalid month | Verified end to end on desktop and mobile |
+| FR2 — budget, days, optional month, interests | Validated request and live 422 for invalid month | Verified end to end on desktop and mobile |
 | FR3 — filtered TF-IDF cosine ranking | Worked weight and cosine tests, live ranking after catalog edits | Verified on the planning seed and synthetic fixtures |
 | FR4 — season mapping and exclusion | Twelve month labels, sourced suitable months and a live exclusion after relaxation | Verified against 12 sourced destinations and live seasonal exclusion |
 | FR5 — explanations | API returns budget fit, month source and score contributions | Verified on expanded results in Chromium |
@@ -222,7 +224,10 @@ This checklist tracks implementation against the repository `agents.md` and the 
 | 2026-12-10 | Phase 2 backend milestone (FR2–FR5) | From backend: `uv run --frozen pytest -q`, `uv run --frozen ruff check .`, `uv run --frozen ruff format --check .`. Compose config, offline index build and authenticated HTTP checks used an isolated Compose project. | 70 backend tests passed. Ruff and formatting passed. The 162-row index had 7 tags and fingerprint `1f001e9d2acea27463a90c4596e323ed981583a32679bb93c604d311dee66474`. Synthetic end-to-end checks and restart results are recorded under M2. |
 | 2026-12-10 | Phase 2 planning data and migration | Full CSV join, real-seed baseline regression, clean PostgreSQL startup and migration of the existing Docker database to `20261210_04` | 79 backend tests passed, both Ruff checks passed. Both databases had 162 cost estimates, 1,944 month rows, 62 suitable months and 7 April candidates. A replay preserved a deliberately cleared cost on the disposable database. [Data review](phase2-data.md) |
 | 2026-12-10 | Phase 2 traveler experience and verification | `npm test`, `npm run lint`, `npm run build`; Playwright against an isolated Compose project; existing Compose stack rebuilt and HTTP-checked | 16 frontend tests passed, ESLint and Vite build passed. Verified login with entered preferences, seven ranked matches, the single budget relaxation, no July matches and the administrator update. Browser evidence is linked under M2. |
+| 2026-12-10 | Optional recommendation month (FR2–FR5) | `uv run --frozen pytest -q`, Ruff lint/format, `npm test`, ESLint, Vite build, Docker Compose rebuild and authenticated Chromium checks | 84 backend and 17 frontend tests passed. A three-day trekking search at NPR 50,000 returned 161 matches with Any month, 7 with April and 161 after clearing it on desktop and mobile. Omitted and null API inputs returned identical results. Months 0 and 13 returned HTTP 422. |
 | 2026-12-10 | Phase 3 routing and itinerary algorithm (FR7) | Backend pytest and Ruff, exhaustive reference on three synthetic schedules | The driving matrix preserves direction and unknown legs. Each feasible insertion respects the daily time limit, overnight handoff and total budget. Recorded fit gaps were 0.30, 0 and 0. |
 | 2026-12-10 | Phase 3 selection, expenses, map and review (FR6–FR7, NFR3) | Backend pytest (104 passed), both Ruff checks, frontend Vitest (18 passed), ESLint, Vite production build and authenticated Docker/PostgreSQL checks | Verified complete, partial and infeasible trips. Chromium covered desktop, mobile and keyboard use. The successful two-day driving case used a synthetic provider. [Reproduction guide](phase3-itinerary.md) |
 | 2026-12-10 | Phase 3 review update for named starting points (FR6, NFR3) | 106 backend tests and 19 frontend tests passed, with Ruff, ESLint and Vite build. Rebuilding the Nepal settlement extract reproduced the checked-in CSV byte for byte. | On the Docker preview, Chromium accepted a typed Kathmandu name, keyboard selection, ambiguous matches, recovery from a missing name and a catalog origin. The first frontend run exposed concatenated names in accessibility queries. An explicit text space fixed the accessible names and the suite passed. |
+| 2026-12-11 | Phase 3 compatibility with merged optional-month and password changes | 122 backend tests and 20 frontend tests, Ruff, ESLint and Vite production build | A traveler may search with Any month, select ranked stops, then specify a month for the itinerary’s seasonal check. |
 | 2026-12-11 | Phase 4 (FR8, FR9) | Alembic head `20261211_05`; `uv run --frozen pytest -q` with a live API and database, both Ruff checks, `npm test`, `npm run lint`, `npm run build`, Docker and desktop/mobile Playwright | 114 backend and 22 frontend tests passed. Concurrent requests saved one trip, another traveler could neither read nor delete it, zero and five persisted, and signed-in users reopened the reviewed plan after a database restart. Survey protocol approved before collection. |
+| 2026-12-11 | Phase 4 branch integration | Rebuilt the isolated Compose stack after merging the updated Phase 3 branch. Ran the full backend suite against the live API and PostgreSQL, frontend tests, Ruff, ESLint and Vite build. | 130 backend tests and 23 frontend tests passed, including the flexible-month and password policy regressions. |

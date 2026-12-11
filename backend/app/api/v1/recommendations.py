@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
 from app.db.session import get_db
-from app.models import Destination, DestinationMonth
+from app.models import Destination, DestinationMonth, Rating, User
 from app.schemas.recommendations import RecommendationResult, TravelerProfile
 from app.services.recommendations.ranking import (
     CatalogRecord,
@@ -19,11 +19,26 @@ from app.services.recommendations.ranking import (
 router = APIRouter(prefix="/recommendations", tags=["recommendations"])
 
 
-@router.post("", dependencies=[Depends(get_current_user)])
+@router.post("")
 def recommendations(
-    profile: TravelerProfile, request: Request, db: Annotated[Session, Depends(get_db)]
+    profile: TravelerProfile,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
 ) -> RecommendationResult:
-    return current_recommendations(profile, request, db)
+    result = current_recommendations(profile, request, db)
+    if result.results:
+        ids = [row.destination_id for row in result.results]
+        ratings = dict(
+            db.execute(
+                select(Rating.destination_id, Rating.stars).where(
+                    Rating.user_id == user.id, Rating.destination_id.in_(ids)
+                )
+            ).all()
+        )
+        for row in result.results:
+            row.your_rating = ratings.get(row.destination_id)
+    return result
 
 
 def current_recommendations(

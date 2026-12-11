@@ -3,6 +3,7 @@
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import (
     CheckConstraint,
@@ -11,6 +12,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    UniqueConstraint,
     func,
     text,
 )
@@ -25,6 +27,7 @@ class Itinerary(Base):
 
     __tablename__ = "itineraries"
     __table_args__ = (
+        UniqueConstraint("user_id", "save_key", name="uq_itineraries_user_save_key"),
         CheckConstraint("trip_days > 0", name="ck_itineraries_trip_days_positive"),
         CheckConstraint("budget_npr >= 0", name="ck_itineraries_budget_nonnegative"),
         CheckConstraint(
@@ -38,6 +41,7 @@ class Itinerary(Base):
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    save_key: Mapped[UUID | None] = mapped_column()
     title: Mapped[str] = mapped_column(String(160), nullable=False)
     trip_days: Mapped[int] = mapped_column(Integer, nullable=False)
     budget_npr: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)

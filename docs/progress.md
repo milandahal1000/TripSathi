@@ -134,7 +134,8 @@ Started on 11 December 2026 from current main with the reviewed Phase 4 changes.
 - [x] Freeze a survey protocol with consent, anonymization, sample size, rating threshold and k before collecting actual ratings.
 - [x] Implement versioned per-profile and macro JSON/CSV exports and verify them with a synthetic survey round trip. Actual survey results await collection.
 - [ ] Compare TF-IDF and the baseline using consented survey judgments in the evaluation phase.
-- [ ] Report actual performance including p95 recommendation latency under declared hardware, catalog, concurrency and warm/cold conditions.
+- [x] Measure recommendation HTTP latency against the isolated 162-destination Docker stack. Across two 100-request warm batches, p95 was 34.4 ms at concurrency 1 and 117.1 ms at concurrency 4. The first recommendation took 52.6 ms. [Conditions and raw samples](phase5-evaluation.md#recommendation-api-latency)
+- [x] Verify identical offline and live ranking responses for all twelve months and run 143 backend tests including the PostgreSQL traveler journey.
 
 ### M5 — Release, report and viva evidence
 
@@ -160,7 +161,7 @@ Started on 11 December 2026 from current main with the reviewed Phase 4 changes.
 | FR9 — persist recommendation ratings (Should) | Strict 0–5 validation, account isolation, edit and reload | Verified against PostgreSQL and in Chromium |
 | FR10 — admin destination CRUD | Role-protected CRUD tests; live PostgreSQL CRUD; admin frontend create-flow and role-gated route tests | Implemented and API verified; rendered admin screen needs browser review |
 | FR11 — admin evaluation view (Could) | Real evaluation results only; defer until Must items are complete | Deferred |
-| NFR1 — under 3 seconds | Reproducible latency report with p95 and test conditions | Not started |
+| NFR1 — under 3 seconds | Authenticated local HTTP benchmark, 162 active destinations | All 201 requests met the target under the documented one- and four-client workloads. [Evidence](phase5-evaluation.md#recommendation-api-latency) |
 | NFR2 — security | Auth/input/role/ownership/security tests; production HTTPS and secrets configuration | Not started |
 | NFR3 — usability | Automated keyboard/dialog coverage; desktop/mobile browser review | Recommendations, generated itineraries, saved trips and ratings verified in Chromium at two sizes. Wider app review pending |
 | NFR4 — reliability | Controlled validation, DB, index and provider failure tests | Routing timeout, rate limit, invalid data and partial plans tested. Wider reliability review pending |

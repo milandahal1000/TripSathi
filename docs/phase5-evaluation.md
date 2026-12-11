@@ -74,3 +74,31 @@ Read the counts first. Judgment coverage is the number of rated profile–destin
 At k = 3, 5 and 10, precision counts stars ≥3 in the first k positions and divides by k even for a short list. NDCG uses gain `2^stars − 1`, discount `1/log2(rank + 1)` and the same ideal ordering of the judged pool for both rankers. An all-zero ideal gives zero and is counted explicitly. Each completed profile has equal weight in the macro average. Pooled judgments measure performance on the destinations surfaced by either ranker. They cannot establish relevance across the entire catalog.
 
 To verify the calculations on labeled synthetic fixtures, run `uv run --frozen pytest -q tests/test_evaluation.py` in `backend/`. The tests cover a hand-calculated short ranking, differing top tens, missing and zero ratings, incomplete/empty profiles and macro averaging.
+
+## Recommendation API latency
+
+On 11 December 2026 the local Docker stack ran one FastAPI worker (Python 3.12.16) and PostgreSQL 17.12 on CachyOS Linux 7.3.8, an Intel Core i5-1135G7 with 8 logical CPUs and 7.5 GiB RAM. Other local Compose projects were running. The catalog contained 162 active destinations with the index fingerprint above. The HTTP client ran on the same host and read each response in full. Each warm batch alternated the same three-day, NPR 50,000 trekking profile between flexible dates (161 results) and April (7 results). These workload profiles are synthetic. The timings are observed. [Raw request samples](../evaluation/results/phase5-local-latency.json)
+
+| Condition | Requests | Median | p95 | Maximum | Requests over 3 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First recommendation after fresh backend startup, flexible dates | 1 | 52.6 ms | — | 52.6 ms | 0 |
+| Warm, 1 client | 100 | 21.5 ms | 34.4 ms | 38.4 ms | 0 |
+| Warm, 4 concurrent clients | 100 | 87.0 ms | 117.1 ms | 157.2 ms | 0 |
+
+All 201 requests returned successfully and met the three-second target in this run. The first request used an initialized database and a ready index. Startup, sign-in and response JSON parsing are outside the timed interval. p95 is the nearest-rank 95th percentile within each batch. Internet latency, production traffic and larger catalogs need their own measurements.
+
+To reproduce, use a local seeded stack with the same catalog. Sign in with a disposable traveler using the authentication endpoint in the local API docs, then paste the returned access token at the hidden prompt. Run from the repository root in Bash. For a first-request measurement, start a fresh backend and send no recommendation requests before the benchmark.
+
+```bash
+mkdir -p evaluation/private
+read -rsp 'Local traveler access token: ' TRIPSATHI_TOKEN
+echo
+export TRIPSATHI_TOKEN
+python3 evaluation/benchmark_latency.py --api http://localhost:8000/api/v1 \
+  --requests 100 --concurrency 1 4 > evaluation/private/latency.json
+unset TRIPSATHI_TOKEN
+```
+
+## Integration checks
+
+Two independent freezes of the seeded catalog produced the same snapshot bytes. The offline ranking response matched the authenticated API for all twelve months using a three-day NPR 50,000 profile with trekking twice and culture once. With `TRIPSATHI_TEST_API` and `DATABASE_URL` pointed at the isolated seeded stack, `uv run --frozen pytest -q` passed 143 backend tests, including authorization, admin role enforcement, routing outage handling and cross-user saved trips. Ruff lint and formatting passed. The optional admin evaluation view is deferred while the survey is pending.

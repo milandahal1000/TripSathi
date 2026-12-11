@@ -131,7 +131,7 @@ Started on 11 December 2026 from current main with the reviewed Phase 4 changes.
 
 - [ ] FR11 (Could): Add an admin evaluation view only after core Must requirements are complete.
 - [x] Implement precision@k and NDCG@k with hand-checked fixtures, judgment coverage and a documented short-list policy.
-- [x] Prepare Google Forms questions for consent, trip preferences and personalized 0–5 destination ratings. [Researcher instructions](phase5-evaluation.md#conduct-the-survey-with-google-forms)
+- [x] Create the Google Forms intake draft in the researcher’s account and prepare personalized 0–5 rating questions. The researcher returned the draft edit link. Signed-out requests to the edit and response pages returned HTTP 401. The consent paths and rating order passed a local rehearsal. [Researcher instructions](phase5-evaluation.md#conduct-the-survey-with-google-forms)
 - [x] Freeze a survey protocol with consent, anonymization, sample size, rating threshold and k before collecting actual ratings.
 - [x] Implement versioned per-profile and macro JSON/CSV exports and verify them with a synthetic survey round trip. Actual survey results await collection.
 - [ ] Compare TF-IDF and the baseline using consented survey judgments in the evaluation phase.

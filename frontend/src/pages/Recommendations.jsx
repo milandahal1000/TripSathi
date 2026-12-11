@@ -12,6 +12,10 @@ const npr = (amount) => `NPR ${currency.format(Number(amount))}`;
 function ResultCard({ item, month, days }) {
   const photo = destinationPhoto({ name_en: item.name });
   const linkedSource = /^https?:\/\//i.test(item.month_source);
+  const costNote = item.cost_assumption?.replace(
+    /^[^,\r\n]+\.csv, row [^:\r\n]+: estimated daily range /,
+    "Estimated daily range: ",
+  );
   return (
     <li className="match-card">
       {photo && <img className="match-image" src={photo.src} alt={photo.alt} loading="lazy" />}
@@ -22,7 +26,8 @@ function ResultCard({ item, month, days }) {
         <p>{item.within_original_budget ? "Within your budget cap" : `${npr(item.over_budget_npr)} above your original cap`}</p>
         <details>
           <summary>Why this destination?</summary>
-          <p><strong>Cost estimate</strong> · {npr(item.estimated_daily_cost_npr)} per day × {days}. {item.cost_assumption}</p>
+          <p><strong>Cost estimate</strong> · {npr(item.estimated_trip_cost_npr)} for {days === 1
+            ? "1 day" : `${days} days at ${npr(item.estimated_daily_cost_npr)} per day`}. {costNote}</p>
           <p><strong>Season</strong> · {month ? <>Suitable in {month}. {linkedSource
             ? <a href={item.month_source} target="_blank" rel="noreferrer">View seasonal source</a>
             : item.month_source}</> : "Choose a month to check seasonal suitability."}</p>

@@ -4,27 +4,51 @@ TripSathi is Milan Dahal’s BIT final-year project for tourism discovery and tr
 
 ## Run locally with Docker
 
-Install Docker Engine with the Compose plugin. Run these commands from the repository root.
+You need Git and a running Docker installation with `docker compose` (Docker Desktop or Docker Engine with the Compose plugin). Docker supplies Python, Node.js and PostgreSQL. On Linux, if your account uses `sudo` for Docker, prefix each `docker` command below with `sudo`.
 
-1. On first setup, copy the environment template.
+### First-time setup
+
+1. Clone the repository. If you already have a checkout, open a terminal in its root directory, alongside `compose.yaml`.
 
    ```bash
-   cp .env.example .env
+   git clone https://github.com/milandahal1000/TripSathi.git
+   cd TripSathi
    ```
 
-2. Edit `.env`. Choose a random, URL-safe `POSTGRES_PASSWORD` and set `JWT_SECRET` to a separate random secret of at least 32 bytes. You can run `openssl rand -hex 32` twice to generate the two values. Leave `GOOGLE_CLIENT_ID` blank for local email or phone authentication.
-3. Build and start the services, then check their status.
+2. Create your local `.env` if you do not already have one.
 
    ```bash
-   docker compose up --build -d
+   test -f .env || cp .env.example .env
+   ```
+
+   In `.env`, keep `POSTGRES_DB=tripsathi` and `POSTGRES_USER=tripsathi` for a fresh setup. Replace `POSTGRES_PASSWORD` with a random URL-safe value and `JWT_SECRET` with a separate random value of at least 32 bytes. Run `openssl rand -hex 32` twice to generate one value for each. Keep the same credentials when restarting an existing database.
+
+   You can browse, register and get recommendations with both integration keys blank. Set `GOOGLE_CLIENT_ID` to enable Google sign-in or `ORS_API_KEY` to enable driving routes between itinerary stops. [Google sign-in setup](docs/authentication.md) · [Itinerary routing setup](docs/phase3-itinerary.md#routing-configuration-and-api)
+
+3. Validate the configuration, build the images and start the app in the background.
+
+   ```bash
+   docker compose config --quiet
+   docker compose up -d --build --wait
    docker compose ps
    ```
 
-   If your account needs administrator privileges to access Docker, prefix the Compose commands with `sudo`. The backend waits for PostgreSQL, runs migrations, imports the catalog, and applies the planning data once per destination. This also upgrades an existing catalog and preserves administrator edits.
+   The first build can take several minutes while dependencies download. The backend waits for PostgreSQL, runs migrations and imports the bundled catalog and planning data. On later starts, the importer preserves administrator edits. When ready, `database` and `backend` show `healthy`, and `frontend` is running.
 
-4. Open the [TripSathi web app](http://localhost:5173) and search for **Ilam**. For an API check, open the [database health endpoint](http://localhost:8000/api/v1/health), [Ilam Tea Gardens record](http://localhost:8000/api/v1/destinations/D001), or [interactive API documentation](http://localhost:8000/docs).
+4. Open the web app and search for **Ilam**. A fresh database includes **Ilam Tea Gardens**. [Web app on localhost:5173](http://localhost:5173) · [Ilam API record](http://localhost:8000/api/v1/destinations/D001) · [Interactive API docs](http://localhost:8000/docs)
 
-Use `docker compose logs -f backend` to follow migration and import logs. Stop the services with `docker compose down`. PostgreSQL keeps the catalog and accounts in a named volume between runs.
+   The API health check should return `{"status":"healthy","database":"available"}`.
+
+   ```bash
+   curl -fsS http://localhost:8000/api/v1/health
+   ```
+
+### Stop, restart and troubleshoot
+
+- **Stop the app** with `docker compose down`. The named PostgreSQL volume keeps accounts and catalog data.
+- **Start it again** from the same directory with `docker compose up -d --wait`. Add `--build` after pulling code changes.
+- **If startup fails**, run `docker compose logs --tail=100 database backend`. If Compose reports a missing variable, check the `.env` alongside `compose.yaml` for the four required values in step 2.
+- **If a port is busy**, change `FRONTEND_PORT` or `BACKEND_PORT` in `.env`. When changing the frontend port, also set `CORS_ORIGINS` to its new address (for example, `http://localhost:5174`). Run `docker compose up -d --wait` again and open the corresponding localhost URLs.
 
 ## Available features
 

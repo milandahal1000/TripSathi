@@ -28,9 +28,9 @@ function ResultCard({ item, month, days }) {
           <summary>Why this destination?</summary>
           <p><strong>Cost estimate</strong> · {npr(item.estimated_trip_cost_npr)} for {days === 1
             ? "1 day" : `${days} days at ${npr(item.estimated_daily_cost_npr)} per day`}. {costNote}</p>
-          <p><strong>Season</strong> · Suitable in {month}. {linkedSource
+          <p><strong>Season</strong> · {month ? <>Suitable in {month}. {linkedSource
             ? <a href={item.month_source} target="_blank" rel="noreferrer">View seasonal source</a>
-            : item.month_source}</p>
+            : item.month_source}</> : "Choose a month to check seasonal suitability."}</p>
           <p><strong>Matching interests</strong> · {item.matched_tags.join(", ") || "None"}</p>
           {item.contributions.length > 0 && <p><strong>Contributions to score</strong> · {item.contributions.map(
             (term) => `${term.tag} +${term.contribution.toFixed(3)}`,
@@ -49,6 +49,7 @@ export default function Recommendations({ session, onSignIn, onSignOut }) {
   const [loading, setLoading] = useState(false);
   const controller = useRef(null);
   const heading = useRef(null);
+  const resultMonth = result?.travel_month ? months[result.travel_month - 1] : null;
   useEffect(() => {
     heading.current?.focus();
     return () => controller.current?.abort();
@@ -58,10 +59,11 @@ export default function Recommendations({ session, onSignIn, onSignOut }) {
     event.preventDefault();
     setError("");
     const values = new FormData(event.currentTarget);
+    const month = values.get("month");
     const tags = interests.split(",").map((tag) => tag.trim()).filter(Boolean);
     const profile = {
       budget_min_npr: values.get("min"), budget_max_npr: values.get("max"),
-      trip_days: Number(values.get("days")), travel_month: Number(values.get("month")), interests: tags,
+      trip_days: Number(values.get("days")), travel_month: month ? Number(month) : null, interests: tags,
     };
     setResult(null);
     if (Number(profile.budget_min_npr) > Number(profile.budget_max_npr)) {
@@ -95,15 +97,15 @@ export default function Recommendations({ session, onSignIn, onSignOut }) {
         <div className="match-heading">
           <p className="eyebrow">Trip preferences</p>
           <h1 ref={heading} tabIndex={-1}>Personalized recommendations</h1>
-          <p>Find places that fit your total budget, travel month and interests.</p>
+          <p>Find places that fit your total budget and interests. Choose a month to check seasonal suitability.</p>
         </div>
         <form className="catalog-filters preference-form" aria-label="Trip preferences" onSubmit={submit}>
           <div className="preference-fields">
             <label>Minimum budget (NPR)<input type="number" name="min" required min="0" step="0.01" defaultValue="0" /></label>
             <label>Maximum budget (NPR)<input type="number" name="max" required min="0" step="0.01" placeholder="e.g. 40000" /></label>
             <label>Trip days<input type="number" name="days" min="1" max="32767" step="1" required defaultValue="3" /></label>
-            <label>Travel month<select name="month" required defaultValue="">
-              <option value="" disabled>Select month</option>
+            <label>Travel month (optional)<select name="month" defaultValue="">
+              <option value="">Any month</option>
               {months.map((month, i) => <option value={i + 1} key={month}>{month}</option>)}
             </select></label>
           </div>
@@ -124,14 +126,16 @@ export default function Recommendations({ session, onSignIn, onSignOut }) {
           {result && <>
             <h2>{result.results.length === 1 ? "1 matching destination"
               : result.results.length ? `${result.results.length} matching destinations` : "No matching destinations"}</h2>
-            <p>{months[result.travel_month - 1]} · {result.season} · Original cap {npr(result.original_cap_npr)}</p>
+            <p>{resultMonth ? `${resultMonth} · ${result.season}` : "Any month · Season unchecked"} · Original cap {npr(result.original_cap_npr)}</p>
             {result.budget_relaxed && <p>Fewer than three places fit the original cap. We also checked up to {npr(result.effective_cap_npr)} (+20%).</p>}
-            {!result.results.length && <p>{result.destinations_with_cost_and_suitable_month
-              ? "Try a higher budget or fewer days." : "No destination has both a cost estimate and confirmed suitability for this month. Try another month."}</p>}
+            {!result.results.length && <p>{result.candidates_before_budget
+              ? "Try a higher budget or fewer days."
+              : resultMonth ? "No destination has both a cost estimate and confirmed suitability for this month. Try another month."
+              : "No active destination has a cost estimate."}</p>}
           </>}
         </div>
         {result?.results.length > 0 && <ol className="match-grid">
-          {result.results.map((item) => <ResultCard key={item.destination_id} item={item} days={result.days} month={months[result.travel_month-1]} />)}
+          {result.results.map((item) => <ResultCard key={item.destination_id} item={item} days={result.days} month={resultMonth} />)}
         </ol>}
       </main>
     </div>

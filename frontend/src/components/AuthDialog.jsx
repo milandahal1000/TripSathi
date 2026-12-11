@@ -9,6 +9,9 @@ import {
 
 import GoogleSignIn from "./GoogleSignIn.jsx";
 
+const passwordHint = "Use 8–128 characters with at least one uppercase letter, one number, and one special character (such as ! or #).";
+const newPasswordPattern = String.raw`(?=[\s\S]*\p{Lu})(?=[\s\S]*\p{Nd})(?=[\s\S]*[\p{P}\p{S}])[\s\S]{8,128}`;
+
 export default function AuthDialog({ onAuthenticated, onClose }) {
   const [mode, setMode] = useState("login");
   const [displayName, setDisplayName] = useState("");
@@ -162,8 +165,8 @@ export default function AuthDialog({ onAuthenticated, onClose }) {
               <input
                 aria-describedby={registering ? "password-hint" : undefined}
                 autoComplete={registering ? "new-password" : "current-password"}
-                maxLength={128}
-                minLength={registering ? 12 : undefined}
+                pattern={registering ? newPasswordPattern : String.raw`[\s\S]{1,128}`}
+                title={registering ? passwordHint : undefined}
                 onChange={(event) => setPassword(event.target.value)}
                 required
                 type="password"
@@ -172,7 +175,7 @@ export default function AuthDialog({ onAuthenticated, onClose }) {
             </label>
             {registering && (
               <span className="auth-field-hint" id="password-hint">
-                At least 12 characters.
+                {passwordHint}
               </span>
             )}
           </div>

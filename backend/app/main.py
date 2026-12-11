@@ -3,6 +3,8 @@
 import logging
 
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
@@ -27,6 +29,19 @@ def create_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type"],
     )
     application.include_router(api_router)
+
+    @application.exception_handler(RequestValidationError)
+    async def validation_error_handler(
+        request: Request, error: RequestValidationError
+    ) -> JSONResponse:
+        if request.url.path not in {"/api/v1/auth/register", "/api/v1/auth/login"}:
+            return await request_validation_exception_handler(request, error)
+        # Field errors may contain a password; model errors may contain the whole form.
+        details = [
+            {key: issue[key] for key in ("loc", "msg", "type")}
+            for issue in error.errors()
+        ]
+        return JSONResponse(status_code=422, content={"detail": details})
 
     @application.exception_handler(SQLAlchemyError)
     def database_error_handler(

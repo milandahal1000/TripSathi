@@ -51,6 +51,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 
 - [x] FR1 backend: registration, login, current-user and logout routes; Argon2id, 30-minute JWTs, token-version revocation, strict validation, no public role assignment and auth rate limiting.
 - [x] FR1 extension: registration accepts email and/or E.164 phone; login accepts either identifier; Google ID-token sign-in creates or resolves traveler accounts.
+- [x] FR1. Apply the revised password policy on account creation and accept existing credentials at sign-in. Auth validation errors exclude submitted values. Verified length boundaries, uppercase letters, digits, symbols, and the existing-account sign-in path with 90 backend tests and 16 frontend tests passing on the feature branch. Ruff, ESLint and the production build passed. [Password requirements](authentication.md)
 - [x] Apply migration `20261209_03` to live PostgreSQL and verify registration/login by email and phone, `/me`, logout revocation and temporary-account cleanup.
 - [ ] Verify Google sign-in against a real Google web client; `GOOGLE_CLIENT_ID` is not configured yet.
 - [x] FR1 live integration: register/login/current-user/logout and verify a revoked token is rejected against PostgreSQL.
@@ -72,9 +73,10 @@ This checklist tracks implementation against the repository `agents.md` and the 
 
 ### M2 — Recommendations and explanations
 
+- [x] FR2–FR5. Make travel month optional for recommendations. With flexible dates, the app checks the trip budget and ranks by interests. Selecting a month also checks sourced suitability. [Decision REC-03](decisions.md)
 - [x] Record the student's approved budget, season, traveler vector and baseline decisions in [REC-01](decisions.md).
-- [x] FR2. Validate the total budget range in NPR, trip days, month and normalized interests in the authenticated recommendations API.
-- [x] FR4. Apply all twelve approved month mappings. A candidate requires a numeric daily cost and a source for its suitable destination/month record.
+- [x] FR2. Validate the total budget range in NPR, trip days, optional travel month and normalized interests in the authenticated recommendations API.
+- [x] FR4. Apply all twelve approved month mappings. Every candidate requires a numeric daily cost. Selecting a month also requires a sourced suitability record for that month.
 - [x] FR3. Fit destination TF-IDF weights on all active records using raw counts and unsmoothed base-10 IDF. Compute cosine only for eligible destinations and resolve ties by destination ID.
 - [x] Build a versioned index offline, load it at startup and fingerprint the active destination IDs and tags. Tag counts are independent of row order.
 - [x] Refresh after admin catalog edits in a background worker. Publish atomically and report stale/unavailable indexes with HTTP 503.
@@ -130,7 +132,7 @@ This checklist tracks implementation against the repository `agents.md` and the 
 |---|---|---|
 | Destination browsing | paginated search/list/detail/filter tests; frontend loading/error states; live catalog returned 162 records after database restart | Implemented and live verified; visual browser review pending |
 | FR1 — secure register/login/logout | API and UI tests; password hash and logout/revocation behavior; email/phone login and Google credential flow | Implemented; email/phone verified against live PostgreSQL, Google awaits configured client ID |
-| FR2 — budget, days, month, interests | Validated request and live 422 for invalid month | Verified end to end on desktop and mobile |
+| FR2 — budget, days, optional month, interests | Validated request and live 422 for invalid month | Verified end to end on desktop and mobile |
 | FR3 — filtered TF-IDF cosine ranking | Worked weight and cosine tests, live ranking after catalog edits | Verified on the planning seed and synthetic fixtures |
 | FR4 — season mapping and exclusion | Twelve month labels, sourced suitable months and a live exclusion after relaxation | Verified against 12 sourced destinations and live seasonal exclusion |
 | FR5 — explanations | API returns budget fit, month source and score contributions | Verified on expanded results in Chromium |
@@ -207,3 +209,4 @@ This checklist tracks implementation against the repository `agents.md` and the 
 | 2026-12-10 | Phase 2 backend milestone (FR2–FR5) | From backend: `uv run --frozen pytest -q`, `uv run --frozen ruff check .`, `uv run --frozen ruff format --check .`. Compose config, offline index build and authenticated HTTP checks used an isolated Compose project. | 70 backend tests passed. Ruff and formatting passed. The 162-row index had 7 tags and fingerprint `1f001e9d2acea27463a90c4596e323ed981583a32679bb93c604d311dee66474`. Synthetic end-to-end checks and restart results are recorded under M2. |
 | 2026-12-10 | Phase 2 planning data and migration | Full CSV join, real-seed baseline regression, clean PostgreSQL startup and migration of the existing Docker database to `20261210_04` | 79 backend tests passed, both Ruff checks passed. Both databases had 162 cost estimates, 1,944 month rows, 62 suitable months and 7 April candidates. A replay preserved a deliberately cleared cost on the disposable database. [Data review](phase2-data.md) |
 | 2026-12-10 | Phase 2 traveler experience and verification | `npm test`, `npm run lint`, `npm run build`; Playwright against an isolated Compose project; existing Compose stack rebuilt and HTTP-checked | 16 frontend tests passed, ESLint and Vite build passed. Verified login with entered preferences, seven ranked matches, the single budget relaxation, no July matches and the administrator update. Browser evidence is linked under M2. |
+| 2026-12-10 | Optional recommendation month (FR2–FR5) | `uv run --frozen pytest -q`, Ruff lint/format, `npm test`, ESLint, Vite build, Docker Compose rebuild and authenticated Chromium checks | 84 backend and 17 frontend tests passed. A three-day trekking search at NPR 50,000 returned 161 matches with Any month, 7 with April and 161 after clearing it on desktop and mobile. Omitted and null API inputs returned identical results. Months 0 and 13 returned HTTP 422. |

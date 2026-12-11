@@ -3,6 +3,7 @@
 import re
 from datetime import datetime
 from typing import Literal
+from unicodedata import category
 
 from pydantic import (
     AliasChoices,
@@ -70,8 +71,18 @@ class RegisterRequest(BaseModel):
     @classmethod
     def validate_new_password(cls, value: SecretStr) -> SecretStr:
         password = value.get_secret_value()
-        if not 12 <= len(password) <= 128:
-            raise ValueError("Password must be between 12 and 128 characters")
+        if not 8 <= len(password) <= 128:
+            raise ValueError("Use between 8 and 128 characters for your password.")
+        categories = {category(char) for char in password}
+        if (
+            "Lu" not in categories
+            or "Nd" not in categories
+            or not any(group.startswith(("P", "S")) for group in categories)
+        ):
+            raise ValueError(
+                "Include at least one uppercase letter, one number, "
+                "and one special character (such as ! or #)."
+            )
         return value
 
 

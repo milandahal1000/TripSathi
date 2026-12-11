@@ -103,6 +103,10 @@ docker compose exec backend /app/.venv/bin/python -m app.services.recommendation
 
 The single backend worker checks for changed tags or active IDs every five seconds. It writes the new index to a temporary file and replaces the previous one in one filesystem operation. Requests that find different catalog and index fingerprints return HTTP 503 until the refresh finishes. Costs and month evidence are read from PostgreSQL on each request.
 
+## Evaluate the recommendations
+
+Phase 5 includes an offline survey workflow for comparing TF-IDF with tag overlap on the same travelers and destinations. The guide includes the frozen catalog, commands to prepare a blinded sheet, and JSON/CSV scoring commands. [Phase 5 evaluation guide](docs/phase5-evaluation.md)
+
 ## Development checks
 
 The React frontend uses Vite and Tailwind CSS. It calls a versioned FastAPI REST API under `/api/v1`. The backend uses SQLAlchemy and Alembic with PostgreSQL 17. [Implementation checklist](docs/progress.md)

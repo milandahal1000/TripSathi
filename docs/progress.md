@@ -127,10 +127,12 @@ This checklist tracks implementation against the repository `agents.md` and the 
 
 ### Phase 5 — Evaluation and hardening
 
+Started on 11 December 2026 from current main with the reviewed Phase 4 changes. Froze the public 162-destination catalog, implemented blinded survey packets and tested scoring against the approved protocol. Milan confirmed the survey has yet to be conducted. No real comparison scores are available. [Collection and reproduction guide](phase5-evaluation.md)
+
 - [ ] FR11 (Could): Add an admin evaluation view only after core Must requirements are complete.
-- [ ] Implement precision@k and NDCG@k with hand-checked fixtures, judgment coverage and a documented short-list policy.
+- [x] Implement precision@k and NDCG@k with hand-checked fixtures, judgment coverage and a documented short-list policy.
 - [x] Freeze a survey protocol with consent, anonymization, sample size, rating threshold and k before collecting actual ratings.
-- [ ] Export reproducible profile-level and macro-average evaluation results with dataset/index version and parameters.
+- [x] Implement versioned per-profile and macro JSON/CSV exports and verify them with a synthetic survey round trip. Actual survey results await collection.
 - [ ] Compare TF-IDF and the baseline using consented survey judgments in the evaluation phase.
 - [ ] Report actual performance including p95 recommendation latency under declared hardware, catalog, concurrency and warm/cold conditions.
 

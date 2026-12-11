@@ -127,6 +127,18 @@ def test_save_reopen_delete_and_edit_star_ratings(travelers):
         {**payload, "preview_hash": "0" * 64},
         expected=409,
     )
+    changed_trip = {**trip, "daily_allowance_npr": "2400"}
+    call("POST", "/itineraries", owner, {**payload, "trip": changed_trip}, expected=409)
+    over_budget = {**trip, "daily_allowance_npr": "25001"}
+    infeasible = call("POST", "/itineraries/generate", owner, over_budget)
+    assert infeasible["status"] == "infeasible"
+    call(
+        "POST",
+        "/itineraries",
+        owner,
+        {**payload, "trip": over_budget, "preview_hash": infeasible["preview_hash"]},
+        expected=422,
+    )
     with ThreadPoolExecutor(max_workers=2) as pool:
         saved = list(
             pool.map(

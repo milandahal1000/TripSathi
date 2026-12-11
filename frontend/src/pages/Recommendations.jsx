@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import ItineraryBuilder from "./ItineraryBuilder.jsx";
+import RecommendationRating from "../components/RecommendationRating.jsx";
 import Brand from "../components/Brand.jsx";
 import { catalogTags, destinationPhoto } from "../services/catalogPresentation.js";
 import { getRecommendations } from "../services/destinations.js";
@@ -10,7 +11,7 @@ const months = ["January", "February", "March", "April", "May", "June", "July", 
 const currency = new Intl.NumberFormat("en-NP", { maximumFractionDigits: 2 });
 const npr = (amount) => `NPR ${currency.format(Number(amount))}`;
 
-function ResultCard({ item, month, days, selected, onSelect, atLimit }) {
+function ResultCard({ token, item, month, days, selected, onSelect, atLimit }) {
   const photo = destinationPhoto({ name_en: item.name });
   const linkedSource = /^https?:\/\//i.test(item.month_source);
   return (
@@ -33,6 +34,7 @@ function ResultCard({ item, month, days, selected, onSelect, atLimit }) {
           ).join(", ")}</p>}
           {item.score_note && <p>{item.score_note}</p>}
         </details>
+        {token && <RecommendationRating token={token} item={item} />}
         <label className="trip-choice"><input type="checkbox" checked={selected} disabled={!selected && atLimit}
           aria-label={`Include ${item.name} in itinerary`} onChange={() => onSelect(item.destination_id)}/>
           Include in itinerary
@@ -92,12 +94,13 @@ export default function Recommendations({ session, onSignIn, onSignOut }) {
     <div className="app-shell">
       <header className="site-header"><div className="header-inner">
         <Brand /><a href="#destinations">Explore destinations</a>
+        {session && <a href="#my-trips">My trips</a>}
         <button className="header-auth-action" type="button" onClick={session ? onSignOut : onSignIn}>
           {session ? "Sign out" : "Sign in"}
         </button>
       </div></header>
       <main className="recommendations">
-        {building && <ItineraryBuilder selected={result.results.filter((item) => selected.includes(item.destination_id))}
+        {building && session && <ItineraryBuilder selected={result.results.filter((item) => selected.includes(item.destination_id))}
           profile={result.profile} token={session.token} onBack={() => { setBuilding(false); requestAnimationFrame(() => buildButton.current?.focus()); }}/> }
         <div hidden={building}>
         <div className="match-heading">
@@ -145,7 +148,7 @@ export default function Recommendations({ session, onSignIn, onSignOut }) {
                 onClick={() => setBuilding(true)}>Plan selected stops</button>}
         </div>}
         {result?.results.length > 0 && <ol className="match-grid">
-          {result.results.map((item) => <ResultCard key={item.destination_id} item={item} days={result.days}
+          {result.results.map((item) => <ResultCard token={session?.token} key={item.destination_id} item={item} days={result.days}
             selected={selected.includes(item.destination_id)} atLimit={selected.length >= 20}
             onSelect={(id) => setSelected((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])} month={months[result.travel_month-1]} />)}
         </ol>}

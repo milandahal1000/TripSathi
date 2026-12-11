@@ -19,6 +19,10 @@ The forward migration keeps existing email/password accounts intact. Downgrade
 is rejected if phone or Google accounts exist, because reverting then would
 discard a sign-in method or account.
 
+## AUTH-03 — New password requirements (2026-12-10)
+
+Milan requested a minimum of eight characters, including at least one uppercase letter, one number and one special character. Both registration paths use the same rules, with the existing 128-character upper limit. The form and API count Unicode characters and accept punctuation or a symbol for the special character. Sign-in verifies the account's stored password hash so travelers who registered under the earlier policy can still sign in.
+
 ## REC-01 — Phase 2 recommendation rules (2026-12-10)
 
 Milan confirmed the following choices on 10 December.
@@ -34,6 +38,10 @@ The proposal permits one 20% budget increase if fewer than three records pass th
 The original 19 fields match the catalog for every ID. The new file supplies a daily NPR range. We use its upper endpoint as the estimate in REC-01 so a traveler can see whether the more expensive end of the estimate fits. The explanation retains the row ID and both endpoints. The daily prices come from broad travel-guide estimates. Fee references in separate columns do not establish the cost of a day, and the recommender does not add a separate permit charge.
 
 A destination qualifies for a month when the CSV labels that month `Peak` and the published destination-specific season includes it. The pilot corroborates 12 destinations using Nepal Tourism Board sources. Other destination-months retain their original labels in the evidence notes with suitability `unknown`. The importer fills missing costs and month rows once per destination. Existing values and subsequent administrator edits take precedence. [Data review and source register](phase2-data.md)
+
+## REC-03 — Optional travel month for recommendations (2026-12-10)
+
+Milan requested flexible dates for destination recommendations. Leaving the month blank skips the seasonal check. The engine considers active destinations with a daily cost estimate, applies the trip budget and single 20% relaxation, then ranks by the existing interest score. A flexible-dates result makes no claim about year-round suitability. Supplying a month from 1 through 12 activates the sourced suitability requirement in REC-02, including after budget relaxation.
 
 ## PLAN-01 — Daily schedule, driving and expense rules (2026-12-10)
 

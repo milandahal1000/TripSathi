@@ -1,7 +1,7 @@
 # Account authentication API
 
-All routes are under `/api/v1/auth`. Local registration and login continue to use
-the existing password policy, Argon2id hashes, short-lived bearer tokens,
+All routes are under `/api/v1/auth`. Local accounts use
+Argon2id hashes, short-lived bearer tokens,
 immediate logout revocation and per-client rate limit.
 
 ## Register with email and/or phone
@@ -15,12 +15,15 @@ phone identifiers are unique; callers can supply both for one account.
   "display_name": "Milan Dahal",
   "email": "milan@example.com",
   "phone_number": "+9779800000000",
-  "password": "at-least-12-characters"
+  "password": "Example#42"
 }
 ```
 
-To make a phone-only account, omit `email`. Registration still requires a
-password of 12–128 characters. There is no SMS verification provider in this
+To make a phone-only account, omit `email`. New passwords must contain 8–128
+characters, including at least one uppercase letter, one decimal digit and one
+punctuation mark or symbol (for example, `!` or `#`). Spaces are allowed inside
+a password. Only punctuation and symbols satisfy the special-character requirement.
+There is no SMS verification provider in this
 project configuration, so the API does not claim that a submitted phone number
 has been verified. Do not use phone number alone to recover an account.
 
@@ -29,9 +32,10 @@ has been verified. Do not use phone number alone to recover an account.
 `POST /login` accepts `identifier` as an email or E.164 phone number:
 
 ```json
-{"identifier": "+9779800000000", "password": "at-least-12-characters"}
+{"identifier": "+9779800000000", "password": "Example#42"}
 ```
 
+Existing travelers can continue signing in with the password they originally set.
 For compatibility with the current frontend, the API also accepts the previous
 `email` property. The `phone_number` property is accepted as an alias too. The
 server returns the same generic 401 response for an unknown identifier, a

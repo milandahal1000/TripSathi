@@ -64,8 +64,11 @@ it("sends selected visits with trip assumptions, explains partial results and cl
     .mockResolvedValueOnce(response(plan));
   vi.stubGlobal("fetch", fetcher);
   render(
-    <ItineraryBuilder selected={selected} profile={profile} token="fixture" onBack={() => {}} />,
+    <ItineraryBuilder selected={selected} profile={{ ...profile, travel_month: null }} token="fixture" onBack={() => {}} />,
   );
+  const month = screen.getByLabelText("Travel month for itinerary");
+  expect(month.validity.valueMissing).toBe(true);
+  fireEvent.change(month, { target: { value: "4" } });
   fireEvent.change(screen.getByLabelText("Starting point"), { target: { value: "kathmandu" } });
   fireEvent.change(screen.getByLabelText("Daily allowance (NPR)"), { target: { value: "900" } });
   fireEvent.change(screen.getByLabelText("Stop one"), { target: { value: "45" } });

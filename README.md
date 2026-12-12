@@ -161,6 +161,12 @@ The named PostgreSQL volume keeps accounts and catalog data. To restart the full
 
 Access tokens expire after 30 minutes by default. Signing out revokes all outstanding tokens for that account. Live Google sign-in verification is pending. [Authentication API and configuration](docs/authentication.md)
 
+## Profile and settings
+
+Sign in and open [Profile](http://localhost:5173/#profile) to edit your name and login details. Enter your current password to change an email or phone number. A linked Google email stays read-only. Changing your password signs you out everywhere.
+
+Under **Travel preferences**, save the total trip budget range in NPR, trip length, optional month and interests. The next recommendation search starts with those values. You can override them for a single search or clear the saved defaults on your profile.
+
 ## Catalog data and administration
 
 The base catalog records budget tiers and typical stays. The planning CSV adds an estimated daily range in NPR for every destination. The recommender uses the high end of that range. Seasonal eligibility requires both a CSV Peak label and a destination-specific source. The initial pilot covers 12 destinations. [Catalog](data/destinations.csv) · [Planning data and verification queries](docs/phase2-data.md)
@@ -176,6 +182,8 @@ To grant administrator access, first register an account. From a trusted shell, 
 ```bash
 docker compose exec backend /app/.venv/bin/python -m app.services.auth.promote_admin admin@example.com
 ```
+
+Sign in again and open [Dashboard](http://localhost:5173/#admin). The overview shows account and destination counts, saved trips, in-app star ratings, popular stops and active destinations by province. Search the catalog by English or Nepali name, ID, district or province. Deactivating a place hides it from travelers while retaining saved trip history.
 
 ## Try the Phase 2 recommendations
 

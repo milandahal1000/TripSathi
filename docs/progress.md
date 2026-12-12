@@ -238,3 +238,10 @@ Started on 11 December 2026 from current main with the reviewed Phase 4 changes.
 | 2026-12-11 | Phase 4 branch integration | Rebuilt the isolated Compose stack after merging the updated Phase 3 branch. Ran the full backend suite against the live API and PostgreSQL, frontend tests, Ruff, ESLint and Vite build. | 130 backend tests and 23 frontend tests passed, including the flexible-month and password policy regressions. |
 | 2026-12-12 | Profile and dashboard APIs | Migrated a disposable PostgreSQL stack to `20261212_06` and ran Alembic check, Ruff and live HTTP tests. | 144 backend tests passed, plus focused profile validation and Google account restrictions. Survey collection continues independently. |
 | 2026-12-12 | Profile settings UI | Shared the recommendation fields and password policy with the account forms. | 28 frontend tests passed, including contact conflict, Google-only account, saved defaults, clearing and password confirmation. ESLint and production build passed. |
+| 2026-12-12 | Admin dashboard and catalog | `uv run --frozen pytest -q` against Compose, `npm test`, `npm run lint`, `npm run build` and Playwright | 150 backend and 28 frontend tests passed. Tested search, form edits, creation, deactivation, active counts and the empty rating state. No survey responses were used. |
+
+### Account and dashboard screen review
+
+- Compared the TripSathi Stitch profile and dashboard with Chromium at 1366, 390 and 320 pixels. Profile navigation moves above the forms on mobile. Dashboard navigation moves above the metrics and the catalog rows stack. The dashboard, editor and profile fit all three widths without horizontal scrolling.
+- Pressing Enter on Travel preferences followed by Tab focuses the minimum budget field. Enter on Destinations followed by Tab focuses catalog search. Enter submits the search and editing focuses the English name.
+- A disposable traveler saved and cleared defaults, updated personal details, changed password and signed back in. A separate admin managed a disposable catalog entry. Live Google sign-in and anonymous survey scoring remain separate checks.

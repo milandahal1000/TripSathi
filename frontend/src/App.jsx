@@ -7,7 +7,6 @@ import AuthDialog from "./components/AuthDialog.jsx";
 import SavedTrips from "./pages/SavedTrips.jsx";
 import Recommendations from "./pages/Recommendations.jsx";
 import Profile from "./pages/Profile.jsx";
-import "./styles/account.css";
 import AdminCatalog from "./pages/AdminCatalog.jsx";
 
 export default function App() {

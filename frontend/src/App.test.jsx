@@ -301,6 +301,10 @@ describe("TripSathi destination discovery", () => {
       if (path === "/api/v1/destinations") return jsonResponse(emptyPage);
       if (path.endsWith("/auth/login")) return jsonResponse({ access_token: "admin-token" });
       if (path.endsWith("/auth/me")) return jsonResponse({ id: 1, display_name: "Admin", role: "admin" });
+      if (path.endsWith("/admin/dashboard")) return jsonResponse({
+        registered_users: 10, total_destinations: 1, active_destinations: 1, saved_trips: 0,
+        rating_count: 1, average_rating: 0, provinces: [{ name: "Gandaki", count: 1 }], most_saved: [],
+      });
       if (path.endsWith("/admin/destinations") && options.method === "POST") {
         catalogItem = { id: "D900", name_en: "Test Lake", province: "Gandaki", is_active: true };
         return jsonResponse(catalogItem);
@@ -328,6 +332,14 @@ describe("TripSathi destination discovery", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Sign in" }));
 
     expect(await screen.findByRole("heading", { name: "Manage destinations" })).toBeTruthy();
+    expect(await screen.findByText("0.0 / 5")).toBeTruthy();
+    expect(screen.getByText("1 in-app rating")).toBeTruthy();
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "Lake & Hill" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await screen.findByText("No matching destinations.");
+    expect(fetchMock.mock.calls.some(([url]) => new URL(url).searchParams.get("q") === "Lake & Hill")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     fireEvent.click(screen.getByRole("button", { name: "Add destination" }));
     const form = screen.getByRole("heading", { name: "Add destination" }).closest("form");
     fireEvent.change(within(form).getByLabelText("Destination ID"), { target: { value: "D900" } });
@@ -378,7 +390,7 @@ describe("TripSathi destination discovery", () => {
 
     expect(await screen.findByText("Hi, Traveler")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Manage destinations" })).toBeNull();
-    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/admin/destinations"))).toBe(false);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/admin/"))).toBe(false);
   });
 
   it("shows server validation errors without claiming sign-in succeeded", async () => {

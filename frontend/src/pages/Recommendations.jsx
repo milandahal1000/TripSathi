@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import ItineraryBuilder from "./ItineraryBuilder.jsx";
 import RecommendationRating from "../components/RecommendationRating.jsx";
 import Brand from "../components/Brand.jsx";
-import { catalogTags, destinationPhoto } from "../services/catalogPresentation.js";
+import { destinationPhoto } from "../services/catalogPresentation.js";
 import { getRecommendations } from "../services/destinations.js";
 
-const months = ["January", "February", "March", "April", "May", "June", "July", "August",
-  "September", "October", "November", "December"];
+import PreferenceFields from "../components/PreferenceFields.jsx";
+import { months, readPreferences } from "../services/preferences.js";
+
 const currency = new Intl.NumberFormat("en-NP", { maximumFractionDigits: 2 });
 const npr = (amount) => `NPR ${currency.format(Number(amount))}`;
 
@@ -50,7 +51,6 @@ function ResultCard({ token, item, month, days, selected, onSelect, atLimit }) {
 }
 
 export default function Recommendations({ session, onSignIn, onSignOut }) {
-  const [interests, setInterests] = useState("");
   const [selected, setSelected] = useState([]);
   const [building, setBuilding] = useState(false);
   const buildButton = useRef(null);
@@ -68,13 +68,7 @@ export default function Recommendations({ session, onSignIn, onSignOut }) {
   async function submit(event) {
     event.preventDefault();
     setError("");
-    const values = new FormData(event.currentTarget);
-    const month = values.get("month");
-    const tags = interests.split(",").map((tag) => tag.trim()).filter(Boolean);
-    const profile = {
-      budget_min_npr: values.get("min"), budget_max_npr: values.get("max"),
-      trip_days: Number(values.get("days")), travel_month: month ? Number(month) : null, interests: tags,
-    };
+    const profile = readPreferences(event.currentTarget);
     setResult(null);
     setSelected([]);
     setBuilding(false);
@@ -101,6 +95,7 @@ export default function Recommendations({ session, onSignIn, onSignOut }) {
     <div className="app-shell">
       <header className="site-header"><div className="header-inner">
         <Brand /><a href="#destinations">Explore destinations</a>
+        {session && <a href="#profile">Profile</a>}
         {session && <a href="#my-trips">My trips</a>}
         <button className="header-auth-action" type="button" onClick={session ? onSignOut : onSignIn}>
           {session ? "Sign out" : "Sign in"}
@@ -116,22 +111,7 @@ export default function Recommendations({ session, onSignIn, onSignOut }) {
           <p>Find places that fit your total budget and interests. Choose a month to check seasonal suitability.</p>
         </div>
         <form className="catalog-filters preference-form" aria-label="Trip preferences" onSubmit={submit}>
-          <div className="preference-fields">
-            <label>Minimum budget (NPR)<input type="number" name="min" required min="0" step="0.01" defaultValue="0" /></label>
-            <label>Maximum budget (NPR)<input type="number" name="max" required min="0" step="0.01" placeholder="e.g. 40000" /></label>
-            <label>Trip days<input type="number" name="days" min="1" max="32767" step="1" required defaultValue="3" /></label>
-            <label>Travel month (optional)<select name="month" defaultValue="">
-              <option value="">Any month</option>
-              {months.map((month, i) => <option value={i + 1} key={month}>{month}</option>)}
-            </select></label>
-          </div>
-          <label>Interests<input value={interests} onChange={(e) => setInterests(e.target.value)}
-            aria-describedby="interest-help" placeholder="e.g. trekking, nature" /></label>
-          <span id="interest-help">Separate tags with commas. Repeat an interest to give it more weight.</span>
-          <div className="interest-choices" aria-label="Interest suggestions">
-            {catalogTags.map((tag) => <button key={tag} type="button" aria-label={`Add ${tag}`}
-              onClick={() => setInterests((current) => [current.trim().replace(/,+$/, ""), tag].filter(Boolean).join(", "))}>{tag} +</button>)}
-          </div>
+          <PreferenceFields defaults={session?.user?.travel_preferences} />
           <button className="primary-action" disabled={loading}>
             {loading ? "Finding destinations…" : session ? "Find destinations" : "Sign in to find destinations"}
           </button>

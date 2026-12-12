@@ -42,3 +42,15 @@ export function logoutAccount(token) {
 export function googleLogin(credential) {
   return requestAuth("google", { method: "POST", body: { credential } });
 }
+
+export function updateProfile(token, body) {
+  return requestAuth("me", { method: "PUT", token, body });
+}
+
+export function updatePreferences(token, preferences) {
+  return requestAuth("me/preferences", { method: "PUT", token, body: { travel_preferences: preferences } });
+}
+
+export function changePassword(token, body) {
+  return requestAuth("me/password", { method: "PUT", token, body });
+}

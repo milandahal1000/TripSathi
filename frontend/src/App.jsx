@@ -6,6 +6,8 @@ import AuthDialog from "./components/AuthDialog.jsx";
 
 import SavedTrips from "./pages/SavedTrips.jsx";
 import Recommendations from "./pages/Recommendations.jsx";
+import Profile from "./pages/Profile.jsx";
+import "./styles/account.css";
 import AdminCatalog from "./pages/AdminCatalog.jsx";
 
 export default function App() {
@@ -25,7 +27,7 @@ export default function App() {
   async function signOut() {
     const token = session?.token;
     setSession(null);
-    if (route === "#admin" || route === "#recommendations" || savedRoute) window.location.hash = "home";
+    if (route === "#profile" || route === "#admin" || route === "#recommendations" || savedRoute) window.location.hash = "home";
     setNotice("");
     try {
       if (token) await logoutAccount(token);
@@ -35,8 +37,19 @@ export default function App() {
     }
   }
 
+  if (route === "#profile" && session) {
+    return <Profile session={session} onSignOut={signOut}
+      onSaved={(user) => setSession((current) => current?.token === session.token ? { ...current, user } : current)}
+      onPasswordChanged={() => {
+        setSession(null);
+        setNotice("Password changed. Sign in again with your new password.");
+        window.location.hash = "home";
+      }}
+    />;
+  }
+
   if (route === "#admin" && session?.user.role === "admin") {
-    return <AdminCatalog token={session.token} onSignOut={signOut} />;
+    return <AdminCatalog user={session.user} token={session.token} onSignOut={signOut} />;
   }
 
   return (

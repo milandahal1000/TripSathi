@@ -24,6 +24,7 @@ def browse_destinations(
     province: Annotated[str | None, Query(max_length=120)] = None,
     tag: Annotated[str | None, Query(max_length=80)] = None,
     budget_tier: Literal["low", "medium", "high"] | None = None,
+    planning_only: bool = False,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> DestinationPage:
@@ -35,6 +36,7 @@ def browse_destinations(
         province=province,
         tag=tag,
         budget_tier=budget_tier,
+        planning_only=planning_only,
         page=page,
         page_size=page_size,
     )

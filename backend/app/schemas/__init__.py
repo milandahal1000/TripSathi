@@ -41,6 +41,7 @@ class DestinationRead(BaseModel):
     notes: str | None
     is_active: bool
     updated_at: datetime
+    planning_months: list[int] | None = None
 
 
 class DestinationPage(BaseModel):

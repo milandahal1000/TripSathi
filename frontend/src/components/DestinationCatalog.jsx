@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { getDestination, listDestinations } from "../services/destinations.js";
 
+import ItineraryBuilder from "../pages/ItineraryBuilder.jsx";
+import { months } from "../services/preferences.js";
 import { catalogTags, destinationPhoto } from "../services/catalogPresentation.js";
 
 const provinces = [
@@ -43,7 +45,35 @@ function DestinationPhoto({ destination, detail = false }) {
   );
 }
 
-function DestinationDetail({ destinationId, onBack }) {
+const maxStops = 20;
+const emptyFilters = { query: "", province: "", tag: "", budgetTier: "" };
+
+function TripActions({ destination, trip }) {
+  const { id, name_en: name, planning_months: available } = destination;
+  const added = trip.stops.some((stop) => stop.destination_id === id);
+  const isStart = trip.origin?.id === id;
+  return (
+    <div className="catalog-trip-actions">
+      {available?.length > 0 ? <>
+        <p>Visit in {available.map((month) => months[month - 1].slice(0, 3)).join(", ")}</p>
+        <button type="button" className="stop-toggle" aria-pressed={added}
+          aria-label={`Include ${name} in itinerary`}
+          disabled={!added && trip.stops.length >= maxStops}
+          onClick={() => trip.toggleStop(destination)}>
+          {added ? "✓ Added to itinerary" : "+ Add to itinerary"}
+        </button>
+      </> : <p>No confirmed months for a visit.</p>}
+      {destination.latitude != null && destination.longitude != null && (
+        <button type="button" className="start-toggle" aria-pressed={isStart}
+          aria-label={`Start trip at ${name}`} onClick={() => trip.toggleStart(destination)}>
+          {isStart ? "✓ Starting point" : "Start trip here"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function DestinationDetail({ destinationId, onBack, trip }) {
   const [destination, setDestination] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -95,6 +125,7 @@ function DestinationDetail({ destinationId, onBack }) {
       </div>
 
       <div className="destination-detail-body">
+        <TripActions destination={destination} trip={trip} />
         <section aria-labelledby="destination-facts-title">
           <div className="detail-section-heading">
             <p className="eyebrow">Destination details</p>
@@ -177,7 +208,7 @@ function DestinationDetail({ destinationId, onBack }) {
   );
 }
 
-function DestinationCard({ destination, onOpen }) {
+function DestinationCard({ destination, onOpen, trip }) {
   return (
     <article className="destination-card">
       <div className="destination-card-media">
@@ -213,13 +244,20 @@ function DestinationCard({ destination, onOpen }) {
         >
           View destination details <span aria-hidden="true">→</span>
         </button>
+        <TripActions destination={destination} trip={trip} />
       </div>
     </article>
   );
 }
 
-export default function DestinationCatalog({ onQueryChange, searchRequest }) {
-  const [draft, setDraft] = useState({ query: "", province: "", tag: "", budgetTier: "" });
+export default function DestinationCatalog({ onQueryChange, searchRequest, session, onSignIn }) {
+  const [draft, setDraft] = useState(emptyFilters);
+  const [stops, setStops] = useState([]);
+  const [origin, setOrigin] = useState(null);
+  const [planningOnly, setPlanningOnly] = useState(false);
+  const [building, setBuilding] = useState(false);
+  const planButton = useRef(null);
+  const results = useRef(null);
   const [filters, setFilters] = useState(draft);
   const [page, setPage] = useState(1);
   const [result, setResult] = useState(null);
@@ -229,6 +267,8 @@ export default function DestinationCatalog({ onQueryChange, searchRequest }) {
 
   useEffect(() => {
     if (!searchRequest) return;
+    setBuilding(false);
+    setPlanningOnly(false);
     setDraft((current) => ({ ...current, query: searchRequest.query }));
     setFilters((current) => ({ ...current, query: searchRequest.query }));
     setPage(1);
@@ -239,8 +279,8 @@ export default function DestinationCatalog({ onQueryChange, searchRequest }) {
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    listDestinations({ ...filters, page }, controller.signal)
-      .then(setResult)
+    listDestinations({ ...filters, page, planningOnly }, controller.signal)
+      .then((data) => { if (!controller.signal.aborted) setResult(data); })
       .catch((requestError) => {
         if (requestError.name !== "AbortError") setError(requestError.message);
       })
@@ -248,7 +288,7 @@ export default function DestinationCatalog({ onQueryChange, searchRequest }) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [filters, page]);
+  }, [filters, page, planningOnly]);
 
   function submitFilters(event) {
     event.preventDefault();
@@ -260,6 +300,61 @@ export default function DestinationCatalog({ onQueryChange, searchRequest }) {
   function changeQuery(value) {
     setDraft((current) => ({ ...current, query: value }));
     onQueryChange?.(value);
+  }
+
+  function changeMode(onlyStops) {
+    setSelectedId(null);
+    setPage(1);
+    setPlanningOnly(onlyStops);
+  }
+
+  function removeStop(id) {
+    setStops((items) => items.filter((stop) => stop.destination_id !== id));
+  }
+
+  function toggleStop(item) {
+    if (stops.some((stop) => stop.destination_id === item.id)) {
+      removeStop(item.id);
+    } else if (stops.length < maxStops) {
+      setStops([...stops, {
+        destination_id: item.id,
+        name: item.name_en,
+        planning_months: item.planning_months,
+      }]);
+    }
+  }
+
+  function toggleStart(item) {
+    if (origin?.id === item.id) {
+      setOrigin(null);
+      return;
+    }
+    setOrigin({
+      id: item.id, name: item.name_en, area: item.district,
+      coordinates: [Number(item.longitude), Number(item.latitude)],
+    });
+    if (!stops.length) {
+      setDraft(emptyFilters);
+      setFilters(emptyFilters);
+      onQueryChange?.("");
+      changeMode(true);
+      results.current?.focus();
+    }
+  }
+
+  function plan() {
+    if (session) setBuilding(true);
+    else onSignIn(() => setBuilding(true));
+  }
+
+  const trip = { stops, origin, toggleStop, toggleStart };
+  if (building && session) {
+    return <ItineraryBuilder selected={stops} initialPlace={origin}
+      defaults={session.user.travel_preferences} token={session.token}
+      onBack={() => {
+        setBuilding(false);
+        requestAnimationFrame(() => planButton.current?.focus());
+      }} />;
   }
 
   return (
@@ -324,9 +419,13 @@ export default function DestinationCatalog({ onQueryChange, searchRequest }) {
         </button>
       </form>
 
-      <div className="catalog-results">
+      <div className="catalog-results" ref={results} tabIndex={-1}>
+        <div className="catalog-modes" role="group" aria-label="Browse destinations">
+          <button type="button" aria-pressed={!planningOnly} onClick={() => changeMode(false)}>All destinations</button>
+          <button type="button" aria-pressed={planningOnly} onClick={() => changeMode(true)}>Itinerary stops</button>
+        </div>
         {selectedId ? (
-          <DestinationDetail destinationId={selectedId} onBack={() => setSelectedId(null)} />
+          <DestinationDetail destinationId={selectedId} trip={trip} onBack={() => setSelectedId(null)} />
         ) : (
           <>
             {loading && <p className="catalog-message" role="status">Loading destinations…</p>}
@@ -352,7 +451,8 @@ export default function DestinationCatalog({ onQueryChange, searchRequest }) {
                     <DestinationCard
                       destination={destination}
                       key={destination.id}
-                      onOpen={setSelectedId}
+                      trip={trip}
+                      onOpen={(id) => { setSelectedId(id); results.current?.focus(); }}
                     />
                   ))}
                 </div>
@@ -378,6 +478,23 @@ export default function DestinationCatalog({ onQueryChange, searchRequest }) {
               </>
             )}
           </>
+        )}
+        {(origin || stops.length > 0) && (
+          <section className="catalog-trip" aria-label="Your itinerary stops">
+            <div>
+              <strong aria-live="polite">{stops.length} of {maxStops} stops selected</strong>
+              {!stops.length && <p>Add a stop to plan your trip.</p>}
+              <div className="selected-stops">
+                {origin && <button type="button" onClick={() => setOrigin(null)}
+                  aria-label={`Remove starting point ${origin.name}`}>From {origin.name} ×</button>}
+                {stops.map((stop) => <button type="button" key={stop.destination_id}
+                  onClick={() => removeStop(stop.destination_id)}
+                  aria-label={`Remove ${stop.name} from itinerary`}>{stop.name} ×</button>)}
+              </div>
+            </div>
+            <button className="primary-action" type="button" disabled={!stops.length}
+              ref={planButton} onClick={plan}>{session ? "Plan itinerary" : "Sign in to plan itinerary"}</button>
+          </section>
         )}
       </div>
     </div>

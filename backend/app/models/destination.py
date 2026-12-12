@@ -18,7 +18,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, query_expression
 from sqlalchemy.sql import expression
 
 from app.db.base import Base
@@ -112,3 +112,6 @@ class Destination(Base):
         server_default=func.now(),
         onupdate=func.now(),
     )
+
+    # Populated only by public catalog queries, without changing the stored record.
+    planning_months: Mapped[list[int] | None] = query_expression()

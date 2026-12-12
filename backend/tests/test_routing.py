@@ -105,3 +105,27 @@ def test_no_key_or_provider_timeout(provider):
     with pytest.raises(ors.RoutingUnavailable, match="unavailable"):
         service.geometry(POINTS)
     factory.return_value.close.assert_called_once()
+
+
+def test_local_nepal_routing_uses_private_matrix_and_geojson_without_key(monkeypatch):
+    factory = Mock()
+    monkeypatch.setattr(ors, "HTTPConnection", factory)
+    response = factory.return_value.getresponse.return_value
+    response.status = 200
+    line = [POINTS[0], (85.36, 27.71), POINTS[1]]
+    response.read.side_effect = [
+        b'{"durations":[[0,60],[72,0]],"distances":[[0,500],[620,0]]}',
+        json.dumps(
+            {"features": [{"geometry": {"type": "LineString", "coordinates": line}}]}
+        ).encode(),
+    ]
+    service = ors.OpenRouteService(SecretStr("hosted-only"), local=True)
+    assert service.matrix(POINTS)[0][1] == ors.Leg(1, 500)
+    assert service.geometry(POINTS) == tuple(line)
+    factory.assert_called_with("routing", 8082, timeout=8)
+    calls = factory.return_value.request.call_args_list
+    assert [call.args[1] for call in calls] == [
+        "/ors/v2/matrix/driving-car",
+        "/ors/v2/directions/driving-car/geojson",
+    ]
+    assert all("Authorization" not in call.kwargs["headers"] for call in calls)

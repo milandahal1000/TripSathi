@@ -3,7 +3,7 @@
 import json
 from dataclasses import dataclass
 from functools import lru_cache
-from http.client import HTTPException, HTTPSConnection
+from http.client import HTTPConnection, HTTPException, HTTPSConnection
 from math import ceil, floor
 from time import monotonic
 from typing import Annotated, Literal
@@ -21,6 +21,10 @@ Metric = Annotated[float, Field(ge=0, allow_inf_nan=False, strict=True)]
 
 class RoutingUnavailable(Exception):
     """A provider failure that callers may display without exposing credentials."""
+
+
+class RouteNotFound(RoutingUnavailable):
+    """Only this set of waypoints failed. Other days may still have routes."""
 
 
 @dataclass(frozen=True)
@@ -48,32 +52,37 @@ class DirectionsResponse(BaseModel):
 
 
 class OpenRouteService:
-    def __init__(self, key: SecretStr | None):
+    def __init__(self, key: SecretStr | None, *, local: bool = False):
+        self.local = local
         self.key = key
         self._cached_matrix = lru_cache(maxsize=32)(self._matrix)
         self._cached_geometry = lru_cache(maxsize=32)(self._geometry)
 
     def _post(self, path: str, body: dict):
-        if not self.key or not self.key.get_secret_value().strip():
-            raise RoutingUnavailable(
-                "Driving routes are unavailable. Routing is not configured."
-            )
-        connection = HTTPSConnection("api.heigit.org", timeout=8)
+        headers = {"Content-Type": "application/json"}
+        if self.local:
+            # The Compose service is private. Never forward a hosted key to it.
+            connection = HTTPConnection("routing", 8082, timeout=8)
+            prefix = "/ors"
+        else:
+            if not self.key or not self.key.get_secret_value().strip():
+                raise RoutingUnavailable(
+                    "Driving routes are unavailable. Routing is not configured."
+                )
+            connection = HTTPSConnection("api.heigit.org", timeout=8)
+            prefix = "/openrouteservice"
+            headers["Authorization"] = self.key.get_secret_value()
         try:
             connection.request(
-                "POST",
-                path,
-                body=json.dumps(body),
-                headers={
-                    "Authorization": self.key.get_secret_value(),
-                    "Content-Type": "application/json",
-                },
+                "POST", prefix + path, body=json.dumps(body), headers=headers
             )
             response = connection.getresponse()
             if response.status == 429:
                 raise RoutingUnavailable(
                     "Routing request limit reached. Try again later."
                 )
+            if response.status in (400, 404) and path.startswith("/v2/directions/"):
+                raise RouteNotFound("No driving directions for these stops.")
             if response.status != 200:
                 raise RoutingUnavailable(
                     "The routing service could not supply a driving route."
@@ -93,7 +102,7 @@ class OpenRouteService:
         self, points: tuple[Coordinate, ...], interval: int
     ) -> tuple[tuple[Leg | None, ...], ...]:
         raw = self._post(
-            "/openrouteservice/v2/matrix/driving-car",
+            "/v2/matrix/driving-car",
             {
                 "locations": points,
                 "metrics": ["duration", "distance"],
@@ -127,7 +136,7 @@ class OpenRouteService:
         self, points: tuple[Coordinate, ...], interval: int
     ) -> tuple[Coordinate, ...]:
         raw = self._post(
-            "/openrouteservice/v2/directions/driving-car/geojson",
+            "/v2/directions/driving-car/geojson",
             {
                 "coordinates": points,
                 "instructions": False,
@@ -144,4 +153,5 @@ class OpenRouteService:
 
 @lru_cache
 def get_routing_service() -> OpenRouteService:
-    return OpenRouteService(get_settings().ors_api_key)
+    settings = get_settings()
+    return OpenRouteService(settings.ors_api_key, local=settings.ors_local)

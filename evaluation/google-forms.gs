@@ -12,7 +12,8 @@ function createTripSurvey() {
     );
     const consent = form.addMultipleChoiceItem()
       .setTitle("Do you agree to take part in this study?").setRequired(true);
-    const trip = form.addPageBreakItem().setTitle("The trip you have in mind");
+    const trip = form.addPageBreakItem().setTitle("The trip you have in mind")
+      .setHelpText(tripInstructions_());
     consent.setChoices([
       consent.createChoice("Yes, I agree to take part", trip),
       consent.createChoice("No, I decline", FormApp.PageNavigationType.SUBMIT)
@@ -36,6 +37,16 @@ function createTripSurvey() {
       .setRequired(false);
     form.setConfirmationMessage("Thank you for considering the study. If you took part, keep your study code for the destination ratings or a withdrawal request.");
   });
+}
+
+function tripInstructions_() {
+  return [
+    "We’re studying how well TripSathi’s suggestions match your travel plans. Think of one trip you’d like to take in Nepal. You can rate the suggested places in a follow-up survey. Use your own plans for each answer. The examples below show how to enter them.",
+    "• Study code — Paste the full code from your invitation, including the dashes. If you didn’t receive a code, ask the person who sent you this form.",
+    "• Month and days — For a three-day trip in April, choose April and enter 3.",
+    "• Budget — Estimate your own costs for the whole trip, including travel, food, accommodation and fees. For a range of NPR 15,000 to 25,000, enter 15000 in the first box and 25000 in the second. Enter 0 in the first box if you have no minimum.",
+    "• Interests (optional) — Separate your interests with commas, for example trekking, nature, wildlife. Leave this blank if you have no preference."
+  ].join("\n\n");
 }
 
 function textQuestion_(form, title, help, pattern) {

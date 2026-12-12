@@ -3,9 +3,40 @@
 from collections.abc import Sequence
 
 from sqlalchemy import Select, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, with_expression
 
-from app.models import Destination
+from app.models import Destination, DestinationMonth
+
+
+def _planning_months():
+    """Only offer months the planner can substantiate for this active place."""
+    month = DestinationMonth
+    return (
+        select(month.month)
+        .where(
+            month.destination_id == Destination.id,
+            month.suitability == "suitable",
+            func.coalesce(
+                func.nullif(func.trim(month.source_url), ""),
+                func.trim(month.source_reference),
+                "",
+            )
+            != "",
+            Destination.estimated_daily_cost_npr.is_not(None),
+            Destination.latitude.is_not(None),
+            Destination.longitude.is_not(None),
+        )
+        .correlate(Destination)
+    )
+
+
+def _catalog_query():
+    months = _planning_months().order_by(DestinationMonth.month)
+    return select(Destination).options(
+        with_expression(
+            Destination.planning_months, func.array(months.scalar_subquery())
+        )
+    )
 
 
 def _filters(
@@ -14,8 +45,12 @@ def _filters(
     province: str | None,
     tag: str | None,
     budget_tier: str | None,
+    planning_only: bool,
 ) -> list[object]:
     conditions: list[object] = [Destination.is_active.is_(True)]
+
+    if planning_only:
+        conditions.append(_planning_months().exists())
 
     if query and query.strip():
         escaped = (
@@ -53,19 +88,21 @@ def destination_list_statement(
     province: str | None = None,
     tag: str | None = None,
     budget_tier: str | None = None,
+    planning_only: bool = False,
     page: int = 1,
     page_size: int = 20,
 ) -> Select[tuple[Destination]]:
     """Build an active-catalog query with stable ordering and pagination."""
 
     return (
-        select(Destination)
+        _catalog_query()
         .where(
             *_filters(
                 query=query,
                 province=province,
                 tag=tag,
                 budget_tier=budget_tier,
+                planning_only=planning_only,
             )
         )
         .order_by(Destination.name_en.asc(), Destination.id.asc())
@@ -80,6 +117,7 @@ def destination_count_statement(
     province: str | None = None,
     tag: str | None = None,
     budget_tier: str | None = None,
+    planning_only: bool = False,
 ) -> Select[tuple[int]]:
     """Build a matching active-catalog count query independent of pagination."""
 
@@ -91,6 +129,7 @@ def destination_count_statement(
                 province=province,
                 tag=tag,
                 budget_tier=budget_tier,
+                planning_only=planning_only,
             )
         )
         .subquery()
@@ -105,6 +144,7 @@ def list_destinations(
     province: str | None = None,
     tag: str | None = None,
     budget_tier: str | None = None,
+    planning_only: bool = False,
     page: int = 1,
     page_size: int = 20,
 ) -> tuple[Sequence[Destination], int]:
@@ -115,6 +155,7 @@ def list_destinations(
         "province": province,
         "tag": tag,
         "budget_tier": budget_tier,
+        "planning_only": planning_only,
     }
     items = session.scalars(
         destination_list_statement(**filters, page=page, page_size=page_size)
@@ -126,7 +167,7 @@ def list_destinations(
 def get_active_destination(session: Session, destination_id: str) -> Destination | None:
     """Get a destination by its public ID, hiding soft-deleted records."""
 
-    statement = select(Destination).where(
+    statement = _catalog_query().where(
         Destination.id == destination_id,
         Destination.is_active.is_(True),
     )

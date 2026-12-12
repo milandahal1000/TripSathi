@@ -258,3 +258,16 @@ def test_settings_are_private_and_password_change_revokes_sessions():
         with engine.begin() as db:
             db.execute(delete(User).where(User.id == user_id))
         engine.dispose()
+
+
+def test_explore_planning_filter_counts_and_detail_use_the_same_sourced_months():
+    page = call("GET", "/destinations?planning_only=true&page_size=2")
+    assert len(page["items"]) == 2
+    assert page["total"] == 12 and page["total_pages"] == 6
+    assert all(item["planning_months"] for item in page["items"])
+    result = call("GET", "/destinations?q=Rara%20Lake&planning_only=true")
+    lake = call("GET", "/destinations/D048")
+    assert result["items"] == [lake]
+    assert lake["planning_months"] == [4, 5, 9, 10, 11]
+    assert call("GET", "/destinations/D001")["planning_months"] == []
+    assert call("GET", "/destinations?q=Ilam%20Tea&planning_only=true")["total"] == 0

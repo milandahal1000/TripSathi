@@ -9,3 +9,5 @@ node_modules/
 dist/
 
 docs/project_proposal_Milan.pdf
+# Anonymous research inputs and unpublished participant-level outputs.
+/evaluation/private/

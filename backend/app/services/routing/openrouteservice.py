@@ -23,6 +23,10 @@ class RoutingUnavailable(Exception):
     """A provider failure that callers may display without exposing credentials."""
 
 
+class RouteNotFound(RoutingUnavailable):
+    """Only this set of waypoints failed. Other days may still have routes."""
+
+
 @dataclass(frozen=True)
 class Leg:
     minutes: int
@@ -77,6 +81,8 @@ class OpenRouteService:
                 raise RoutingUnavailable(
                     "Routing request limit reached. Try again later."
                 )
+            if response.status in (400, 404) and path.startswith("/v2/directions/"):
+                raise RouteNotFound("No driving directions for these stops.")
             if response.status != 200:
                 raise RoutingUnavailable(
                     "The routing service could not supply a driving route."

@@ -27,6 +27,17 @@ export default function ItineraryView({ plan, startName }) {
           }
         </p>
       </div>
+      <section className="trip-panel trip-route">
+        <h3>Route map</h3>
+        {plan.routing_messages.map((message) => (
+          <p role="status" key={message}>
+            {message}
+          </p>
+        ))}
+        <Suspense fallback={<p>Loading map…</p>}>
+          <ItineraryMap days={plan.days} startName={startName} />
+        </Suspense>
+      </section>
       <div className="trip-columns">
         <div className="trip-days">
           {plan.days.map((day) => {
@@ -97,17 +108,6 @@ export default function ItineraryView({ plan, startName }) {
               </ul>
             </section>
           )}
-          <section className="trip-panel">
-            <h3>Route map</h3>
-            {plan.routing_messages.map((message) => (
-              <p role="status" key={message}>
-                {message}
-              </p>
-            ))}
-            <Suspense fallback={<p>Loading map…</p>}>
-              <ItineraryMap days={plan.days} />
-            </Suspense>
-          </section>
         </aside>
       </div>
     </section>

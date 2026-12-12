@@ -47,7 +47,7 @@ Install Git and either Docker Desktop or Docker Engine with the Compose plugin. 
    | `JWT_SECRET` | Use the second random value. The API requires at least 32 bytes and rejects the template placeholder. |
    | `FRONTEND_PORT`, `BACKEND_PORT`, `CORS_ORIGINS` | Keep `5173`, `8000` and `http://localhost:5173` for the URLs in this guide. |
 
-   Email or phone sign-in, recommendations and the single-stop demo below work with the optional keys blank. Set `GOOGLE_CLIENT_ID` for Google sign-in and `ORS_API_KEY` for driving routes between places. [Authentication setup](docs/authentication.md) · [Routing setup](docs/phase3-itinerary.md#routing-configuration-and-api)
+   Email or phone sign-in, recommendations and the single-stop demo below work with the optional keys blank. Set `GOOGLE_CLIENT_ID` for Google sign-in. For driving routes, [run OpenRouteService locally with Nepal road data](docs/phase3-itinerary.md#local-routing-without-an-api-key) or set `ORS_API_KEY` for hosted routing. [Authentication setup](docs/authentication.md) · [Routing setup](docs/phase3-itinerary.md#routing-configuration-and-api)
 
 ### Start everything together
 

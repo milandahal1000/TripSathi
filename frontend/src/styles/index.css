@@ -332,7 +332,18 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .trip-panel ol { list-style: decimal; }
 .trip-panel ul { list-style: disc; }
 .trip-panel li { margin-block: .65rem; }
-.itinerary-map { height: 300px; isolation: isolate; margin-top: .6rem; border-radius: 10px; }
+.trip-route { margin-top: 1rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.trip-route > :not(h3, label) { grid-column: 1 / -1; }
+.route-picker, .route-order, .route-order > span { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.route-picker select { padding: 8px; border: 1px solid var(--color-border); border-radius: 9px; background: var(--color-well); }
+.route-order { flex-wrap: wrap; gap: 10px; margin-top: .85rem; font-weight: 500; }
+.route-order b, .itinerary-map .trip-pin { display: grid; place-items: center; border-radius: 50%; color: white; font: 600 12px var(--font-sans); }
+.route-order b { width: 24px; height: 24px; flex: none; }
+.trip-pin-start { background: var(--color-forest); }
+.trip-pin-stop { background: #126550; }
+.trip-pin-end { background: var(--color-terracotta); }
+.itinerary-map .trip-pin { border: 2px solid white; box-shadow: 0 1px 5px #172d2980; }
+.itinerary-map { height: clamp(320px, 48vh, 500px); isolation: isolate; margin-top: .6rem; border-radius: 10px; }
 @media (max-width: 700px) { .trip-columns { grid-template-columns: 1fr; } }
 
 .starting-place { grid-column: span 2; min-width: 0; }

@@ -41,9 +41,27 @@ The test oracle enumerates every ordered subset and every way to split that subs
 | Two 60-minute days, second day starts at the first day's last stop | 1.70 | 1.70 | 0.00 | 14.8 | 15.0 |
 | Same directed routes, second visit exceeds the time left | 0.90 | 0.90 | 0.00 | 11.9 | 13.2 |
 
+## Local routing without an API key
+
+The optional Compose overlay runs [OpenRouteService](https://giscience.github.io/openrouteservice/run-instance/running-with-docker) on the private Docker network. It builds a driving graph from the [Geofabrik Nepal extract](https://download.geofabrik.de/asia/nepal.html) of [OpenStreetMap](https://www.openstreetmap.org/copyright). Map tiles still require an internet connection.
+
+1. From the repository root, download the road data once. Use a trusted PBF file. The example below verifies the 11 December 2026 extract used for testing. If that dated extract expires, download the current extract from Geofabrik, check its published checksum and save it at the same path.
+
+   ```bash
+   mkdir -p .routing
+   curl -fL --retry 3 https://download.geofabrik.de/asia/nepal/nepal-261211.osm.pbf -o .routing/nepal.osm.pbf
+   echo 'f90a5fd334c2fd417e724ff3774bef449e5cd60bde57d9d850e7efa760ef5357  .routing/nepal.osm.pbf' | sha256sum -c -
+   ```
+
+2. Add `COMPOSE_FILE=compose.yaml:compose.routing.yaml` to the private root `.env` on Linux or macOS. On Windows use a semicolon between filenames. Set `ORS_NEPAL_FILE` only if the extract is stored at another path. Keep these settings for future starts. The backend uses the private instance whenever the overlay is enabled and sends no API key.
+3. Run `docker compose up -d --build --wait`. Allow several minutes on first launch. The JVM heap limit is 2 GiB and the graph persists in the `nepal_graphs` volume. Check `docker compose logs --tail 20 routing` or `docker compose ps`. The backend waits for the routing health check. Do not use `down --volumes` to refresh roads, as this would delete the database too.
+4. Sign in and request November, two days, NPR 50,000 maximum and cultural interests. Select **Shivapuri Nagarjun National Park** and **Chitwan National Park (Sauraha)**. Start in **Kathmandu**. Set four hours per day, 70 visit minutes each and NPR 2,000 daily allowance. Generate, switch between Full trip and each day, save and reopen the trip.
+
+The matrix provides driving estimates for the schedule. Directions returns the roads for each day's ordered stops. The local search allows a road within 2 km of a landmark, matching the matrix limit. Driving estimates exclude the walk from that road. A site with no reachable road, such as the Rara Lake point in this extract, stays unscheduled unless the traveler already starts there. Missing lines are never filled with straight segments. Saved plans retain the original geometry. Generate a new plan to get directions for a previously unrouted trip.
+
 ## Routing configuration and API
 
-Set `ORS_API_KEY` in the checkout's private `.env`, then run `docker compose up -d backend`. Compose supplies the key only to the backend. TripSathi calls the HeiGIT driving matrix and directions services using HTTPS with an eight-second socket timeout. Successful responses use a bounded, process-local cache in 15-minute intervals. Null matrix cells remain unavailable. Coordinates use longitude followed by latitude. Map tiles come from OpenStreetMap with visible attribution. [OpenRouteService endpoint migration](https://ask.openrouteservice.org/t/deprecating-api-openrouteservice-org-in-favour-of-api-heigit-org/7912/) · [Matrix documentation](https://giscience.github.io/openrouteservice/api-reference/endpoints/matrix/) · [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/)
+For hosted routing without the local overlay, set `ORS_API_KEY` in the checkout's private `.env`, then run `docker compose up -d backend`. Compose supplies the key only to the backend. TripSathi calls the HeiGIT driving matrix and directions services using HTTPS with an eight-second socket timeout. Successful responses use a bounded, process-local cache in 15-minute intervals. Null matrix cells remain unavailable. Coordinates use longitude followed by latitude. Map tiles come from OpenStreetMap with visible attribution. [OpenRouteService endpoint migration](https://ask.openrouteservice.org/t/deprecating-api-openrouteservice-org-in-favour-of-api-heigit-org/7912/) · [Matrix documentation](https://giscience.github.io/openrouteservice/api-reference/endpoints/matrix/) · [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/)
 
 Send the following JSON to `POST /api/v1/itineraries/generate` with a traveler bearer token. The API returns 401 for a missing session and 422 for invalid input such as duplicate selections. The response includes separate drive and visit minutes, road distance in metres, a cost estimate for each day and the trip, and any routing messages.
 

@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from app.schemas.itineraries import ItineraryRequest
 from app.services.itineraries.generate import generate
 from app.services.itineraries.planner import Stop, measure, schedule
-from app.services.routing.openrouteservice import Leg, RoutingUnavailable
+from app.services.routing.openrouteservice import Leg, RouteNotFound, RoutingUnavailable
 
 BASE, EAST, WEST = (85.0, 27.0), (85.1, 27.0), (84.9, 27.0)
 
@@ -143,14 +143,21 @@ def test_outage_preserves_colocated_stop_and_explains_omission():
     provider.geometry.assert_not_called()
 
 
-def test_unavailable_geometry_preserves_measured_driving_and_day_handoff():
+@pytest.mark.parametrize("isolated_failure", [True, False])
+def test_unavailable_geometry_preserves_measured_driving_and_day_handoff(
+    isolated_failure,
+):
     provider = Mock()
     provider.matrix.return_value = (
         (Leg(0, 0), Leg(10, 5000), None),
         (None, Leg(0, 0), Leg(20, 8500)),
         (None, None, Leg(0, 0)),
     )
-    provider.geometry.side_effect = RoutingUnavailable("Geometry unavailable.")
+    provider.geometry.side_effect = (
+        [RouteNotFound("No road."), (EAST, WEST)]
+        if isolated_failure
+        else RoutingUnavailable("Geometry unavailable.")
+    )
     result = generate(
         payload(["A", "B"]),
         [stop("A", 50, 0.9, EAST), stop("B", 40, 0.8, WEST)],
@@ -161,7 +168,9 @@ def test_unavailable_geometry_preserves_measured_driving_and_day_handoff():
     assert [d.start for d in result.days] == [BASE, EAST]
     assert [d.travel_minutes + d.visit_minutes for d in result.days] == [60, 60]
     assert result.total_distance_metres == 13500 and result.total_travel_minutes == 30
-    assert result.routing_messages and not any(d.route_line for d in result.days)
+    assert result.routing_messages and not result.days[0].route_line
+    assert result.days[1].route_line == ((EAST, WEST) if isolated_failure else ())
+    assert provider.geometry.call_count == (2 if isolated_failure else 1)
 
 
 @pytest.mark.parametrize(

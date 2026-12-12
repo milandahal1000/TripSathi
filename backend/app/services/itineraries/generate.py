@@ -8,7 +8,11 @@ from app.schemas.itineraries import (
     PlannedStop,
 )
 from app.services.itineraries.planner import Stop, leg_between, schedule
-from app.services.routing.openrouteservice import OpenRouteService, RoutingUnavailable
+from app.services.routing.openrouteservice import (
+    OpenRouteService,
+    RouteNotFound,
+    RoutingUnavailable,
+)
 
 
 def generate(
@@ -83,6 +87,8 @@ def generate(
         if len(path) > 1 and geometry_available:
             try:
                 line = provider.geometry(tuple(path))
+            except RouteNotFound as error:
+                messages.append(f"Day {number} · {error}")
             except RoutingUnavailable as error:
                 messages.append(
                     f"Map route unavailable. {error} "

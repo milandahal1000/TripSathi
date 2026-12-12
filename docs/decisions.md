@@ -60,3 +60,9 @@ The approved survey targets 20 consenting travelers and uses separate anonymous 
 Travelers can opt into saved recommendation defaults. A nullable JSONB field on their account holds one validated TravelerProfile. This reuses the trip budget, optional month and repeated interest rules. Editing the defaults leaves saved itineraries and ranking unchanged. Changing login details requires the current password. Linked Google email is read-only. Changing a password revokes every session.
 
 The admin overview counts registered accounts, catalog records, saved itineraries and current in-app ratings. Zero stars counts as a rating. Province coverage counts active records. Destination popularity counts distinct saved itineraries containing each place, including historical stops. Administrators receive aggregates without traveler identifiers. Anonymous survey judgments and evaluation metrics remain separate.
+
+## MAP-01 — Local driving directions (2026-12-12)
+
+Use the same OpenRouteService driving profile for the planning matrix and road lines. An optional private Compose service lets the project run with a Nepal extract when no hosted key is available. In testing, the default directions radius of 400 m excluded a road the matrix found about 851 m from the Shivapuri point. Both now allow 2 km locally. The local directions distance limit covers multi-stop days while the planner still enforces the traveler's daily time limit. A route ends on the road network. Walks between roads and landmarks remain outside the driving estimate.
+
+A failed waypoint request leaves a gap for that day. Stop making additional directions calls after a provider outage or rate limit. Preserve the original itinerary and driving totals in both cases.

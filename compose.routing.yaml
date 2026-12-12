@@ -9,6 +9,9 @@ services:
       ors.engine.profile_default.build.source_file: /nepal.osm.pbf
       ors.engine.profile_default.build.elevation: "false"
       ors.engine.profiles.driving-car.enabled: "true"
+      # Match the matrix road search and allow full days with several stops.
+      ors.engine.profiles.driving-car.service.maximum_snapping_radius: 2000
+      ors.engine.profiles.driving-car.service.maximum_distance: 2000000
       ors.engine.profiles.driving-car.build.preparation.methods.core.enabled: "false"
     volumes:
       - type: bind

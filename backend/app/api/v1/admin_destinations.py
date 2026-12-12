@@ -4,7 +4,7 @@ from math import ceil
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -24,18 +24,30 @@ def list_admin_destinations(
     _admin: AdminUser,
     db: DbSession,
     include_inactive: bool = False,
+    q: Annotated[str, Query(max_length=120)] = "",
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> DestinationPage:
     """List the catalog with optional visibility of soft-deleted records."""
 
-    statement = select(Destination)
-    count_statement = select(func.count()).select_from(Destination)
+    filters = []
     if not include_inactive:
-        active_filter = Destination.is_active.is_(True)
-        statement = statement.where(active_filter)
-        count_statement = count_statement.where(active_filter)
-
+        filters.append(Destination.is_active.is_(True))
+    if term := q.strip():
+        filters.append(
+            or_(
+                column.icontains(term, autoescape=True)
+                for column in (
+                    Destination.id,
+                    Destination.name_en,
+                    Destination.name_ne,
+                    Destination.district,
+                    Destination.province,
+                )
+            )
+        )
+    statement = select(Destination).where(*filters)
+    count_statement = select(func.count()).select_from(Destination).where(*filters)
     items = db.scalars(
         statement.order_by(Destination.name_en.asc(), Destination.id.asc())
         .offset((page - 1) * page_size)

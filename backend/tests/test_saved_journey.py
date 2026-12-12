@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import create_engine, delete, func, select
 from sqlalchemy.orm import Session
 
+from app.core.security import hash_password
 from app.models import ItineraryItem, Rating, User
 
 API = os.getenv("TRIPSATHI_TEST_API")
@@ -174,8 +175,86 @@ def test_save_reopen_delete_and_edit_star_ratings(travelers):
             (r.day_number, r.position_in_day, r.visit_minutes)
             for r in db.scalars(items)
         ] == [(1, 1, 90)]
+    call("GET", "/admin/dashboard", expected=401)
+    call("GET", "/admin/dashboard", other, expected=403)
+    admin_id = call("GET", "/auth/me", other)["id"]
+    with Session(engine) as db:
+        db.get(User, admin_id).role = "admin"
+        db.commit()
+    summary = call("GET", "/admin/dashboard", other)
+    assert summary["registered_users"] >= 2
+    assert summary["saved_trips"] == 1
+    assert summary["most_saved"] == [{"name": "Rara Lake", "count": 1}]
+    assert summary["rating_count"] == 2
+    assert summary["average_rating"] == 2.5
+    assert (
+        sum(p["count"] for p in summary["provinces"]) == summary["active_destinations"]
+    )
+    page = call("GET", "/admin/destinations?q=rArA%20lake&page_size=1", other)
+    assert page["items"][0]["id"] == "D048"
+    assert call("GET", "/admin/destinations?q=%25", other)["total"] == 0
     call("DELETE", path, owner, expected=204)
+    assert call("GET", "/admin/dashboard", other)["most_saved"] == []
     call("GET", path, owner, expected=404)
     assert call("GET", "/itineraries", owner)["items"] == []
     with Session(engine) as db:
         assert db.scalars(items).all() == []
+
+
+def test_settings_are_private_and_password_change_revokes_sessions():
+    engine = create_engine(os.environ["DATABASE_URL"])
+    email = f"profile-{uuid4().hex}@example.test"
+    password = f"Trail!5{uuid4().hex}"
+    account = User(
+        display_name="Traveler", email=email, password_hash=hash_password(password)
+    )
+    with Session(engine) as db:
+        db.add(account)
+        db.commit()
+        user_id = account.id
+
+    def login(identifier, secret):
+        return call(
+            "POST", "/auth/login", body={"identifier": identifier, "password": secret}
+        )["access_token"]
+
+    try:
+        token = login(email, password)
+        details = {
+            "display_name": "  Traveler One ",
+            "email": email.upper(),
+            "phone_number": "+9779812345678",
+        }
+        call("PUT", "/auth/me", token, details, expected=403)
+        details["current_password"] = password
+        updated = call("PUT", "/auth/me", token, details)
+        assert updated["display_name"] == "Traveler One" and updated["email"] == email
+        assert updated["has_password"] and not updated["google_linked"]
+        assert "password_hash" not in updated and "google_subject" not in updated
+        preferences = {
+            "budget_min_npr": 0,
+            "budget_max_npr": 25000,
+            "trip_days": 4,
+            "interests": ["Nature", "nature"],
+        }
+        path = "/auth/me/preferences"
+        call("PUT", path, token, {"travel_preferences": preferences})
+        profile = call("GET", "/auth/me", token)["travel_preferences"]
+        assert profile["interests"] == ["nature", "nature"]
+        assert profile["travel_month"] is None
+        assert (
+            call("PUT", path, token, {"travel_preferences": None})["travel_preferences"]
+            is None
+        )
+        change = {"current_password": password, "password": "short"}
+        response = call("PUT", "/auth/me/password", token, change, expected=422)
+        assert password not in str(response) and "short" not in str(response)
+        change["password"] = f"Pass#6{uuid4().hex}"
+        call("PUT", "/auth/me/password", token, change, expected=204)
+        call("GET", "/auth/me", token, expected=401)
+        fresh = login(details["phone_number"], change["password"])
+        assert call("GET", "/auth/me", fresh)["id"] == user_id
+    finally:
+        with engine.begin() as db:
+            db.execute(delete(User).where(User.id == user_id))
+        engine.dispose()

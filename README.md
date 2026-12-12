@@ -2,53 +2,151 @@
 
 TripSathi is Milan Dahal’s BIT final-year project for tourism discovery and trip planning in Nepal. Travelers can browse 162 destinations or enter their trip budget, days, interests and an optional travel month to get personalized recommendations. Each match shows its estimated cost and the interests that contributed to its score. Choosing a month adds a seasonal source. [Project progress and roadmap](docs/progress.md)
 
+[Setup](#first-time-setup) · [Backend](#run-the-backend) · [Frontend](#run-the-frontend) · [Screenshots](#screenshots) · [Troubleshooting](#troubleshooting)
+
 ## Run locally with Docker
 
-You need Git and a running Docker installation with `docker compose` (Docker Desktop or Docker Engine with the Compose plugin). Docker supplies Python, Node.js and PostgreSQL. On Linux, if your account uses `sudo` for Docker, prefix each `docker` command below with `sudo`.
+Install Git and either Docker Desktop or Docker Engine with the Compose plugin. Start Docker. The commands below use a Bash terminal and Compose with `--wait` support. On Linux, prefix Docker commands with `sudo` if your account requires it.
+
+| Service | Runtime supplied by Docker | Local address |
+| --- | --- | --- |
+| Frontend | React and Vite on Node.js 24 | [TripSathi](http://localhost:5173) |
+| Backend | FastAPI on Python 3.12 | [API docs](http://localhost:8000/docs) · [Health](http://localhost:8000/api/v1/health) |
+| Database | PostgreSQL 17 | `database:5432` inside the Compose network |
 
 ### First-time setup
 
-1. Clone the repository. If you already have a checkout, open a terminal in its root directory, alongside `compose.yaml`.
+1. Check that Docker is running and Compose is installed.
+
+   ```bash
+   docker info
+   docker compose version
+   ```
+
+2. Clone the project, or open your existing checkout in the directory containing `compose.yaml`. Run the remaining commands from that directory unless a step changes directories.
 
    ```bash
    git clone https://github.com/milandahal1000/TripSathi.git
    cd TripSathi
    ```
 
-2. Create your local `.env` if you do not already have one.
+3. Create the root `.env` file if it is missing. For a new installation, generate **two different random values** with OpenSSL.
 
    ```bash
    test -f .env || cp .env.example .env
+   openssl rand -hex 32
+   openssl rand -hex 32
    ```
 
-   In `.env`, keep `POSTGRES_DB=tripsathi` and `POSTGRES_USER=tripsathi` for a fresh setup. Replace `POSTGRES_PASSWORD` with a random URL-safe value and `JWT_SECRET` with a separate random value of at least 32 bytes. Run `openssl rand -hex 32` twice to generate one value for each. Keep the same credentials when restarting an existing database.
+4. Open `.env` in a text editor. Paste the first generated value after `POSTGRES_PASSWORD=` and the second after `JWT_SECRET=`. Save the file. Keep these secrets private and reuse the database credentials on subsequent starts.
 
-   You can browse, register and get recommendations with both integration keys blank. Set `GOOGLE_CLIENT_ID` to enable Google sign-in or `ORS_API_KEY` to enable driving routes between itinerary stops. [Google sign-in setup](docs/authentication.md) · [Itinerary routing setup](docs/phase3-itinerary.md#routing-configuration-and-api)
+   | Setting | Value for local development |
+   | --- | --- |
+   | `POSTGRES_DB`, `POSTGRES_USER` | Keep both as `tripsathi` for a fresh database. |
+   | `POSTGRES_PASSWORD` | Use the first random value. Hexadecimal characters work in the database URL. |
+   | `JWT_SECRET` | Use the second random value. The API requires at least 32 bytes and rejects the template placeholder. |
+   | `FRONTEND_PORT`, `BACKEND_PORT`, `CORS_ORIGINS` | Keep `5173`, `8000` and `http://localhost:5173` for the URLs in this guide. |
 
-3. Validate the configuration, build the images and start the app in the background.
+   Email or phone sign-in, recommendations and the single-stop demo below work with the optional keys blank. Set `GOOGLE_CLIENT_ID` for Google sign-in and `ORS_API_KEY` for driving routes between places. [Authentication setup](docs/authentication.md) · [Routing setup](docs/phase3-itinerary.md#routing-configuration-and-api)
+
+### Start everything together
+
+For the quickest start, validate the configuration and launch all three services in the background.
+
+```bash
+docker compose config --quiet
+docker compose up -d --build --wait
+docker compose ps
+```
+
+The first build downloads the Python and JavaScript dependencies and can take several minutes. Once `database` and `backend` are healthy and `frontend` is running, [check the app](#verify-the-app). To start services individually, follow the next two sections.
+
+### Run the backend
+
+1. From the project root, start PostgreSQL and wait for it to accept connections.
 
    ```bash
    docker compose config --quiet
-   docker compose up -d --build --wait
+   docker compose up -d --wait database
+   ```
+
+2. Build and start FastAPI. The backend runs Alembic migrations, imports the catalog and applies cost and seasonal data. Its background worker prepares the recommendation index. Later starts preserve administrator edits.
+
+   ```bash
+   docker compose up -d --build --wait backend
    docker compose ps
    ```
 
-   The first build can take several minutes while dependencies download. The backend waits for PostgreSQL, runs migrations and imports the bundled catalog and planning data. On later starts, the importer preserves administrator edits. When ready, `database` and `backend` show `healthy`, and `frontend` is running.
-
-4. Open the web app and search for **Ilam**. A fresh database includes **Ilam Tea Gardens**. [Web app on localhost:5173](http://localhost:5173) · [Ilam API record](http://localhost:8000/api/v1/destinations/D001) · [Interactive API docs](http://localhost:8000/docs)
-
-   The API health check should return `{"status":"healthy","database":"available"}`.
+3. Confirm that FastAPI can query PostgreSQL and that the catalog loaded. The first request should return `{"status":"healthy","database":"available"}`. The second should return the **Ilam Tea Gardens** record.
 
    ```bash
    curl -fsS http://localhost:8000/api/v1/health
+   curl -fsS http://localhost:8000/api/v1/destinations/D001
    ```
 
-### Stop, restart and troubleshoot
+   You can also try endpoints in the [interactive API docs](http://localhost:8000/docs). After editing backend code, rerun the backend build command in step 2.
 
-- **Stop the app** with `docker compose down`. The named PostgreSQL volume keeps accounts and catalog data.
-- **Start it again** from the same directory with `docker compose up -d --wait`. Add `--build` after pulling code changes.
-- **If startup fails**, run `docker compose logs --tail=100 database backend`. If Compose reports a missing variable, check the `.env` alongside `compose.yaml` for the four required values in step 2.
-- **If a port is busy**, change `FRONTEND_PORT` or `BACKEND_PORT` in `.env`. When changing the frontend port, also set `CORS_ORIGINS` to its new address (for example, `http://localhost:5174`). Run `docker compose up -d --wait` again and open the corresponding localhost URLs.
+### Run the frontend
+
+Choose one way to run Vite on port 5173. Keep the database and backend running for both options.
+
+**With Docker**, run the following from the project root. Compose supplies the API address and mounts the frontend source so Vite can reload edits.
+
+```bash
+docker compose up -d --build --wait frontend
+docker compose ps
+```
+
+**With local Node.js 24 and npm**, stop the containerized frontend if you started it earlier. Install dependencies from the lockfile and start Vite in the foreground.
+
+```bash
+docker compose stop frontend
+cd frontend
+npm ci
+npm run dev -- --port 5173 --strictPort
+```
+
+Keep this terminal open. Vite calls `http://localhost:8000/api/v1` by default. If the API runs on another port, set `VITE_API_BASE_URL` before starting Vite, for example `VITE_API_BASE_URL=http://localhost:8001/api/v1 npm run dev`. For local Google sign-in, also export `VITE_GOOGLE_CLIENT_ID` with the same web client ID used by the backend.
+
+### Verify the app
+
+1. Open [TripSathi](http://localhost:5173), search for **Ilam** and open **Ilam Tea Gardens**. A fresh installation has 162 destinations.
+2. Choose **Sign in → Create an account**. Enter a name and email or international phone number. Use an 8–128 character password with an uppercase letter, a number and a special character. Sign in with the new account.
+3. Open [Recommendations](http://localhost:5173/#recommendations). Set a maximum of **NPR 50,000**, **3 days**, **April** and **trekking**. Select **Find destinations**. The seeded catalog returns seven matches, with Rara Lake first.
+4. Select **Include in itinerary** for Rara Lake, then **Plan selected stops**. Choose **Rara Lake, Mugu** as the starting point, enter **90** visit minutes and a **NPR 2,500** daily allowance. Select **Generate itinerary**. This example starts at the destination, so it needs no driving route.
+
+## Screenshots
+
+**Destination search** — Start with a place name or browse the Nepal catalog.
+
+![TripSathi homepage with the Nepal destination search box and recommendations link](docs/screenshots/home.jpg)
+
+**April trekking results** — Expand **Why this destination?** to see how the budget, month and interests affected each match.
+
+![Seven matches with Rara Lake selected and cost and interest explanations expanded for the first two results](docs/screenshots/recommendations.jpg)
+
+**Generated itinerary** — The planner uses the daily allowance entered in step 4. Three days at NPR 2,500 give an estimated total of NPR 7,500. The earlier recommendation estimate uses the catalog’s daily cost range.
+
+![Three-day plan with a 90-minute Rara Lake visit on day one, an expense summary and an OpenStreetMap marker](docs/screenshots/itinerary.jpg)
+
+## Stop and restart
+
+If you started Vite with npm, press **Ctrl+C** in its terminal. Run Compose commands from the project root.
+
+```bash
+docker compose down
+```
+
+The named PostgreSQL volume keeps accounts and catalog data. To restart the full stack, run `docker compose up -d --wait`. After pulling code changes, add `--build`. To keep using local npm, start just the API and its database with `docker compose up -d --wait backend`, then repeat the local Vite command.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Compose reports a missing variable | Check that `.env` sits beside `compose.yaml`, fill all four required database and JWT settings, then run `docker compose config --quiet`. |
+| A service fails to start | Run `docker compose logs --tail=100 database backend frontend`. Check the first error for the failing service. |
+| Port 5173 or 8000 is busy | Change `FRONTEND_PORT` or `BACKEND_PORT` in `.env`. Match `CORS_ORIGINS` to the web address, for example `http://localhost:5174`. Reapply with `docker compose up -d --wait`. Use the new ports in the browser and any local Vite commands. |
+| The site loads but requests fail | Open the [API health endpoint](http://localhost:8000/api/v1/health). Check the API port, the `/api/v1` suffix and that the exact browser origin appears in `CORS_ORIGINS`. |
 
 ## Available features
 
@@ -81,7 +179,7 @@ docker compose exec backend /app/.venv/bin/python -m app.services.auth.promote_a
 
 ## Try the Phase 2 recommendations
 
-Open the recommendations page, enter a maximum total budget of **NPR 50,000**, select **3 days**, **April** and **trekking**, then sign in and choose **Find destinations**. On the supplied seed, seven destinations qualify. Rara Lake ranks first with an estimated cost of NPR 46,500. With the same preferences and a cap of NPR 27,000, one destination qualifies after the single 20% increase. July returns an empty list with the reason. [Open recommendations locally](http://localhost:5173/#recommendations)
+In the [April trekking example](#verify-the-app), Rara Lake ranks first with an estimated cost of NPR 46,500. With the same preferences and a cap of NPR 27,000, one destination qualifies after the single 20% increase. July returns an empty list with the reason. [Open recommendations locally](http://localhost:5173/#recommendations)
 
 Use the access token from `POST /api/v1/auth/login` as the bearer token. For example, with that token in the shell variable `TRIPSATHI_TOKEN`, run the following request against the local stack.
 

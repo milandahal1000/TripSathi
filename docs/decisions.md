@@ -66,3 +66,9 @@ The admin overview counts registered accounts, catalog records, saved itinerarie
 Use the same OpenRouteService driving profile for the planning matrix and road lines. An optional private Compose service lets the project run with a Nepal extract when no hosted key is available. In testing, the default directions radius of 400 m excluded a road the matrix found about 851 m from the Shivapuri point. Both now allow 2 km locally. The local directions distance limit covers multi-stop days while the planner still enforces the traveler's daily time limit. A route ends on the road network. Walks between roads and landmarks remain outside the driving estimate.
 
 A failed waypoint request leaves a gap for that day. Stop making additional directions calls after a provider outage or rate limit. Preserve the original itinerary and driving totals in both cases.
+
+## EXPLORE-01 — Direct itinerary planning (2026-12-12)
+
+Explore and Recommendations share the itinerary form, server-side eligibility checks, ranking, greedy planner and save operation. The public catalog returns the months with suitable evidence for places that also have coordinates and cost estimates. A place with coordinates can be a departure point even if no visit month has been established. Starting there does not add a visit.
+
+Selections stay in memory across catalog searches, pagination, details and sign-in. Signing out or leaving the catalog clears the draft. Saving a plan remains an explicit action. No survey data or seasonal criteria changed.

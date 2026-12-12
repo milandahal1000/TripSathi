@@ -22,6 +22,7 @@ const discoverySteps = [
 ];
 
 export default function HomePage({ notice, onSignIn, onSignOut, session }) {
+  const [catalogKey, setCatalogKey] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchRequest, setSearchRequest] = useState(null);
 
@@ -55,12 +56,12 @@ export default function HomePage({ notice, onSignIn, onSignOut, session }) {
                   <span className="account-greeting">Hi, {session.user.display_name}</span>
                   Profile
                 </a>
-                <button className="header-auth-action" onClick={onSignOut} type="button">
+                <button className="header-auth-action" onClick={() => { setCatalogKey((key) => key + 1); onSignOut(); }} type="button">
                   Sign out
                 </button>
               </>
             ) : (
-              <button className="header-auth-action" onClick={onSignIn} type="button">
+              <button className="header-auth-action" onClick={() => onSignIn()} type="button">
                 Sign in
               </button>
             )}
@@ -146,12 +147,15 @@ export default function HomePage({ notice, onSignIn, onSignOut, session }) {
               <p className="eyebrow">From Koshi to Sudurpashchim</p>
               <h2 id="destinations-title">Explore Nepal destinations</h2>
               <p className="catalog-intro">
-                Browse the catalog and check the status of each destination’s information.
+                Choose a starting point or add stops to plan your trip. Itinerary stops have confirmed travel months.
               </p>
             </div>
             <span aria-hidden="true" className="catalog-mark">✳</span>
           </div>
           <DestinationCatalog
+            key={catalogKey}
+            session={session}
+            onSignIn={onSignIn}
             onQueryChange={setSearchQuery}
             searchRequest={searchRequest}
           />

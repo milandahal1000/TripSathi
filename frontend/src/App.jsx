@@ -11,7 +11,7 @@ import AdminCatalog from "./pages/AdminCatalog.jsx";
 
 export default function App() {
   const [session, setSession] = useState(null);
-  const [authOpen, setAuthOpen] = useState(false);
+  const [authDialog, setAuthDialog] = useState(null);
   const [notice, setNotice] = useState("");
 
   const [route, setRoute] = useState(window.location.hash);
@@ -22,6 +22,11 @@ export default function App() {
   }, []);
 
   const savedRoute = /^#my-trips(?:\/(\d+))?$/.exec(route);
+
+  function signIn(afterSignIn) {
+    setNotice("");
+    setAuthDialog({ afterSignIn });
+  }
 
   async function signOut() {
     const token = session?.token;
@@ -54,21 +59,21 @@ export default function App() {
   return (
     <>
       {savedRoute ? <SavedTrips key={`${session?.user.id ?? "guest"}-${route}`} session={session}
-        tripId={savedRoute[1]} onSignIn={() => setAuthOpen(true)} onSignOut={signOut}/> : route === "#recommendations" ? (
-        <Recommendations session={session} onSignIn={() => setAuthOpen(true)} onSignOut={signOut} />
+        tripId={savedRoute[1]} onSignIn={() => signIn()} onSignOut={signOut}/> : route === "#recommendations" ? (
+        <Recommendations session={session} onSignIn={() => signIn()} onSignOut={signOut} />
       ) : <HomePage
         notice={notice}
-        onSignIn={() => {
-          setNotice("");
-          setAuthOpen(true);
-        }}
+        onSignIn={signIn}
         onSignOut={signOut}
         session={session}
       />}
-      {authOpen && (
+      {authDialog && (
         <AuthDialog
-          onAuthenticated={setSession}
-          onClose={() => setAuthOpen(false)}
+          onAuthenticated={(next) => {
+            setSession(next);
+            authDialog.afterSignIn?.();
+          }}
+          onClose={() => setAuthDialog(null)}
         />
       )}
     </>

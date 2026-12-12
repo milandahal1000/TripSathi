@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { findStartingPlaces, generateItinerary } from "../services/destinations.js";
 
+import PreferenceFields from "../components/PreferenceFields.jsx";
+import { months, readPreferences } from "../services/preferences.js";
 import ItineraryView from "../components/ItineraryView.jsx";
 import SaveTripForm from "../components/SaveTripForm.jsx";
 
 const npr = (value) => `NPR ${Number(value).toLocaleString("en-NP")}`;
 
-export default function ItineraryBuilder({ selected, profile, token, onBack }) {
+export default function ItineraryBuilder({ selected, profile, defaults, initialPlace, token, onBack }) {
   const placeInput = useRef(null);
-  const [base, setBase] = useState("");
-  const [place, setPlace] = useState(null);
+  const [base, setBase] = useState(initialPlace?.name ?? "");
+  const [place, setPlace] = useState(initialPlace ?? null);
   const [lookup, setLookup] = useState(null);
   const query = base.trim();
   const matches = lookup?.query === query ? lookup.matches : null;
@@ -43,6 +45,11 @@ export default function ItineraryBuilder({ selected, profile, token, onBack }) {
     event.preventDefault();
     if (busy) return;
     const values = new FormData(event.currentTarget);
+    const preferences = profile ?? readPreferences(event.currentTarget);
+    if (Number(preferences.budget_min_npr) > Number(preferences.budget_max_npr)) {
+      setError("Minimum budget must be at or below the maximum budget.");
+      return;
+    }
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
@@ -71,15 +78,15 @@ export default function ItineraryBuilder({ selected, profile, token, onBack }) {
       const trip = {
         origin: start.coordinates,
         profile: {
-          ...profile,
-          travel_month: Number(values.get("month") || profile.travel_month),
+          ...preferences,
+          travel_month: Number(values.get("month") || preferences.travel_month),
         },
         daily_limit_minutes: Math.round(Number(values.get("hours")) * 60),
         daily_allowance_npr: values.get("allowance"),
         visits: selected.map((item) => ({
           destination_id: item.destination_id,
-          visit_minutes: values.get(item.destination_id)
-            ? Number(values.get(item.destination_id))
+          visit_minutes: values.get("visit-" + item.destination_id)
+            ? Number(values.get("visit-" + item.destination_id))
             : null,
         })),
       };
@@ -101,15 +108,16 @@ export default function ItineraryBuilder({ selected, profile, token, onBack }) {
   return (
     <section className="trip-builder">
       <button type="button" className="trip-back" onClick={onBack}>
-        ← Back to ranked stops
+        ← Back to {profile ? "ranked stops" : "destinations"}
       </button>
       <div className="match-heading">
         <h1 tabIndex={-1} ref={heading}>
           Plan your Nepal trip
         </h1>
         <p>
-          {profile.trip_days} {profile.trip_days === 1 ? "day" : "days"} · Original budget{" "}
-          {npr(profile.budget_max_npr)} · {selected.length} selected
+          {profile && <>{profile.trip_days} {profile.trip_days === 1 ? "day" : "days"} · Original budget{" "}
+            {npr(profile.budget_max_npr)} · </>}
+          {selected.length} {selected.length === 1 ? "stop" : "stops"} selected
         </p>
       </div>
       <form
@@ -120,6 +128,16 @@ export default function ItineraryBuilder({ selected, profile, token, onBack }) {
           setError("");
         }}
       >
+        {!profile && <fieldset className="explore-preferences" disabled={busy}>
+          <legend>Trip preferences</legend>
+          <PreferenceFields defaults={defaults} stops={selected} />
+          <p>Visits outside the months below stay unscheduled. The planner also checks your budget, available time and driving routes.</p>
+          <ul>
+            {selected.map((item) => <li key={item.destination_id}>
+              <strong>{item.name}</strong> · {item.planning_months.map((m) => months[m - 1].slice(0, 3)).join(", ")}
+            </li>)}
+          </ul>
+        </fieldset>}
         <fieldset disabled={busy}>
           <legend>Trip settings</legend>
           <div className="preference-fields">
@@ -193,7 +211,7 @@ export default function ItineraryBuilder({ selected, profile, token, onBack }) {
                 </small>
               )}
             </div>
-            {!profile.travel_month && (
+            {profile && !profile.travel_month && (
               <label>
                 Travel month for itinerary
                 <select name="month" required defaultValue="">
@@ -242,7 +260,7 @@ export default function ItineraryBuilder({ selected, profile, token, onBack }) {
               <label key={item.destination_id}>
                 {item.name}
                 <input
-                  name={item.destination_id}
+                  name={"visit-" + item.destination_id}
                   type="number"
                   step="1"
                   min="1"

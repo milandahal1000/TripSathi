@@ -154,12 +154,21 @@ The named PostgreSQL volume keeps accounts and catalog data. To restart the full
 | --- | --- |
 | Destination catalog | Search by English or Nepali name, district, or province. Filter by province, interest tag, and budget tier. Open a destination to see travel details, sources, and verification status. |
 | Recommendations | Enter total budget in NPR, days and interests. Choose a travel month or leave **Any month** selected. Sign in, view ranked matches and open **Why this destination?** to trace the budget, seasonal evidence and score. |
-| Itinerary planning | Select ranked stops, set a start, time limit and daily allowance, then inspect the day-by-day plan, expenses, map and reasons for omitted stops. [Demo and API](docs/phase3-itinerary.md) |
+| Itinerary planning | Select stops from Explore or recommendations, set a start, time limit and daily allowance, then inspect the day-by-day plan, expenses, map and reasons for omitted stops. [Demo and API](docs/phase3-itinerary.md) |
 | My trips and ratings | Save a complete or partial plan, reopen or delete it from My trips, and rate recommendations from 0 to 5 stars. [Phase 4 walkthrough](docs/phase4-traveler.md) |
 | Traveler accounts | Register, sign in, and sign out with email and password in the web app. The API also accepts international phone numbers in E.164 format and supports Google ID tokens when a web OAuth client ID is configured. |
 | Catalog administration | Administrators can create, edit, and deactivate destinations through `/api/v1/admin/destinations`. Deactivated records are hidden from public browsing. |
 
 Access tokens expire after 30 minutes by default. Signing out revokes all outstanding tokens for that account. Live Google sign-in verification is pending. [Authentication API and configuration](docs/authentication.md)
+
+## Plan a trip from Explore
+
+1. Open [Explore destinations](http://localhost:5173/#destinations). Choose **Start trip here** on a card or type a starting point later.
+2. Select **Itinerary stops** and use **Add to itinerary** on destination cards or detail pages. Your choices stay selected across searches and pages. Use the × beside a name to remove it.
+3. Choose **Plan itinerary** and sign in if prompted. Review the trip length, total budget in NPR, travel month, interests, starting point, daily allowance and time at each stop.
+4. Choose **Generate itinerary**. Review the road map, day-by-day schedule and any unscheduled stops. Select **Save trip** to keep the plan in My trips.
+
+The catalog currently has 12 destinations with corroborated travel months. Other places with coordinates can serve as starting points. A visit must fit the selected month, budget, driving route and time limit. [Planning rules and routing setup](docs/phase3-itinerary.md)
 
 ## Profile and settings
 

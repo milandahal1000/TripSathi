@@ -17,7 +17,7 @@ async function readResponse(response) {
 }
 
 export async function listDestinations(
-  { query, province, tag, budgetTier, page = 1, pageSize = 12 },
+  { query, province, tag, budgetTier, planningOnly, page = 1, pageSize = 12 },
   signal,
 ) {
   const params = new URLSearchParams({
@@ -27,6 +27,7 @@ export async function listDestinations(
   if (query?.trim()) params.set("q", query.trim());
   if (province?.trim()) params.set("province", province.trim());
   if (tag?.trim()) params.set("tag", tag.trim());
+  if (planningOnly) params.set("planning_only", "true");
   if (budgetTier) params.set("budget_tier", budgetTier);
 
   const response = await fetch(`${apiBaseUrl}/destinations?${params}`, { signal });

@@ -50,8 +50,11 @@ export default function HomePage({ notice, onSignIn, onSignOut, session }) {
             {session ? (
               <>
                 <a className="header-auth-action" href="#my-trips">My trips</a>
-                {session.user.role === "admin" && <a className="header-auth-action" href="#admin">Manage catalog</a>}
-                <span className="account-greeting">Hi, {session.user.display_name}</span>
+                {session.user.role === "admin" && <a className="header-auth-action" href="#admin">Dashboard</a>}
+                <a href="#profile" className="header-auth-action profile-link">
+                  <span className="account-greeting">Hi, {session.user.display_name}</span>
+                  Profile
+                </a>
                 <button className="header-auth-action" onClick={onSignOut} type="button">
                   Sign out
                 </button>

@@ -22,6 +22,9 @@ from app.models import User
 from app.schemas.auth import (
     GoogleCredentialRequest,
     LoginRequest,
+    PasswordChange,
+    PreferenceUpdate,
+    ProfileUpdate,
     RegisterRequest,
     TokenResponse,
     UserRead,
@@ -66,6 +69,10 @@ def register(payload: RegisterRequest, db: DbSession) -> User:
         token_version=0,
     )
     db.add(user)
+    return _save_account(user, db)
+
+
+def _save_account(user: User, db: Session) -> User:
     try:
         db.commit()
         db.refresh(user)
@@ -175,3 +182,73 @@ def logout(user: CurrentUser, db: DbSession) -> Response:
     user.token_version += 1
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _lock_account(user: User, db: Session) -> None:
+    """Reject stale sessions even if a password change raced this request."""
+    version = user.token_version
+    db.refresh(user, with_for_update=True)
+    if not user.is_active or user.token_version != version:
+        raise _invalid_credentials()
+
+
+def _check_password(user: User, password: str) -> None:
+    if (
+        not user.password_hash
+        or not password
+        or not verify_password(password, user.password_hash)
+    ):
+        raise HTTPException(403, "Check your current password and try again.")
+
+
+@router.put(
+    "/me", response_model=UserRead, dependencies=[Depends(enforce_auth_rate_limit)]
+)
+def update_profile(
+    payload: ProfileUpdate, user: CurrentUser, db: DbSession, response: Response
+) -> User:
+    _lock_account(user, db)
+    if user.google_linked and payload.email != user.email:
+        raise HTTPException(403, "Your linked Google email cannot be changed here.")
+    if payload.email != user.email or payload.phone_number != user.phone_number:
+        _check_password(
+            user,
+            payload.current_password.get_secret_value()
+            if payload.current_password
+            else "",
+        )
+        user.email = payload.email
+        user.phone_number = payload.phone_number
+    user.display_name = payload.display_name
+    response.headers["Cache-Control"] = "no-store"
+    return _save_account(user, db)
+
+
+@router.put("/me/preferences", response_model=UserRead)
+def save_preferences(
+    payload: PreferenceUpdate, user: CurrentUser, db: DbSession, response: Response
+) -> User:
+    preferences = payload.travel_preferences
+    user.travel_preferences = (
+        preferences.model_dump(mode="json") if preferences else None
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return _save_account(user, db)
+
+
+@router.put(
+    "/me/password", status_code=204, dependencies=[Depends(enforce_auth_rate_limit)]
+)
+def change_password(
+    payload: PasswordChange, user: CurrentUser, db: DbSession
+) -> Response:
+    _lock_account(user, db)
+    current = payload.current_password.get_secret_value()
+    _check_password(user, current)
+    password = payload.password.get_secret_value()
+    if current == password:
+        raise HTTPException(422, "Choose a different password.")
+    user.password_hash = hash_password(password)
+    user.token_version += 1
+    db.commit()
+    return Response(status_code=204)

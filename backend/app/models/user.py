@@ -11,6 +11,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import expression
 
@@ -69,3 +70,13 @@ class User(Base):
         server_default=func.now(),
         onupdate=func.now(),
     )
+
+    travel_preferences: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+
+    @property
+    def has_password(self) -> bool:
+        return self.password_hash is not None
+
+    @property
+    def google_linked(self) -> bool:
+        return self.google_subject is not None

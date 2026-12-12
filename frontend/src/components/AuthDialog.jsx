@@ -9,8 +9,7 @@ import {
 
 import GoogleSignIn from "./GoogleSignIn.jsx";
 
-const passwordHint = "Use 8–128 characters with at least one uppercase letter, one number, and one special character (such as ! or #).";
-const newPasswordPattern = String.raw`(?=[\s\S]*\p{Lu})(?=[\s\S]*\p{Nd})(?=[\s\S]*[\p{P}\p{S}])[\s\S]{8,128}`;
+import { newPasswordPattern, passwordHint } from "../services/passwordRules.js";
 
 export default function AuthDialog({ onAuthenticated, onClose }) {
   const [mode, setMode] = useState("login");

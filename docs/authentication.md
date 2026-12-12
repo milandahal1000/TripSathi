@@ -72,3 +72,18 @@ token on your server](https://developers.google.com/identity/gsi/web/guides/veri
 `GET /me` to read the account and `POST /logout` to revoke all outstanding
 tokens. `UserRead.email` and `UserRead.phone_number` are nullable because a
 phone-only or Google-only account does not necessarily have both identifiers.
+
+## Account settings
+
+Send the bearer token on every request. Each operation uses the account ID
+from the session. Callers cannot supply a target user or change account roles.
+
+- `GET /me` includes `has_password`, `google_linked` and nullable `travel_preferences`.
+- `PUT /me` replaces `display_name`, `email` and `phone_number`. Send null for
+  an unused contact and retain at least one. Changing either contact requires
+  `current_password`. Google-linked email is read-only. Passwordless accounts can
+  change their display name and preferences.
+- `PUT /me/preferences` takes `travel_preferences` with the same fields as a
+  recommendation request. Pass null to clear saved defaults.
+- `PUT /me/password` requires `current_password` and a different `password`
+  meeting registration rules. A 204 response revokes all existing sessions.

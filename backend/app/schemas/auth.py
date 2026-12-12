@@ -15,6 +15,8 @@ from pydantic import (
     model_validator,
 )
 
+from app.schemas.recommendations import TravelerProfile
+
 _EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", flags=re.ASCII)
 _E164_PATTERN = re.compile(r"^\+[1-9][0-9]{7,14}$", flags=re.ASCII)
 
@@ -33,15 +35,12 @@ def _normalized_phone_number(value: str) -> str:
     return phone_number
 
 
-class RegisterRequest(BaseModel):
-    """Public account registration; role assignment is never accepted."""
-
+class PersonalDetails(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     display_name: str = Field(min_length=1, max_length=120)
     email: str | None = None
     phone_number: str | None = None
-    password: SecretStr
 
     @field_validator("display_name")
     @classmethod
@@ -62,10 +61,26 @@ class RegisterRequest(BaseModel):
         return _normalized_phone_number(value) if value is not None else None
 
     @model_validator(mode="after")
-    def require_login_identifier(self) -> "RegisterRequest":
+    def require_login_identifier(self) -> "PersonalDetails":
         if self.email is None and self.phone_number is None:
             raise ValueError("Provide an email address or phone number")
         return self
+
+
+class ProfileUpdate(PersonalDetails):
+    email: str | None
+    phone_number: str | None
+    current_password: SecretStr | None = Field(default=None, max_length=128)
+
+
+class PreferenceUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    travel_preferences: TravelerProfile | None
+
+
+class NewPassword(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: SecretStr
 
     @field_validator("password")
     @classmethod
@@ -84,6 +99,14 @@ class RegisterRequest(BaseModel):
                 "and one special character (such as ! or #)."
             )
         return value
+
+
+class RegisterRequest(PersonalDetails, NewPassword):
+    """Public registration accepts no role or account ID."""
+
+
+class PasswordChange(NewPassword):
+    current_password: SecretStr = Field(min_length=1, max_length=128)
 
 
 class LoginRequest(BaseModel):
@@ -122,6 +145,9 @@ class UserRead(BaseModel):
     phone_number: str | None
     role: Literal["user", "admin"]
     created_at: datetime
+    has_password: bool
+    google_linked: bool
+    travel_preferences: TravelerProfile | None
 
 
 class TokenResponse(BaseModel):

@@ -54,3 +54,9 @@ The traveler enters an all-inclusive estimated daily allowance covering food, lo
 Phase 4 branches from the reviewed Phase 3 commit while Milan handles the Phase 3 merge. An authenticated traveler may keep one editable rating from zero through five whole stars for each destination. Absence of a row means unrated. Ratings are private to the account and do not alter the TF-IDF ranking.
 
 The approved survey targets 20 consenting travelers and uses separate anonymous profile-specific judgments. [Evaluation protocol](phase4-evaluation-protocol.md)
+
+## ACCOUNT-01 — Profile settings and dashboard (2026-12-12)
+
+Travelers can opt into saved recommendation defaults. A nullable JSONB field on their account holds one validated TravelerProfile. This reuses the trip budget, optional month and repeated interest rules. Editing the defaults leaves saved itineraries and ranking unchanged. Changing login details requires the current password. Linked Google email is read-only. Changing a password revokes every session.
+
+The admin overview counts registered accounts, catalog records, saved itineraries and current in-app ratings. Zero stars counts as a rating. Province coverage counts active records. Destination popularity counts distinct saved itineraries containing each place, including historical stops. Administrators receive aggregates without traveler identifiers. Anonymous survey judgments and evaluation metrics remain separate.

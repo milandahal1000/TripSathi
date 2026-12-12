@@ -34,7 +34,7 @@ def create_app() -> FastAPI:
     async def validation_error_handler(
         request: Request, error: RequestValidationError
     ) -> JSONResponse:
-        if request.url.path not in {"/api/v1/auth/register", "/api/v1/auth/login"}:
+        if not request.url.path.startswith("/api/v1/auth/"):
             return await request_validation_exception_handler(request, error)
         # Field errors may contain a password; model errors may contain the whole form.
         details = [

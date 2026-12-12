@@ -89,6 +89,7 @@ export default function SavedTrips({ session, tripId, onSignIn, onSignOut }) {
         <div className="header-inner">
           <Brand />
           <a href="#destinations">Explore destinations</a>
+          {session && <a href="#profile">Profile</a>}
           {session && (
             <button type="button" className="header-auth-action" onClick={onSignOut}>
               Sign out

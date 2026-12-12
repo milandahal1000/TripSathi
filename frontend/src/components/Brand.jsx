@@ -1,4 +1,4 @@
-export default function Brand() {
+export default function Brand({ admin = false }) {
   return (
     <a aria-label="TripSathi home" className="brand" href="#home">
       <span aria-hidden="true" className="brand-mark">
@@ -8,8 +8,8 @@ export default function Brand() {
         </svg>
       </span>
       <span className="brand-copy">
-        <span className="brand-name">TripSathi</span>
-        <span className="brand-tagline">Explore Nepal Your Way</span>
+        <span className="brand-name">TripSathi{admin && " Admin"}</span>
+        <span className="brand-tagline">{admin ? "Tourism Data Console" : "Explore Nepal Your Way"}</span>
       </span>
     </a>
   );

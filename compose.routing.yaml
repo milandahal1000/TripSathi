@@ -1,0 +1,36 @@
+# Optional, keyless OpenRouteService for Nepal. See docs/phase3-itinerary.md.
+services:
+  routing:
+    image: openrouteservice/openrouteservice:v10.2.0
+    environment:
+      XMS: 256m
+      XMX: 2g
+      ADDITIONAL_JAVA_OPTS: "-XX:ActiveProcessorCount=3"
+      ors.engine.profile_default.build.source_file: /nepal.osm.pbf
+      ors.engine.profile_default.build.elevation: "false"
+      ors.engine.profiles.driving-car.enabled: "true"
+      ors.engine.profiles.driving-car.build.preparation.methods.core.enabled: "false"
+    volumes:
+      - type: bind
+        source: ${ORS_NEPAL_FILE:-./.routing/nepal.osm.pbf}
+        target: /nepal.osm.pbf
+        read_only: true
+        bind:
+          create_host_path: false
+      - nepal_graphs:/home/ors/graphs
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/ors/v2/health | grep -q ready"]
+      start_period: 15m
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    environment:
+      ORS_LOCAL: "true"
+    depends_on:
+      routing:
+        condition: service_healthy
+
+volumes:
+  nepal_graphs:

@@ -11,6 +11,7 @@ class Settings(BaseSettings):
 
     database_url: str
     jwt_secret: SecretStr
+    ors_local: bool = False
     ors_api_key: SecretStr | None = None
     google_client_id: str | None = None
     access_token_expire_minutes: int = 30

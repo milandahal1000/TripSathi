@@ -127,8 +127,9 @@ This checklist tracks implementation against the repository `agents.md` and the 
 
 ### Phase 5 — Evaluation and hardening
 
-Started on 11 December 2026 from current main with the reviewed Phase 4 changes. Froze the public 162-destination catalog, implemented blinded survey packets and tested scoring against the approved protocol. Milan confirmed the survey has yet to be conducted. No real comparison scores are available. [Collection and reproduction guide](phase5-evaluation.md)
+Started on 11 December 2026 from current main with the reviewed Phase 4 changes. Froze the public 162-destination catalog, implemented blinded survey packets and tested scoring against the approved protocol. Survey collection is underway. No real comparison scores are available. [Collection and reproduction guide](phase5-evaluation.md)
 
+- [x] FR6–FR7 — Enable Docker routing with a local Nepal road network. Verified both matrix and directions endpoints on Kathmandu → Patan Durbar Square → Bhaktapur Durbar Square, with 287 road coordinates. An unreachable location returned null travel times. All 151 backend tests passed against the separate seeded test stack.
 - [ ] FR11 (Could): Add an admin evaluation view only after core Must requirements are complete.
 - [x] Implement precision@k and NDCG@k with hand-checked fixtures, judgment coverage and a documented short-list policy.
 - [x] Prepare the Google Forms intake and personalized 0–5 rating questions. On 12 December 2026, updated the published intake’s second section with the study purpose, study code guidance and examples for the month, days, whole-trip NPR budget and interests. Verified the text through the signed-out responder link. [Researcher instructions](phase5-evaluation.md#conduct-the-survey-with-google-forms)

@@ -11,3 +11,6 @@ dist/
 docs/project_proposal_Milan.pdf
 # Anonymous research inputs and unpublished participant-level outputs.
 /evaluation/private/
+
+# Local OpenStreetMap extract for driving directions.
+/.routing/

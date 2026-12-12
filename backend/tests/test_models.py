@@ -7,6 +7,7 @@ from app.models import Destination, DestinationMonth, Itinerary, ItineraryItem, 
 def test_core_model_tables_are_registered() -> None:
     assert set(Base.metadata.tables) == {
         "users",
+        "ratings",
         "destinations",
         "destination_months",
         "itineraries",

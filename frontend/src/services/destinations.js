@@ -41,8 +41,8 @@ export async function getDestination(destinationId, signal) {
   return readResponse(response);
 }
 
-export async function adminDestinations(token, path, { method = "GET", body, signal } = {}) {
-  const response = await fetch(`${apiBaseUrl}/admin/destinations${path}`, {
+export async function accountRequest(token, path, { method = "GET", body, signal } = {}) {
+  const response = await fetch(`${apiBaseUrl}${path}`, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -53,6 +53,10 @@ export async function adminDestinations(token, path, { method = "GET", body, sig
   });
   if (response.status === 204) return null;
   return readResponse(response);
+}
+
+export function adminDestinations(token, path, options) {
+  return accountRequest(token, `/admin/destinations${path}`, options);
 }
 
 export async function getRecommendations(token, profile, signal) {

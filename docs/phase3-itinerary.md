@@ -1,6 +1,6 @@
 # Phase 3 itinerary planning
 
-A signed-in traveler chooses ranked destinations, a starting location, an on-site visit duration when needed, and an all-inclusive daily allowance. TripSathi builds a transient itinerary and returns a reason for every omitted selection. The server looks up the current active destinations and recalculates eligibility and fit from the submitted recommendation profile. Saving trips belongs to Phase 4. [Approved planning rules](decisions.md#plan-01--daily-schedule-driving-and-expense-rules-2026-12-10)
+A signed-in traveler chooses ranked destinations, a starting location, an on-site visit duration when needed, and an all-inclusive daily allowance. TripSathi builds a transient itinerary and returns a reason for every omitted selection. The server looks up the current active destinations and recalculates eligibility and fit from the submitted recommendation profile. Phase 4 adds saving from this preview. [Saved trips and ratings](phase4-traveler.md) [Approved planning rules](decisions.md#plan-01--daily-schedule-driving-and-expense-rules-2026-12-10)
 
 ## Try the supplied catalog
 

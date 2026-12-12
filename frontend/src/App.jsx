@@ -4,6 +4,7 @@ import { logoutAccount } from "./services/auth.js";
 import HomePage from "./pages/HomePage.jsx";
 import AuthDialog from "./components/AuthDialog.jsx";
 
+import SavedTrips from "./pages/SavedTrips.jsx";
 import Recommendations from "./pages/Recommendations.jsx";
 import AdminCatalog from "./pages/AdminCatalog.jsx";
 
@@ -19,10 +20,12 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
+  const savedRoute = /^#my-trips(?:\/(\d+))?$/.exec(route);
+
   async function signOut() {
     const token = session?.token;
     setSession(null);
-    if (route === "#admin" || route === "#recommendations") window.location.hash = "home";
+    if (route === "#admin" || route === "#recommendations" || savedRoute) window.location.hash = "home";
     setNotice("");
     try {
       if (token) await logoutAccount(token);
@@ -38,7 +41,8 @@ export default function App() {
 
   return (
     <>
-      {route === "#recommendations" ? (
+      {savedRoute ? <SavedTrips key={`${session?.user.id ?? "guest"}-${route}`} session={session}
+        tripId={savedRoute[1]} onSignIn={() => setAuthOpen(true)} onSignOut={signOut}/> : route === "#recommendations" ? (
         <Recommendations session={session} onSignIn={() => setAuthOpen(true)} onSignOut={signOut} />
       ) : <HomePage
         notice={notice}

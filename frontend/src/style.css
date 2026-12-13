@@ -1,0 +1,136 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  color: #133e3b;
+  font-family: system-ui, sans-serif;
+  background: #f9e7ce url("./himalayas.svg") 32% center / cover no-repeat;
+}
+
+main {
+  position: relative;
+  display: grid;
+  align-items: center;
+  justify-items: end;
+  min-height: 100svh;
+  max-width: 1600px;
+  margin: auto;
+  padding: 105px 9% 80px;
+}
+
+.brand {
+  position: absolute;
+  top: clamp(25px, 6vh, 64px);
+  left: 6%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 1.75rem;
+  letter-spacing: -1.3px;
+}
+
+section {
+  width: min(100%, 448px);
+  padding: clamp(24px, 4vw, 44px);
+  border-radius: 26px;
+  background: #fffdf8;
+  box-shadow: 0 22px 60px #10373129, 0 2px 8px #1037310a;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: .75rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: #a44421;
+}
+
+.eyebrow::before {
+  content: "";
+  width: 24px;
+  height: 2px;
+  background: #df683c;
+}
+
+h1 {
+  font: 500 clamp(2.25rem, 4.4vw, 3.25rem)/1.1 Georgia, serif;
+  letter-spacing: -1.8px;
+  margin: 14px 0 10px;
+}
+
+p {
+  color: #536561;
+  margin: 0 0 28px;
+  line-height: 1.5;
+}
+
+.row, button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.row {
+  border-top: 1px solid #dce3da;
+  padding: 19px 0;
+}
+
+section svg {
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.7;
+}
+
+.row span {
+  margin-left: auto;
+  padding: 5px 11px;
+  border-radius: 20px;
+  color: #536561;
+  background: #edefea;
+  font-size: .8125rem;
+}
+
+span::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  margin: 0 7px 1px 0;
+}
+
+span.ok { color: #116044; background: #def3e5; }
+span.error { color: #9b3518; background: #ffe6d9; }
+
+button {
+  justify-content: center;
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  margin-top: 20px;
+  padding: 16px;
+  color: white;
+  background: #105650;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+button:hover { background: #123f3a; }
+button:disabled { cursor: progress; opacity: .75; }
+button:focus-visible { outline: 3px solid #b64318; outline-offset: 4px; }
+
+@media (max-width: 760px) {
+  body { background-position: 22% top; }
+  main { justify-items: center; padding: max(200px, 35svh) 5% 32px; }
+  .row { gap: 7px; font-size: .9375rem; flex-wrap: wrap; }
+  .row span { padding: 5px 8px; }
+}

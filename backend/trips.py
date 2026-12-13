@@ -1,0 +1,77 @@
+from typing import Literal
+
+from fastapi import HTTPException
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import select
+
+from catalog import destinations, prices, route_legs
+
+Interest = Literal[
+    "hiking",
+    "trekking",
+    "nature",
+    "wildlife",
+    "culture",
+    "heritage",
+    "pilgrimage",
+    "adventure",
+    "food",
+]
+
+
+class TripRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    origin: str = Field(pattern=r"\S", max_length=80)
+    days: int = Field(strict=True, ge=1, le=30)
+    party_size: int = Field(strict=True, ge=1, le=20)
+    budget_npr: int = Field(strict=True, ge=1, le=10_000_000)
+    interests: list[Interest] = Field(min_length=1, max_length=9)
+    preferences: str = Field(default="", max_length=300, exclude=True, repr=False)
+    destination_id: str | None = Field(default=None, pattern=r"^D[0-9]{2}$")
+
+    @field_validator("interests")
+    @classmethod
+    def unique_interests(cls, values):
+        if len(set(values)) != len(values):
+            raise ValueError("Duplicate interests")
+        return values
+
+
+def validate_trip(connection, trip: TripRequest):
+    if trip.origin.strip().casefold() != "kathmandu":
+        raise HTTPException(422, "Only departures from Kathmandu are supported.")
+    origin = "Kathmandu"
+    destination = None
+    if trip.destination_id:
+        destination = connection.scalar(
+            select(destinations.c.name).where(destinations.c.id == trip.destination_id)
+        )
+        if not destination:
+            raise HTTPException(404, "This destination is no longer available.")
+
+    legs = route_legs.c
+    routes = (
+        select(prices.c.destination_id, legs.origin, legs.endpoint)
+        .join_from(route_legs, prices, legs.transport_id == prices.c.id)
+        .where(legs.position == 1)
+    )
+    if trip.destination_id:
+        routes = routes.where(prices.c.destination_id == trip.destination_id)
+    options = connection.execute(routes).all()
+    available = sorted({ref for ref, start, _ in options if start == origin})
+    if not available:
+        raise HTTPException(422, "No outbound route is listed for this trip.")
+
+    warning = None
+    if destination and not any(end == origin for _, _, end in options):
+        warning = (
+            "No separate return route is listed. Confirm the return journey and fare."
+        )
+    return {
+        **trip.model_dump(exclude={"origin"}),
+        "origin": origin,
+        "destination": destination,
+        "available_ids": available,
+        "warning": warning,
+    }

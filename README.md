@@ -135,13 +135,15 @@ curl --fail --show-error http://127.0.0.1:5173/api/itineraries \
   -d '{"origin":"Kathmandu","destination_id":"D02","days":3,"party_size":4,"budget_npr":60000,"interests":["nature","wildlife"]}'
 ```
 
-The response contains `plan.days`, `plan.charges` and `plan.summary`. The daily amounts and the category breakdown are two views of the same costs. **Print or save PDF** uses the browser's print dialog. Refreshing clears the plan.
+The response contains `plan.days`, `plan.charges` and `plan.summary`. Each step shows when to set off in Nepal time. A visit can include `leave_at` for the walk there and `back_at` for the walk back. Its `start` and `end` refer to time at the site. Timed tours show the departure time, while flexible visits show how long to spend there.
+
+The daily amounts and the category breakdown are two views of the same costs. **Print or save PDF** uses the browser's print dialog. Refreshing clears the plan.
 
 | Kathmandu round trip | What the seeded catalog supports |
 | --- | --- |
 | Charikot | Two days for bus travel, a bazaar walk and an overnight stay. A third day adds Dolakha Bhimsen Temple with a 90-minute walk each way and an unconfirmed admission or donation. |
 | Chitwan via Sauraha | Two days use the earlier outbound bus and the afternoon jeep safari. Three days allow a riverfront walk and a morning safari or cultural visit. The half-day safari takes up to seven travelers. The canoe and safari tour takes up to eight and reserves the day through sunset. A party beyond the selected tour's limit needs a confirmed group departure. |
-| Bhaktapur | A provisional old-town day trip allows 90 minutes by road each way. Confirm vehicle capacity, the return service, entry, meals and local charges. One day incurs no lodging cost. |
+| Bhaktapur | Walk from Nyatapola Temple in Taumadhi Square to Dattatreya Square, then stop for lunch. The schedule allows 15 minutes between sights and 90 minutes by road each way. Lunch uses an existing meal allowance. Only overnight trips include a hotel stop. Confirm the rides and prices in advance. |
 | Pokhara, Janakpur and Lumbini | Allow at least two days for Pokhara or Janakpur and three for Lumbini. The plans identify missing stay, meal or activity prices. |
 | Bandipur, Nagarkot, Ghandruk and Langtang Valley | Incomplete connections, return times or trek stages prevent a usable schedule. Open a destination directly for the specific gap. |
 
@@ -153,7 +155,7 @@ For the [four-person Chitwan demo](#try-a-recommendation), the two buses cost NP
 
 - Charikot and Sauraha assume two people per room, rounded up to whole rooms. Meal allowances cover one meal on a day trip, two on each overnight trip's arrival and departure days and three on intervening days.
 - **Use private car outbound** sets `outbound` to `private_car` for Chitwan. Five people require two four-seat cars. The return still uses the separately priced bus.
-- In Bhaktapur and Lumbini, select an admission rate only if the whole party qualifies. The API accepts an `entry_id` from `plan.entry_options`. Mixed or unconfirmed groups need a quote.
+- In Bhaktapur and Lumbini, open **Breakdown** on mobile to choose an entry fee. Select a rate only if the whole party qualifies. The API accepts an `entry_id` from `plan.entry_options`. Mixed or unconfirmed groups need a quote.
 - **Within budget** requires every charge and an upper estimate within the limit. **May exceed budget** means the range crosses the limit. **Over budget** shows the minimum shortfall. **Incomplete estimate** excludes unknown charges from the subtotal and never counts them as free. A scheduling failure returns `unavailable` with a reason and no days.
 
 ## Verification

@@ -21,6 +21,20 @@ ENTRY = {
     "D07": ("Old town admission", ("A33", "A34")),
 }
 
+VISITS = {
+    "A05": "Visit Dolakha Bhimsen Temple",
+    "A10": "Stroll along the Rapti riverfront",
+    "A11": "Visit the Tharu Cultural Museum",
+    "A14": "Meet your guide for a shared jeep safari",
+    "A15": "Meet your guide for canoeing and a jungle safari",
+    "A18": "Explore Phewa Lake",
+    "A28": "Visit the monasteries in Lumbini",
+    "A35": "Walk to Nyatapola Temple in Taumadhi Square",
+    "A36": "Continue to Dattatreya Square",
+    "A37": "Visit Janaki Mandir",
+    "A48": "Try Juju Dhau, Bhaktapur’s sweet yogurt",
+}
+
 GAPS = {
     "D04": "Confirm the trip to Bandipur, the uphill connection if traveling via Dumre, and the return time and fare.",
     "D06": "Nagarkot needs both bus times via Kamalbinayak and a return service, or a timed car quote.",
@@ -48,21 +62,39 @@ class Day:
         self.end = 0
         self.title = "Free time"
 
-    def add(self, start, duration, kind, name, note="", *, variable_end=False):
-        if start < self.end or duration <= 0 or start + duration > 24 * 60:
+    def add(
+        self,
+        start,
+        duration,
+        kind,
+        name,
+        note="",
+        *,
+        variable_end=False,
+        walk=0,
+        return_walk=False,
+    ):
+        # Keep the walks with their visit, but reserve both in the schedule.
+        end = start + duration
+        back = end + walk if return_walk else end
+        if start - walk < self.end or duration <= 0 or back > 24 * 60:
             raise ScheduleGap(
                 f"{name} does not fit on day {self.number}. Allow more time or choose another destination."
             )
-        self.end = start + duration
-        self.events.append(
-            {
-                "start": clock(start),
-                "end": None if variable_end else clock(self.end),
-                "kind": kind,
-                "name": name,
-                "note": note,
-            }
-        )
+        self.end = back
+        event = {
+            "start": clock(start),
+            "end": None if variable_end else clock(end),
+            "kind": kind,
+            "name": name,
+            "note": note,
+        }
+        if walk:
+            event.update(leave_at=clock(start - walk), walk_minutes=walk)
+        if return_walk:
+            event["back_at"] = clock(back)
+        self.events.append(event)
+        return event
 
 
 def travel(day, budget, service, origin, endpoint, *, returning=False):
@@ -81,9 +113,6 @@ def travel(day, budget, service, origin, endpoint, *, returning=False):
             else max(day.end, default_start)
         )
         duration = leg["max_minutes"]
-        notes = [service["mode"]]
-        if not leg["departure"]:
-            notes.append("Assumed departure")
         if not duration:
             # Explicit road allowances, never a timetable or a reverse fare.
             duration = {"T11": 360, "T23": 90}.get(service["id"])
@@ -91,29 +120,37 @@ def travel(day, budget, service, origin, endpoint, *, returning=False):
                 raise ScheduleGap(
                     f"Travel time from {origin} to {leg['endpoint']} is missing."
                 )
-            notes.append("Provisional road time")
-        elif leg["min_minutes"] != duration:
-            notes.append("Longer travel allowance used")
+        car = service["id"] in {"T11", "T23"}
+        vehicle = "the minibus" if service["id"] in {"T24", "T25"} else "the bus"
+        if car:
+            vehicle = "a car"
+        note = (
+            "Confirm the pickup time and fare with your driver."
+            if car
+            else service["mode"] + "."
+        )
+        if not car and not leg["departure"]:
+            note += " Check the departure time before you go."
         if returning and not day.events:
             day.add(
                 start - 30,
                 30,
                 "stay",
-                "Check out and walk to the departure point",
-                "Allow 30 minutes from a central stay.",
+                "Check out and head to the bus stop",
+                "Allow 30 minutes to get there from your hotel.",
             )
         day.add(
             start,
             duration,
             "transport",
-            f"{origin} to {leg['endpoint']}",
-            " · ".join(notes),
+            f"Take {vehicle} from {origin} to {leg['endpoint']}",
+            note,
         )
         origin = leg["endpoint"]
     budget.charge(day.number, "Transport", service["route"], service)
 
 
-def visit(day, budget, activities, ref, earliest, *, walk=15):
+def visit(day, budget, activities, ref, earliest, *, walk=15, return_walk=True):
     activity = activities.get(ref)
     if not activity:
         raise ScheduleGap(f"Activity {ref} is missing from the catalog.")
@@ -135,59 +172,52 @@ def visit(day, budget, activities, ref, earliest, *, walk=15):
         raise ScheduleGap(f"Confirm the duration for {activity['name']}.")
     notes = []
     if ref in {"A14", "A15"}:
-        notes.append("Includes park entry and guide. Starting rate per person.")
+        notes.append("Ask your guide where to meet. Park entry is included.")
         limit = activity["max_group"]
         if not limit or budget.trip.party_size > limit:
             raise ScheduleGap(
                 f"{activity['name']} needs a confirmed group departure. Check capacity or split the party before booking."
             )
     if full_day:
+        notes.append("Expect to finish around sunset. Check whether lunch is included.")
+    if ref == "A18":
         notes.append(
-            "Reserved through sunset. Exact finish varies. Confirm the return walk, pickup and meal inclusions."
+            "If you want a boat ride, ask about the fare and trip length first."
         )
-    if not activity["start_times"]:
-        notes.append("Suggested time. Confirm access locally.")
-    if walk:
-        day.add(
-            start - walk,
-            walk,
-            "walk",
-            "Walk to the meeting point",
-            "Estimated from the local base.",
-        )
-    day.add(
+    event = day.add(
         start,
         24 * 60 - start if full_day else duration,
         "activity",
-        activity["name"],
+        VISITS[ref],
         " ".join(notes),
         variable_end=full_day,
+        walk=walk,
+        return_walk=return_walk and not full_day,
     )
-    if walk and not full_day:
-        day.add(
-            day.end, walk, "walk", "Walk back to the local base", "Planning allowance."
-        )
+    if not activity["start_times"]:
+        event["visit_minutes"] = duration
     budget.charge(day.number, "Activities", activity["name"], activity)
+    return event
 
 
 def excursions(ref, trip, days, budget, activities):
     first = days[0]
     if ref == "D01":
-        first.title = "Outbound & Charikot bazaar"
+        first.title = "Arrive in Charikot"
         first.add(
             first.end,
             60,
             "walk",
             "Explore Charikot bazaar",
-            "Self-guided town walk. No paid sites included.",
+            "Take an hour to explore the market on foot.",
         )
         if trip.days >= 3:
             days[1].title = "Dolakha Bhimsen Temple"
             visit(days[1], budget, activities, "A05", 10 * 60, walk=90)
     elif ref == "D02":
-        first.title = "Outbound & Rapti riverfront"
+        first.title = "Arrive in Sauraha"
         if trip.days == 2:
-            first.title = "Outbound & afternoon safari"
+            first.title = "Arrive in Sauraha and go on safari"
             visit(first, budget, activities, "A14", first.end)
         else:
             visit(first, budget, activities, "A10", 16 * 60 + 15)
@@ -214,17 +244,28 @@ def excursions(ref, trip, days, budget, activities):
                 days[2].title = "Tharu culture"
                 visit(days[2], budget, activities, "A11", 10 * 60)
     elif ref == "D03":
-        first.title = "Outbound & Phewa Lake"
+        first.title = "Arrive in Pokhara"
         visit(first, budget, activities, "A18", 16 * 60)
     elif ref == "D05":
         days[1].title = "Monastic Zone"
         visit(days[1], budget, activities, "A28", 10 * 60, walk=30)
     elif ref == "D07":
-        first.title = "Bhaktapur old town"
-        visit(first, budget, activities, "A35", 10 * 60)
-        visit(first, budget, activities, "A36", 11 * 60 + 30)
+        first.title = "Explore Bhaktapur’s old town"
+        visit(first, budget, activities, "A35", 10 * 60, return_walk=False)
+        visit(first, budget, activities, "A36", first.end, return_walk=False)
+        # One of the day's existing meals, with no extra charge.
+        last_stop = first.add(
+            first.end, 60, "meal", "Have lunch near Dattatreya Square"
+        )
         if "food" in trip.interests:
-            visit(first, budget, activities, "A48", 14 * 60)
+            last_stop = visit(
+                first, budget, activities, "A48", first.end, return_walk=False
+            )
+        last_stop["note"] = (
+            "Enjoy the afternoon until it’s time to meet your driver."
+            if trip.days == 1
+            else "The afternoon is yours. Stay overnight in Bhaktapur."
+        )
     elif ref == "D08":
         day = days[1] if trip.days > 2 else first
         day.title = "Janaki Mandir"
@@ -245,7 +286,7 @@ def schedule(trip, ref, options, car, entry_id):
     days = [Day(i + 1) for i in range(trip.days)]
     first, last = days[0], days[-1]
     budget = Budget(trip)
-    first.title = "Outbound to " + hub
+    first.title = "Arrive in " + hub
     travel(first, budget, services.get(outbound), "Kathmandu", hub)
     if ref == "D05" and trip.days < 3:
         raise ScheduleGap(
@@ -259,13 +300,17 @@ def schedule(trip, ref, options, car, entry_id):
     if nights:
         lodging = stays.get(room)
         rooms = ceil(trip.party_size / ROOM_SIZE) if lodging else None
-        note = (
-            f"{rooms} room{'s' if rooms != 1 else ''} for {nights} night{'s' if nights != 1 else ''}. Assume two travelers per room."
-            if rooms
-            else "Confirm a property, room count and nightly rate."
-        )
+        early = first.end < 14 * 60
         first.add(
-            first.end, 30, "stay", f"Walk to your stay and check in at {hub}", note
+            first.end,
+            30,
+            "stay",
+            f"Drop your bags at your hotel in {hub}"
+            if early
+            else f"Check in at your hotel in {hub}",
+            "Ask ahead about storing bags before check-in."
+            if early
+            else "Allow 30 minutes to walk there and check in.",
         )
         budget.charge(
             1,
@@ -324,16 +369,17 @@ def schedule(trip, ref, options, car, entry_id):
         last.add(
             start - 30,
             30,
-            "walk",
-            "Get ready for the return transfer",
-            "Allow time for checkout or pickup.",
+            "stay" if nights else "walk",
+            "Check out and meet your driver"
+            if nights
+            else "Walk to your agreed pickup spot",
         )
         last.add(
             start,
             90,
             "transport",
-            "Bhaktapur to Kathmandu",
-            "Provisional road time. Confirm pickup and return fare.",
+            "Take a car back to Kathmandu",
+            "Arrange the return ride and fare in advance.",
         )
         budget.charge(
             trip.days,
@@ -348,7 +394,7 @@ def schedule(trip, ref, options, car, entry_id):
                 8 * 60,
                 "free",
                 f"Free time in {hub}",
-                "No scheduled excursion. Extra transport and activities are outside the estimate.",
+                "Choose your own activities. Set aside extra money for any outings.",
             )
     return {
         "summary": budget.summary(),

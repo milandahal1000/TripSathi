@@ -154,10 +154,14 @@ type Charge = Amount & {
   reason: string | null;
 };
 
-type Stop = {
+export type Stop = {
   start: string;
   end: string | null;
-  kind: "transport" | "stay" | "walk" | "activity" | "free";
+  kind: "transport" | "stay" | "walk" | "activity" | "free" | "meal";
+  leave_at?: string;
+  walk_minutes?: number;
+  visit_minutes?: number;
+  back_at?: string;
   name: string;
   note: string;
 };

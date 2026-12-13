@@ -1,42 +1,23 @@
-import { useRef, useState } from "react";
-import {
-  ArrowRight,
-  Bike,
-  CalendarDays,
-  ChevronDown,
-  Drum,
-  Flower2,
-  Footprints,
-  Landmark,
-  Leaf,
-  MapPin,
-  Minus,
-  MountainSnow,
-  PawPrint,
-  Plus,
-  Soup,
-  UsersRound,
-  Wallet,
-  X,
-} from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, Check, MapPin, UserRound, UsersRound, X } from "lucide-react";
 import { label, type Destination, type Trip } from "./api";
 
 const interests = [
-  ["nature", Leaf],
-  ["wildlife", PawPrint],
-  ["hiking", Footprints],
-  ["trekking", MountainSnow],
-  ["culture", Drum],
-  ["heritage", Landmark],
-  ["pilgrimage", Flower2],
-  ["adventure", Bike],
-  ["food", Soup],
-] as const;
+  "hiking",
+  "trekking",
+  "nature",
+  "wildlife",
+  "culture",
+  "heritage",
+  "pilgrimage",
+  "adventure",
+  "food",
+];
 
 type Props = {
   trip: Trip;
   update: (trip: Trip) => void;
-  selected?: Destination;
+  selected?: Pick<Destination, "name">;
   clear: () => void;
   submit: () => void;
   pending: boolean;
@@ -44,55 +25,15 @@ type Props = {
 };
 
 export function TripForm({ trip, update, selected, clear, submit, pending, error }: Props) {
-  const note = useRef<HTMLTextAreaElement>(null);
-  const [notes, setNotes] = useState(Boolean(trip.preferences));
   const [missing, setMissing] = useState(false);
-
-  function counter(key: "days" | "party_size", name: string, max: number) {
-    const Icon = key === "days" ? CalendarDays : UsersRound;
-    const change = (value: string) => update({ ...trip, [key]: value });
-    const count = Number(trip[key]);
-    return (
-      <div className="field">
-        <label htmlFor={key}>
-          <Icon />
-          {name}
-        </label>
-        <div className="counter control">
-          <button
-            type="button"
-            aria-label={`Decrease ${name}`}
-            disabled={count <= 1}
-            onClick={() => change(String(count - 1))}
-          >
-            <Minus />
-          </button>
-          <div>
-            <input
-              id={key}
-              type="number"
-              inputMode="numeric"
-              required
-              min={1}
-              max={max}
-              value={trip[key]}
-              onChange={(e) => change(e.target.value)}
-            />
-            {key === "days" && (count === 1 ? "day" : "days")}
-          </div>
-          <button
-            type="button"
-            aria-label={`Increase ${name}`}
-            disabled={count >= max}
-            onClick={() => change(String(count + 1))}
-          >
-            <Plus />
-          </button>
-        </div>
-      </div>
-    );
+  const [solo, setSolo] = useState(trip.party_size === "1");
+  const [group, setGroup] = useState(solo ? "2" : trip.party_size);
+  function setParty(single: boolean) {
+    if (single === solo) return;
+    if (single) setGroup(trip.party_size);
+    setSolo(single);
+    update({ ...trip, party_size: single ? "1" : group });
   }
-
   return (
     <form
       className="trip panel"
@@ -114,111 +55,141 @@ export function TripForm({ trip, update, selected, clear, submit, pending, error
           </button>
         </div>
       )}
-      <fieldset disabled={pending}>
+      <fieldset className="fields" disabled={pending}>
         <legend className="sr">Trip details</legend>
-        <div className="fields">
-          <div className="field">
-            <label htmlFor="origin">
+        <div className="pair">
+          <label>
+            Starting city
+            <span className="origin">
               <MapPin />
-              Starting from
-            </label>
-            <div className="control">
-              <select
-                id="origin"
-                value={trip.origin}
-                onChange={(e) => update({ ...trip, origin: e.target.value })}
-              >
+              <select value={trip.origin} onChange={(e) => update({ ...trip, origin: e.target.value })}>
                 <option>Kathmandu</option>
               </select>
-              <ChevronDown />
+            </span>
+            <small>Departures are available from Kathmandu.</small>
+          </label>
+          <label>
+            Trip length
+            <select value={trip.days} onChange={(e) => update({ ...trip, days: e.target.value })}>
+              {Array.from({ length: 30 }, (_, i) => (
+                <option key={i} value={i + 1}>
+                  {i === 0
+                    ? "1 day (day trip)"
+                    : i + 1 + " days / " + i + (i === 1 ? " night" : " nights")}
+                </option>
+              ))}
+            </select>
+            <small>Includes outbound and return travel.</small>
+          </label>
+        </div>
+        <div className="pair divided">
+          <div>
+            <span id="party">Who is traveling?</span>
+            <div className="party" role="group" aria-labelledby="party">
+              <button type="button" aria-pressed={solo} onClick={() => setParty(true)}>
+                <UserRound /> Solo
+              </button>
+              <button type="button" aria-pressed={!solo} onClick={() => setParty(false)}>
+                <UsersRound /> Group
+              </button>
             </div>
           </div>
-          {counter("days", "Trip length", 30)}
-          {counter("party_size", "Travelers", 20)}
-          <div className="field">
-            <label htmlFor="budget">
-              <Wallet />
-              Total budget <small>for everyone</small>
-            </label>
-            <div className="control money">
-              <span>NPR</span>
+          {!solo && (
+            <label>
+              Party size (travelers)
               <input
-                id="budget"
                 type="number"
+                min="2"
+                max="20"
                 inputMode="numeric"
                 required
+                value={trip.party_size}
+                onChange={(e) => update({ ...trip, party_size: e.target.value })}
+              />
+              <small>Total number of travelers in your group.</small>
+            </label>
+          )}
+          <label className="budget">
+            {solo ? "Total budget (NPR)" : "Total budget for the entire group (NPR)"}
+            <span className="money">
+              <span>NPR</span>
+              <input
+                type="number"
                 min="1"
                 max="10000000"
-                placeholder="20,000"
+                inputMode="numeric"
+                required
                 value={trip.budget_npr}
+                placeholder="60,000"
                 onChange={(e) => update({ ...trip, budget_npr: e.target.value })}
               />
-            </div>
-          </div>
-        </div>
-        <div className="interest-head">
-          <h2 id="interests">
-            Your interests <small>Pick one or more</small>
-          </h2>
-        </div>
-        <div className="chips" role="group" aria-labelledby="interests">
-          {interests.map(([tag, Icon]) => {
-            const active = trip.interests.includes(tag);
-            return (
-              <button
-                key={tag}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  setMissing(false);
-                  update({
-                    ...trip,
-                    interests: active
-                      ? trip.interests.filter((t) => t !== tag)
-                      : [...trip.interests, tag],
-                  });
-                }}
-              >
-                <Icon />
-                {label(tag)}
-              </button>
-            );
-          })}
-        </div>
-        {notes && (
-          <label className="notes">
-            Anything else you’d like to do?{" "}
-            <small>Optional · English · {trip.preferences.length}/300</small>
-            <textarea
-              ref={note}
-              rows={2}
-              maxLength={300}
-              placeholder="e.g. Quiet trails and local food markets"
-              value={trip.preferences}
-              onChange={(e) => update({ ...trip, preferences: e.target.value })}
-            />
+            </span>
+            <small>
+              {solo
+                ? "For your entire trip."
+                : "For all travelers combined, including meals and transport."}
+            </small>
           </label>
-        )}
+        </div>
+        <div className="divided" role="group" aria-labelledby="interests">
+          <span id="interests">
+            Interests <span className="desktop">(Select one or more)</span>
+          </span>
+          <div className="chips">
+            {interests.map((tag) => {
+              const active = trip.interests.includes(tag);
+              return (
+                <button
+                  type="button"
+                  key={tag}
+                  aria-pressed={active}
+                  onClick={() => {
+                    setMissing(false);
+                    update({
+                      ...trip,
+                      interests: active
+                        ? trip.interests.filter((t) => t !== tag)
+                        : [...trip.interests, tag],
+                    });
+                  }}
+                >
+                  {active && <Check />}
+                  {label(tag)}
+                </button>
+              );
+            })}
+          </div>
+          {missing && (
+            <p className="alert" role="alert">
+              Choose at least one interest.
+            </p>
+          )}
+        </div>
+        <label className="divided">
+          <span>
+            <span className="desktop">Anything specific you’d like to do? </span>
+            <span className="compact">Short request </span>(Optional)
+          </span>
+          <textarea
+            rows={2}
+            maxLength={300}
+            value={trip.preferences}
+            placeholder="I’d like to see wildlife and explore by boat."
+            onChange={(e) => update({ ...trip, preferences: e.target.value })}
+          />
+          <small>English · {trip.preferences.length}/300</small>
+        </label>
       </fieldset>
-      {(error || missing) && (
+      {error && (
         <p className="alert" role="alert">
-          {error || "Choose at least one interest."}
+          {error}
         </p>
       )}
-      <div className="actions form-actions">
-        <button
-          type="button"
-          className="link"
-          aria-expanded={notes}
-          onClick={() => {
-            setNotes(!notes);
-            if (!notes) requestAnimationFrame(() => note.current?.focus());
-          }}
-        >
-          {notes ? <Minus /> : <Plus />}
-          {notes ? "Hide note" : trip.preferences ? "Edit note" : "Add a note"}
-        </button>
-        <button className="primary submit" disabled={pending}>
+      <div className="actions">
+        <a className="link" href="#home">
+          Back to home
+        </a>
+        <button className="primary" disabled={pending}>
           {pending ? "Checking trip…" : selected ? "Review trip" : "Find destinations"} <ArrowRight />
         </button>
       </div>

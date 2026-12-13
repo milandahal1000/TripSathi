@@ -1,40 +1,75 @@
-# tripsathiv2
+# TripSathi
 
-TripSathi is a Nepal trip planner. Enter trip preferences or browse ten destinations, compare source-linked travel options and review a trip request. The React and TypeScript app uses FastAPI and PostgreSQL.
+TripSathi helps travelers compare ten destinations in Nepal from a Kathmandu starting point. Choose a destination directly or enter your interests and an optional English note to get up to three recommendations. Compare AI matches with shared interests, explore local activities and check source-linked prices.
 
-## First run
+**Phase 3 is complete.** TripSathi reviews trip requests and shows individual rates. Day-by-day itineraries and calculated group costs are planned for Phase 4. See the [project backlog](#backlog).
 
-Use Docker with Compose v2 or later, uv, Node.js 24 or 26 and npm. Run the commands from the repository root in a Linux or macOS shell. The backend pins Python 3.12 in `.python-version`. uv can install it on the first run.
+## Quick start
 
-1. If you don't already have a local `.env`, run `cp .env.example .env`. Replace both placeholders with distinct random passwords before starting PostgreSQL. You can generate each with `openssl rand -hex 24`. Keep this file private and out of Git.
-2. Start PostgreSQL and install the dependencies.
+Use Docker with Compose v2 or later, uv, Node.js 24 or 26 and npm. The backend pins Python 3.12 in `.python-version`. uv can install it on first use. Run the commands in a Linux or macOS shell.
+
+### 1. Get the project
+
+If you already have a checkout, open its root directory and skip the clone.
+
+```sh
+git clone https://github.com/milandahal1000/tripsathiv2.git
+cd tripsathiv2
+```
+
+### 2. Set up the database and dependencies once
+
+If you don't have a local `.env`, run `cp .env.example .env`. Replace both password placeholders with distinct random values before starting PostgreSQL. Run `openssl rand -hex 24` twice to generate them. Keep `.env` private and out of Git.
+
+Run this block from the repository root. It installs the FastAPI backend and React frontend, applies the database migrations, loads the catalog and prepares the recommendation model. It finishes back at the repository root.
 
 ```sh
 docker compose up --wait db
-(cd backend && uv venv && uv pip install -r requirements.txt)
-(cd backend && uv run --env-file ../.env alembic upgrade head)
-(cd backend && uv run --env-file ../.env python seed.py)
-(cd frontend && npm ci)
+
+cd backend
+uv venv
+uv pip install -r requirements.txt
+uv run --env-file ../.env alembic upgrade head
+uv run --env-file ../.env python seed.py
+uv run python minilm.py
+
+cd ../frontend
+npm ci
+cd ..
 ```
 
-3. Start FastAPI in one terminal. The first run of `minilm.py` downloads about 91 MB from Hugging Face and verifies both files. Later runs reuse the local copy.
+The model setup downloads about 91 MB from Hugging Face and verifies both files. Later runs reuse the local copy. If you skip `uv run python minilm.py`, the planner offers shared-interest matching only. The checked-in catalog works without the original spreadsheet.
+
+### 3. Run the app
+
+Open two terminals at the repository root. Use these same commands whenever you restart TripSathi.
+
+**Terminal 1** starts PostgreSQL and FastAPI.
 
 ```sh
+docker compose up --wait db
 cd backend
-uv run python minilm.py
 uv run --env-file ../.env uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-4. Start Vite in another terminal.
+**Terminal 2** starts Vite.
 
 ```sh
 cd frontend
 npm run dev
 ```
 
-Open [TripSathi](http://127.0.0.1:5173/) to plan a trip. On the [system status page](http://127.0.0.1:5173/status), confirm that FastAPI shows **Reachable** and PostgreSQL shows **Connected**. Use **Check again** after restarting a service.
+Open [TripSathi](http://127.0.0.1:5173/). On the [system status page](http://127.0.0.1:5173/status), confirm that FastAPI shows **Reachable** and PostgreSQL shows **Connected**.
 
-For later starts, run `docker compose up --wait db` and repeat steps 3 and 4. Stop the development servers with Ctrl+C and run `docker compose down` at the repository root. This keeps the database volume. PostgreSQL reads the initial passwords on first initialization only. Changing the file alone won't rotate an existing database password.
+If the default ports are busy, use `--port 8001` in the Uvicorn command and replace `npm run dev` with `TRIPSATHI_API=http://127.0.0.1:8001 npm run dev -- --port 5174`. Open [the planner on port 5174](http://127.0.0.1:5174/) or [its status page](http://127.0.0.1:5174/status).
+
+To stop the app, press Ctrl+C in both terminals and run `docker compose down` at the repository root. This keeps the database volume. PostgreSQL reads the initial passwords only when it creates the database. Editing `.env` alone won't rotate existing passwords.
+
+## Try a recommendation
+
+1. Start in Kathmandu with three days, four travelers and a total budget of NPR 60,000. Select **Nature** and **Wildlife**.
+2. Select **Find destinations**. Switch between **AI match** and **Shared interests**. In the seeded catalog, Chitwan should appear first in both lists with a riverfront walk and a jeep safari.
+3. Open Chitwan and select **Choose this destination**. Check that the review shows four travelers and NPR 60,000 total. **Edit trip** should retain your inputs.
 
 ## Phase 1 catalog
 
@@ -47,7 +82,7 @@ uv run --env-file ../.env alembic upgrade head
 uv run --env-file ../.env python seed.py
 ```
 
-The default seed uses a checked-in catalog export, so a fresh checkout needs no spreadsheet. To import the original workbook directly, run `uv run --env-file ../.env python seed.py --workbook "../TripSathi Nepal Travel Data.xlsx"` from `backend`. To compare the original to the snapshot, run `uv run python workbook.py "../TripSathi Nepal Travel Data.xlsx" | diff - data/catalog.json`.
+To import the original workbook directly, run `uv run --env-file ../.env python seed.py --workbook "../TripSathi Nepal Travel Data.xlsx"` from `backend`. To compare the original to the snapshot, run `uv run python workbook.py "../TripSathi Nepal Travel Data.xlsx" | diff - data/catalog.json`.
 
 The migration and seed commands use the local database administrator. FastAPI connects as the read-only application role. Seeding validates the complete input before writing, inserts missing IDs in one transaction and leaves existing records untouched. Corrections to existing IDs require a reviewed database change. Rerunning the seed will neither apply replacements nor delete old records.
 
@@ -66,7 +101,7 @@ If upgrading from Phase 1, run `npm ci` in `frontend` and restart both servers. 
 
 ### Browser checks
 
-1. Leave the duration at three days, set four travelers and NPR 60,000, and choose **Nature** and **Wildlife**. Select **Find destinations**, search for Sauraha and choose Chitwan. Verify the review shows four travelers and NPR 60,000 total. **Edit trip** should retain those inputs.
+1. Follow the [recommendation demo](#try-a-recommendation). You can also find Chitwan by searching for Sauraha under **All destinations**.
 2. Start over and open Charikot directly from the home page. Select **Choose this destination**, then enter one day, one traveler, NPR 9,000 and **Hiking**. Select **Review trip** and check the solo request.
 3. Try a zero budget and a request without interests. Both should prevent submission. Open [an unavailable destination](http://127.0.0.1:5173/#destinations/D99) and check that you can return to the catalog.
 
@@ -76,7 +111,7 @@ Both flows passed in Chromium against the seeded database. Additional checks cov
 
 To upgrade an existing checkout, run `uv pip install -r requirements.txt` and `uv run python minilm.py` from `backend`, then restart FastAPI. No database migration is needed. The API never downloads weights during a request. Without verified files, it shows the shared-interest results with an offline notice.
 
-Repeat browser check 1 and switch between **AI match** and **Shared interests**. Chitwan should appear first in both lists, with a riverfront walk and a jeep safari. Try an English note about boating and ziplining with **Nature** and **Adventure** to compare the methods. Choosing a result uses the same review as choosing directly.
+Try an English note about boating and ziplining with **Nature** and **Adventure** to compare the two ranking methods. Choosing a result uses the same review as choosing directly.
 
 - `POST /api/recommendations` accepts a trip without a selected destination. Both methods score the same destinations with outbound routes from Kathmandu. Time and cost feasibility remain unchecked until the itinerary builder is available.
 - [Sentence-BERT MiniLM](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41) runs locally on CPU with ONNX Runtime. The tokenizer truncates at 256 tokens. The model averages unpadded token embeddings and normalizes the resulting 384-dimensional vectors for cosine similarity.
@@ -94,14 +129,22 @@ The live model and PostgreSQL check scored all ten destinations for each profile
 Run the tests and production build from the repository root after installing dependencies.
 
 ```sh
-(cd backend && uv run --env-file ../.env python -m pytest -q)
-(cd backend && uv run --env-file ../.env python -m pytest -q integration_catalog.py)
+cd backend
+uv run --env-file ../.env python -m pytest -q
+uv run --env-file ../.env python -m pytest -q integration_catalog.py
 # Requires the local MiniLM files and seeded PostgreSQL
-(cd backend && uv run --env-file ../.env python -m pytest -qs integration_recommendations.py)
-(cd frontend && npm run build)
+uv run --env-file ../.env python -m pytest -qs integration_recommendations.py
+
+cd ../frontend
+npm run build
+cd ..
 ```
 
-The health tests use in-memory SQLite and simulate a connection failure. Catalog integration tests require the local migrated and seeded database. They exercise repeat imports in a temporary schema and read the live catalog through FastAPI. To check the live stack with all three services running, request the endpoint through Vite.
+The health tests use in-memory SQLite and simulate a connection failure. Catalog integration tests require the local migrated and seeded database. They exercise repeat imports in a temporary schema and read the live catalog through FastAPI.
+
+### Check the running services
+
+With all three services running, request the health endpoint through Vite. Use port 5174 if you chose the alternate ports.
 
 ```sh
 curl --fail --show-error http://127.0.0.1:5173/api/health
@@ -116,8 +159,6 @@ Expect HTTP 200 and `{"api":"ok","database":"ok"}`. FastAPI runs `SELECT 1` thro
 ### Phase 0 check record
 
 A clean copy passed dependency installation, both API tests and the production build. With a fresh PostgreSQL volume, the browser showed FastAPI as **Reachable** and PostgreSQL as **Connected**. The health request through Vite returned HTTP 200. Separate simulated checks covered outages and recovery.
-
-The live check used alternate ports because the default ports were occupied. To reproduce it, use `--port 8001` with Uvicorn and start Vite with `TRIPSATHI_API=http://127.0.0.1:8001 npm run dev -- --port 5174`. Open [the alternate status page](http://127.0.0.1:5174/status).
 
 ## Backlog
 

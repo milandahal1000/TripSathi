@@ -1,3 +1,6 @@
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Path, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -6,10 +9,36 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from catalog import destination_details, destinations
 from database import database_engine
+from minilm import MiniLM
+from recommendations import catalog_profiles, destination_text, rank
 from trips import TripRequest, validate_trip
 
-app = FastAPI(title="TripSathi")
 engine = database_engine()
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    try:
+        model = MiniLM()
+    except OSError:
+        model = None
+        logger.warning(
+            "MiniLM unavailable. Run python minilm.py and restart for AI ranking."
+        )
+    if model:
+        try:
+            with engine.connect() as connection:
+                profiles = catalog_profiles(connection)
+            for place in profiles.values():
+                model.destination(destination_text(place))
+        except SQLAlchemyError:
+            logger.warning("Catalog unavailable at startup. Will retry on request.")
+    app.state.model = model
+    yield
+
+
+app = FastAPI(title="TripSathi", lifespan=lifespan)
 
 
 @app.get("/api/health")
@@ -72,3 +101,18 @@ def check_trip(trip: TripRequest) -> dict:
             return validate_trip(connection, trip)
     except SQLAlchemyError:
         raise HTTPException(503, "Catalog unavailable") from None
+
+
+@app.post("/api/recommendations")
+def recommend(trip: TripRequest) -> dict:
+    if trip.destination_id is not None:
+        raise HTTPException(
+            422, "Remove the selected destination to get recommendations."
+        )
+    try:
+        with engine.connect() as connection:
+            checked = validate_trip(connection, trip)
+            profiles = catalog_profiles(connection, checked["available_ids"])
+    except SQLAlchemyError:
+        raise HTTPException(503, "Catalog unavailable") from None
+    return {**checked, "rankings": rank(trip, profiles, app.state.model)}

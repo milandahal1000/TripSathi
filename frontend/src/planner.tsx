@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { ArrowLeft, ArrowRight, Check, CircleHelp, MapPin, Pencil, X } from "lucide-react";
 import { api, label, useCatalog, type Destination, type Trip, type Result } from "./api";
 import { DestinationPage, Gallery, Loading, Photo } from "./Destinations";
+import { Recommendations } from "./Recommendations";
 import { TripForm } from "./TripForm";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/lora";
@@ -57,7 +58,10 @@ function Header({ browsing }: { browsing: boolean }) {
             Start in Kathmandu. Enter your trip length, number of travelers and budget for the whole
             group.
           </li>
-          <li>Pick your interests and browse destinations. You can also choose a destination first.</li>
+          <li>
+            Pick interests and add an optional English note for AI matches. You can also choose a
+            destination first.
+          </li>
           <li>
             Review the route and your trip details. Nothing is booked or saved, and rates may need
             confirmation.
@@ -115,7 +119,7 @@ function Planner() {
     setPending(true);
     setError("");
     try {
-      const checked = await api<Result>("trip-requests/validate", {
+      const checked = await api<Result>(place ? "trip-requests/validate" : "recommendations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -128,7 +132,7 @@ function Planner() {
       });
       if (location.hash !== from) return;
       setSelected(place);
-      setResult(checked);
+      setResult({ ...checked, rankings: checked.rankings ?? result?.rankings });
       location.hash = place ? "review" : "destinations";
     } catch (e) {
       if (location.hash === from) setError((e as Error).message);
@@ -166,6 +170,7 @@ function Planner() {
             </a>
             <h1>{result ? "Choose your destination" : "Explore destinations"}</h1>
             {result && <Summary result={result} />}
+            {result?.rankings && <Recommendations rankings={result.rankings} />}
             {data ? (
               <Gallery
                 places={

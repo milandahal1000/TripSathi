@@ -187,7 +187,8 @@ export function TripForm({ trip, update, selected, clear, submit, pending, error
         </div>
         {notes && (
           <label className="notes">
-            Anything else you’d like to do? <small>Optional · {trip.preferences.length}/300</small>
+            Anything else you’d like to do?{" "}
+            <small>Optional · English · {trip.preferences.length}/300</small>
             <textarea
               ref={note}
               rows={2}

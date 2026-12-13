@@ -1,0 +1,32 @@
+[
+  {
+    "id": "wildlife-group",
+    "trip": {"origin":"Kathmandu","days":3,"party_size":4,"budget_npr":60000,"interests":["nature","wildlife"],"preferences":"See wild animals on a jeep safari and walk through a forest."},
+    "grades": {"D01":0,"D02":2,"D03":0,"D04":0,"D05":0,"D06":0,"D07":0,"D08":0,"D09":0,"D10":1}
+  },
+  {
+    "id": "shrine-hike",
+    "trip": {"origin":"Kathmandu","days":3,"party_size":1,"budget_npr":18000,"interests":["hiking","pilgrimage"],"preferences":"Walk up a mountain trail to a hilltop shrine."},
+    "grades": {"D01":2,"D02":0,"D03":2,"D04":0,"D05":0,"D06":1,"D07":0,"D08":0,"D09":0,"D10":1}
+  },
+  {
+    "id": "old-town",
+    "trip": {"origin":"Kathmandu","days":2,"party_size":2,"budget_npr":16000,"interests":["heritage","food"],"preferences":"Explore historic Newar squares, traditional buildings and local sweets."},
+    "grades": {"D01":0,"D02":0,"D03":0,"D04":1,"D05":0,"D06":0,"D07":2,"D08":0,"D09":0,"D10":0}
+  },
+  {
+    "id": "lakeside",
+    "trip": {"origin":"Kathmandu","days":4,"party_size":3,"budget_npr":75000,"interests":["nature","adventure"],"preferences":"Go boating on a lake and try a zipline or bungee jump."},
+    "grades": {"D01":0,"D02":1,"D03":2,"D04":0,"D05":0,"D06":0,"D07":0,"D08":0,"D09":0,"D10":0}
+  },
+  {
+    "id": "buddhist-heritage",
+    "trip": {"origin":"Kathmandu","days":5,"party_size":2,"budget_npr":45000,"interests":["pilgrimage","culture"],"preferences":"Learn about the life of the Buddha and visit Buddhist monasteries."},
+    "grades": {"D01":0,"D02":0,"D03":1,"D04":0,"D05":2,"D06":0,"D07":0,"D08":0,"D09":0,"D10":1}
+  },
+  {
+    "id": "mountain-villages",
+    "trip": {"origin":"Kathmandu","days":10,"party_size":2,"budget_npr":110000,"interests":["trekking","culture"],"preferences":"Trek between mountain villages and learn about local communities."},
+    "grades": {"D01":0,"D02":0,"D03":0,"D04":1,"D05":0,"D06":0,"D07":0,"D08":0,"D09":2,"D10":2}
+  }
+]

@@ -88,7 +88,7 @@ export function Gallery({ places, home = false }: { places: Destination[]; home?
   );
 }
 
-function Source({ url }: { url: string }) {
+export function Source({ url }: { url: string }) {
   if (!URL.canParse(url) || !["https:", "http:"].includes(new URL(url).protocol)) return null;
   return (
     <a className="link" href={url} target="_blank" rel="noopener noreferrer">

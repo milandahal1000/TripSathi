@@ -23,6 +23,12 @@ def test_reference_profiles():
             assert response.status_code == 200
             assert trip["preferences"] not in response.text
             result = response.json()
+            assert sorted(result["estimates"]) == result["available_ids"]
+            for ref, estimate in result["estimates"].items():
+                direct = client.post(
+                    "/api/itineraries", json={**trip, "destination_id": ref}
+                )
+                assert direct.json()["plan"]["summary"] == estimate
             grades = case["grades"]
             assert set(grades) == set(result["available_ids"])
             assert set(grades.values()) <= {0, 1, 2} and 2 in grades.values()

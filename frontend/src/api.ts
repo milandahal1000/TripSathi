@@ -62,6 +62,9 @@ export type Result = {
   destination_id: string | null;
   available_ids: string[];
   rankings?: Rankings;
+  estimates?: Record<string, Estimate>;
+  plan?: Plan;
+  entry_id?: string | null;
   warning: string | null;
 };
 
@@ -122,4 +125,48 @@ export type Match = {
 export type Rankings = {
   semantic: Match[] | null;
   baseline: Match[];
+};
+
+export type Amount = { low: number | null; high: number | null };
+export type Estimate = Amount &
+  (
+    | { status: "unavailable"; reason: string }
+    | {
+        status: "within" | "over" | "range" | "incomplete";
+        remaining: number | null;
+        shortfall: number;
+        possible_overrun: number | null;
+        per_person_low: number | null;
+        per_person_high: number | null;
+      }
+  );
+
+type Charge = Amount & {
+  name: string;
+  quantity: number | null;
+  capacity: number | null;
+  unit: string | null;
+  rate_low: number | null;
+  rate_high: number | null;
+  evidence: string | null;
+  checked_on: string | null;
+  source_url: string | null;
+  reason: string | null;
+};
+
+type Stop = {
+  start: string;
+  end: string | null;
+  kind: "transport" | "stay" | "walk" | "activity" | "free";
+  name: string;
+  note: string;
+};
+
+export type Plan = {
+  summary: Estimate;
+  days: (Amount & { day: number; title: string; incomplete: boolean; events: Stop[] })[];
+  charges: (Amount & { name: string; incomplete: boolean; lines: Charge[] })[];
+  entry_options: { id: string; category: string }[];
+  car: boolean;
+  can_switch: boolean;
 };

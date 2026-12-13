@@ -2,7 +2,7 @@
 
 TripSathi helps travelers compare ten destinations in Nepal from a Kathmandu starting point. Choose a destination directly or enter your interests and an optional English note to get up to three recommendations. Compare AI matches with shared interests, explore local activities and check source-linked prices.
 
-**Phase 3 is complete.** TripSathi reviews trip requests and shows individual rates. Day-by-day itineraries and calculated group costs are planned for Phase 4. See the [project backlog](#backlog).
+**Phase 4 is complete.** Build a [day-by-day itinerary](#phase-4-itineraries-and-costs), check the whole party's costs against your budget and print or save the plan as a PDF. Six destinations support a schedule. The other four explain which travel details are missing. See the [project backlog](#backlog).
 
 ## Quick start
 
@@ -69,7 +69,8 @@ To stop the app, press Ctrl+C in both terminals and run `docker compose down` at
 
 1. From the home page, choose **Plan a trip**. Start in Kathmandu with three days, select **Group**, and enter four travelers and a total budget of NPR 60,000. Select **Nature** and **Wildlife**.
 2. Select **Find destinations**. Switch between **AI match** and **Shared interests**. In the seeded catalog, Chitwan should appear first in both lists with a riverfront walk and a jeep safari.
-3. Select **Plan this trip** on the Chitwan card, or open its title to see details and select **Choose this destination**. Check that the review shows four travelers and NPR 60,000 total. **Edit trip** should retain your inputs.
+3. Select **Plan this trip** on the Chitwan card, or open its title and select **Choose this destination**. Check the three-day schedule and the group estimate of **NPR 47,336–58,936**. On mobile, open **Breakdown**. Expand **Lodging** and **Activities** to see the room and ticket calculations.
+4. Select **Edit trip**. Keep the same inputs and change the budget to NPR 50,000, then select **Build itinerary**. The upper estimate exceeds this budget by NPR 8,936. Repeat with NPR 20,000 to see a minimum shortfall of NPR 27,336.
 
 ## Phase 1 catalog
 
@@ -96,13 +97,13 @@ If upgrading from Phase 1, run `npm ci` in `frontend` and restart both servers. 
 
 - Start in Kathmandu, the only seeded origin. Enter a duration of 1–30 days, 1–20 travelers, a whole-party budget of NPR 1–10,000,000 and at least one interest. The optional note accepts up to 300 characters.
 - `POST /api/trip-requests/validate` checks the request and outbound route availability. Without a destination it returns eligible catalog IDs in catalog order. With a destination it also warns if a separate return route is missing. The API omits the note from responses. Refreshing clears the draft.
-- The review shows the entered budget. Destination pages list individual prices and missing quotes. Schedule feasibility and calculated trip costs come in Phase 4.
+- Destination pages list individual prices and missing quotes. Building an itinerary checks timing and calculates trip costs for the selected party.
 - Photos, fonts and icons are served locally. See [photo credits](frontend/public/credits.html) and [font and icon licenses](frontend/public/licenses.txt).
 
 ### Browser checks
 
 1. Follow the [recommendation demo](#try-a-recommendation). You can also find Chitwan by searching for Sauraha under **All destinations**.
-2. Start over and open Charikot directly from the home page. Select **Choose this destination**, then choose one day, **Solo**, NPR 9,000 and **Hiking**. Select **Review trip** and check the solo request.
+2. Start over and open Charikot directly from the home page. Select **Choose this destination**, then choose one day, **Solo**, NPR 9,000 and **Hiking**. Select **Build itinerary**. The round trip needs more time. Edit the trip to two days for a solo estimate of NPR 5,138–7,138. With three days, the temple visit needs a quote.
 3. Try a zero budget and a request without interests. Both should prevent submission. Open [an unavailable destination](http://127.0.0.1:5173/#destinations/D99) and check that you can return to the catalog.
 
 Both flows passed in Chromium against the seeded database. Additional checks covered keyboard navigation, layouts from 320 to 1440 pixels, all ten detail pages, a missing return route, empty results and recovery from a simulated catalog outage.
@@ -111,9 +112,9 @@ Both flows passed in Chromium against the seeded database. Additional checks cov
 
 To upgrade an existing checkout, run `uv pip install -r requirements.txt` and `uv run python minilm.py` from `backend`, then restart FastAPI. No database migration is needed. The API never downloads weights during a request. Without verified files, it shows the shared-interest results with an offline notice.
 
-Try an English note about boating and ziplining with **Nature** and **Adventure** to compare the two ranking methods. Choosing a result uses the same review as choosing directly.
+Try an English note about boating and ziplining with **Nature** and **Adventure** to compare the two ranking methods. Choosing a result uses the same planner as choosing directly.
 
-- `POST /api/recommendations` accepts a trip without a selected destination. Both methods score the same destinations with outbound routes from Kathmandu. Time and cost feasibility remain unchecked until the itinerary builder is available.
+- `POST /api/recommendations` accepts a trip without a selected destination. Both methods score the same destinations with outbound routes from Kathmandu. The response includes an `estimates` map keyed by destination ID. The browser hides unavailable schedules from both lists and shows the budget status for each pick. All destinations remain browsable.
 - [Sentence-BERT MiniLM](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41) runs locally on CPU with ONNX Runtime. The tokenizer truncates at 256 tokens. The model averages unpadded token embeddings and normalizes the resulting 384-dimensional vectors for cosine similarity.
 - Each server process precomputes catalog vectors at startup using the name, description, tags and distinct activity names. A change to the input text triggers a fresh embedding on the next request. The model revision has its own local directory and each model instance has its own cache. The service encodes the selected interests and optional English note per request without storing the note or its vector.
 - The baseline counts shared destination tags. Both methods break ties by destination ID. The API returns both full rankings. The browser shows up to three picks, hiding zero-overlap baseline entries. The cards show catalog evidence for the trip, without assigning individual words a model score.
@@ -123,6 +124,37 @@ Try an English note about boating and ziplining with **Nature** and **Adventure*
 [Six synthetic traveler profiles](backend/data/reference_profiles.json) include a hand-assigned grade for every destination. A grade of 2 means a strong fit for the stated experience, 1 a partial fit and 0 little or no support in the catalog. These grades describe interest fit only. They are fixtures for repeatable testing. Independent traveler judgments and the final Precision@3 and nDCG@3 comparison remain open.
 
 The live model and PostgreSQL check scored all ten destinations for each profile. With the seeded catalog, both methods ranked Chitwan first for the wildlife group. For the lakeside profile, AI ranked Pokhara first while the tag tie put Chitwan first. Chromium checks covered switching methods, editing the trip, choosing a recommendation, the offline notice and mobile layouts.
+
+## Phase 4 itineraries and costs
+
+An existing Phase 3 checkout only needs a restart. No new packages, migrations or seed changes are required. Both entry points send a trip to `POST /api/itineraries`. The server validates each edit and rebuilds the schedule and charges from the catalog. A minimal example uses the default bus service.
+
+```sh
+curl --fail --show-error http://127.0.0.1:5173/api/itineraries \
+  -H 'Content-Type: application/json' \
+  -d '{"origin":"Kathmandu","destination_id":"D02","days":3,"party_size":4,"budget_npr":60000,"interests":["nature","wildlife"]}'
+```
+
+The response contains `plan.days`, `plan.charges` and `plan.summary`. The daily amounts and the category breakdown are two views of the same costs. **Print or save PDF** uses the browser's print dialog. Refreshing clears the plan.
+
+| Kathmandu round trip | What the seeded catalog supports |
+| --- | --- |
+| Charikot | Two days for bus travel, a bazaar walk and an overnight stay. A third day adds Dolakha Bhimsen Temple with a 90-minute walk each way and an unconfirmed admission or donation. |
+| Chitwan via Sauraha | Two days use the earlier outbound bus and the afternoon jeep safari. Three days allow a riverfront walk and a morning safari or cultural visit. The half-day safari takes up to seven travelers. The canoe and safari tour takes up to eight and reserves the day through sunset. A party beyond the selected tour's limit needs a confirmed group departure. |
+| Bhaktapur | A provisional old-town day trip allows 90 minutes by road each way. Confirm vehicle capacity, the return service, entry, meals and local charges. One day incurs no lodging cost. |
+| Pokhara, Janakpur and Lumbini | Allow at least two days for Pokhara or Janakpur and three for Lumbini. The plans identify missing stay, meal or activity prices. |
+| Bandipur, Nagarkot, Ghandruk and Langtang Valley | Incomplete connections, return times or trek stages prevent a usable schedule. Open a destination directly for the specific gap. |
+
+Times are local to Nepal. The planner uses the longer listed travel duration, checks timed departures and reserves time for walks and check-in or checkout. Where departure times are missing it assumes 07:00, or 06:00 for the six-hour private car allowance to Sauraha. Central stays allow 30 minutes at arrival and departure. Most local walks allow 15 minutes each way. Extra days are free time with meals and overnight costs where applicable. Confirm dates, opening hours, walking distances, prices and inclusions before traveling.
+
+### Reading the budget
+
+For the [four-person Chitwan demo](#try-a-recommendation), the two buses cost NPR 8,028. Four safari tickets start at NPR 23,708 including park entry and guide. Two rooms for two nights cost an estimated NPR 7,200–10,400. Seven meals per traveler add NPR 8,400–16,800. That leaves **NPR 1,064** at the upper estimate. See the [catalog notes](docs/catalog.md) for rate sources and limitations.
+
+- Charikot and Sauraha assume two people per room, rounded up to whole rooms. Meal allowances cover one meal on a day trip, two on each overnight trip's arrival and departure days and three on intervening days.
+- **Use private car outbound** sets `outbound` to `private_car` for Chitwan. Five people require two four-seat cars. The return still uses the separately priced bus.
+- In Bhaktapur and Lumbini, select an admission rate only if the whole party qualifies. The API accepts an `entry_id` from `plan.entry_options`. Mixed or unconfirmed groups need a quote.
+- **Within budget** requires every charge and an upper estimate within the limit. **May exceed budget** means the range crosses the limit. **Over budget** shows the minimum shortfall. **Incomplete estimate** excludes unknown charges from the subtotal and never counts them as free. A scheduling failure returns `unavailable` with a reason and no days.
 
 ## Verification
 
@@ -140,7 +172,7 @@ npm run build
 cd ..
 ```
 
-The health tests use in-memory SQLite and simulate a connection failure. Catalog integration tests require the local migrated and seeded database. They exercise repeat imports in a temporary schema and read the live catalog through FastAPI.
+The health tests use in-memory SQLite and simulate a connection failure. Catalog integration tests require the local migrated and seeded database. They exercise repeat imports in a temporary schema and read the live catalog through FastAPI. The planner tests cover capacity, budget boundaries, missing charges, conflicting starts, client-supplied totals and daily cost reconciliation. The live model check compares recommendation estimates with direct itinerary requests for all 60 profile and destination pairs.
 
 ### Check the running services
 
@@ -168,7 +200,7 @@ A clean copy passed dependency installation, both API tests and the production b
 | 1 | Migrate and import the travel workbook | Two seed runs produce 10 unique destinations with source-linked records and documented route gaps | Complete |
 | 2 | Trip form and browsing | A valid request can select Charikot or Chitwan from the catalog | Complete |
 | 3 | Semantic and tag recommendations | Both rankers score the same profiles and the page explains recommendations | Complete |
-| 4 | Itineraries and party costs | Solo and group plans account for capacity and flag missing charges | Pending |
+| 4 | Itineraries and party costs | Solo and group plans account for capacity and flag missing charges | Complete |
 | 5 | Nearby stops and budget fallback | Charikot offers both revision choices and cheaper options precede alternative destinations | Pending |
 | 6 | Testing, security and evaluation | Checks and defense cases pass and measured Precision@3 and nDCG@3 are recorded | Pending |
 | 7 | Defense preparation | The documented walkthrough works after a clean restart with prepared data and model | Pending |

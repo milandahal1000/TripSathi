@@ -56,7 +56,7 @@ export function Layout({ planning, children }: { planning?: boolean; children: R
             or choose a destination directly.
           </li>
           <li>
-            Review your trip and individual rates. Trips are not saved or booked. Confirm travel times and
+            Review your daily schedule and group estimate. Print a copy or save a PDF. Confirm times and
             costs before traveling.
           </li>
         </ol>

@@ -190,7 +190,7 @@ export function TripForm({ trip, update, selected, clear, submit, pending, error
           Back to home
         </a>
         <button className="primary" disabled={pending}>
-          {pending ? "Checking trip…" : selected ? "Review trip" : "Find destinations"} <ArrowRight />
+          {pending ? "Checking trip…" : selected ? "Build itinerary" : "Find destinations"} <ArrowRight />
         </button>
       </div>
     </form>

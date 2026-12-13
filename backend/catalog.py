@@ -149,24 +149,36 @@ def destination_details(connection, destination_id):
         {**place, "related_ids": sorted(place["related_ids"])} for place in places
     ]
 
+    options = planning_options(connection, [destination_id])[destination_id]
+    for table in (activities, transport, stays_and_meals):
+        result[table.name] = list(options[table.name].values())
+    return result
+
+
+def planning_options(connection, ids):
+    """Load the same tariffs and ordered legs for one plan or a set of matches."""
+    tables = (activities, transport, stays_and_meals)
+    result = {ref: {table.name: {} for table in tables} for ref in ids}
     legs = connection.execute(
         route_legs.select()
         .join(prices, route_legs.c.transport_id == prices.c.id)
-        .where(prices.c.destination_id == destination_id)
+        .where(prices.c.destination_id.in_(ids))
         .order_by(route_legs.c.transport_id, route_legs.c.position)
     ).mappings()
     by_route = {}
     for leg in legs:
         by_route.setdefault(leg["transport_id"], []).append(dict(leg))
 
-    for table in (activities, transport, stays_and_meals):
+    for table in tables:
         options = connection.execute(
             select(table, *[c for c in prices.c if c.name != "id"])
             .join_from(table, prices)
-            .where(prices.c.destination_id == destination_id)
+            .where(prices.c.destination_id.in_(ids))
             .order_by(table.c.id)
         ).mappings()
-        result[table.name] = [dict(option) for option in options]
-    for option in result["transport"]:
-        option["legs"] = by_route.get(option["id"], [])
+        for row in options:
+            item = dict(row)
+            if table is transport:
+                item["legs"] = by_route.get(row.id, [])
+            result[row.destination_id][table.name][row.id] = item
     return result

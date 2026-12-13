@@ -1,0 +1,94 @@
+.itinerary h1 { margin-top: 4px; }
+.itinerary .section-head { margin-bottom: 32px; }
+.meta, .day-head, .transport-choice, .cost-row, .category summary span, .mobile-total, .event h3 {
+  display: flex; align-items: center; gap: 8px;
+}
+.meta, .day-head, .transport-choice, .cost-row { flex-wrap: wrap; }
+.meta { font-size: 14px; color: var(--muted); }
+.plan-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(342px, 1fr); gap: 32px; align-items: start; }
+.timeline { display: grid; gap: 24px; min-width: 0; }
+.timeline .alert, .itinerary > .alert { margin: 0; }
+.admission { display: grid; gap: 6px; padding: 16px; font-weight: 600; }
+.admission select { max-width: 100%; }
+.timeline .alert p, .itinerary > .alert p { color: inherit; }
+.itinerary h2 { font: 600 20px/28px "DM Sans Variable", sans-serif; letter-spacing: -.1px; }
+.day, .request, #costs { padding: 24px; }
+.day-head { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.day-head .rank, .budget-badge.within { background: var(--mint); color: var(--green); }
+.day-head small { margin-left: auto; font-size: 12px; font-weight: 600; }
+.event { margin-top: 16px; display: grid; grid-template-columns: 100px 1fr; gap: 16px; }
+.event time { font-size: 12px; color: var(--muted); font-weight: 600; padding-top: 4px; font-variant-numeric: tabular-nums; }
+.event h3 { font-size: 16px; line-height: 24px; }
+.event h3 svg { color: var(--green); width: 17px; height: 17px; }
+.event p { margin-top: 4px; font-size: 14px; }
+.request { margin-top: 28px; }
+.request .tags, .request .memo, .request .actions, .request .summary { margin-top: 12px; }
+.timeline > p { font-size: 14px; }
+.breakdown { grid-column: 2; grid-row: 1; font-size: 14px; font-variant-numeric: tabular-nums; }
+.mobile-total { display: none; }
+.budget-badge { border-radius: 99px; font-size: 12px; font-weight: 600; padding: 4px 9px; background: #fef0db; color: #733d08; }
+.budget-badge.over { color: #8c281d; background: #fee4e2; }
+.pick-top .budget-badge { margin-left: auto; }
+.cost-row { justify-content: space-between; }
+#costs > p { margin: 8px 0 18px; }
+.category { border-bottom: 1px solid var(--line); }
+.category summary { font-size: 14px; color: var(--muted); padding-block: 11px; font-weight: 400; flex-wrap: wrap; }
+.category strong { color: var(--ink); font-weight: 600; }
+.category summary:hover { color: var(--green); }
+.category summary svg { width: 15px; }
+.rate { padding: 8px 2px 14px; overflow-wrap: anywhere; }
+.rate small, .rate div, #costs > p:last-of-type { font-size: 12px; }
+.rate p { margin-top: 4px; }
+.rate .link { font-size: 12px; }
+.totals { background: var(--sand); padding: 14px; border-radius: 12px; margin: 22px 0 14px; font-size: 13px; }
+.totals .cost-row { gap: 2px 8px; }
+.totals .cost-row + .cost-row, .totals p { margin-top: 10px; }
+.totals strong { font-weight: 600; font-size: 18px; color: var(--green); }
+.totals b { font-weight: 600; }
+.risk { color: #873c22; }
+.print { width: 100%; }
+@media (max-width: 1023px) {
+  .plan-grid { gap: 18px; grid-template-columns: minmax(0, 1fr) 320px; }
+  .day, #costs { padding: 16px; }
+  .event { grid-template-columns: 1fr; gap: 2px; }
+}
+@media (max-width: 767px) {
+  .itinerary { display: flex; flex-direction: column; }
+  .itinerary .section-head { margin-bottom: 20px; }
+  .meta { font-size: 13px; }
+  .plan-grid { display: contents; }
+  .breakdown { order: -1; background: var(--sand); border-width: 0 0 1px; border-radius: 0; margin: -24px -16px 24px; }
+  .mobile-total { display: flex; justify-content: space-between; padding: 10px 16px; flex-wrap: wrap; }
+  .mobile-total small { font-size: 12px; display: block; }
+  .mobile-total strong { font-size: 18px; color: var(--green); }
+  .mobile-total .budget-badge { display: block; width: fit-content; margin-top: 4px; }
+  .mobile-total .secondary { padding-inline: 12px; font-size: 13px; border-color: var(--line); }
+  .mobile-total button[aria-expanded=true] svg { transform: rotate(180deg); }
+  #costs { background: white; }
+  #costs:not(.expanded) { display: none; }
+  .timeline { gap: 16px; }
+  .itinerary h2 { font-size: 16px; line-height: 24px; color: var(--green); }
+  .day-head { gap: 4px 8px; }
+  .day-head small { margin-left: 0; }
+  .event { margin-top: 12px; }
+  .event h3 { font-size: 15px; }
+  .event p { font-size: 13px; }
+  .request { padding: 16px; }
+  .request .actions { gap: 12px; }
+}
+@media print {
+  header, footer, .itinerary button, .itinerary a, .mobile-total, .transport-choice, .request,
+  #costs > p:first-of-type, .category summary svg, .timeline [role=status], .admission { display: none; }
+  .itinerary, .plan-grid, .timeline, .breakdown, #costs:not(.expanded) { display: block; }
+  .itinerary { width: 100%; padding: 0; }
+  .itinerary .section-head { margin-bottom: 12px; }
+  .breakdown { margin: 0; }
+  .category::details-content { content-visibility: visible; }
+  .category summary { padding-block: 5px; }
+  .rate { padding: 4px 0; font-size: 12px; }
+  .rate p, .rate small { display: inline; margin-left: 8px; }
+  .totals, .category, .day, .event { break-inside: avoid; }
+  .day { margin: 10px 0; padding: 14px; }
+  .event { margin-top: 8px; grid-template-columns: 100px 1fr; gap: 12px; }
+  .event p { margin-top: 0; }
+}

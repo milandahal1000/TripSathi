@@ -7,11 +7,12 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from catalog import destination_details, destinations
+from catalog import destination_details, destinations, planning_options
 from database import database_engine
+from itinerary import ENTRY, build_plan
 from minilm import MiniLM
 from recommendations import catalog_profiles, destination_text, rank
-from trips import TripRequest, validate_trip
+from trips import ItineraryRequest, TripRequest, validate_trip
 
 engine = database_engine()
 logger = logging.getLogger(__name__)
@@ -86,6 +87,8 @@ async def validation_error(request: Request, exc: RequestValidationError):
         "interests": "Choose at least one interest, without duplicates.",
         "preferences": "Keep your preferences within 300 characters.",
         "destination_id": "Choose a valid destination.",
+        "outbound": "Choose a listed outbound transport option.",
+        "entry_id": "Choose an admission rate for this destination.",
     }
     location = exc.errors()[0]["loc"]
     field = location[1] if len(location) > 1 else None
@@ -113,6 +116,44 @@ def recommend(trip: TripRequest) -> dict:
         with engine.connect() as connection:
             checked = validate_trip(connection, trip)
             profiles = catalog_profiles(connection, checked["available_ids"])
+            options = planning_options(connection, checked["available_ids"])
     except SQLAlchemyError:
         raise HTTPException(503, "Catalog unavailable") from None
-    return {**checked, "rankings": rank(trip, profiles, app.state.model)}
+    estimates = {
+        ref: build_plan(trip, ref, items)["summary"] for ref, items in options.items()
+    }
+    return {
+        **checked,
+        "rankings": rank(trip, profiles, app.state.model),
+        "estimates": estimates,
+    }
+
+
+@app.post("/api/itineraries")
+def itinerary(trip: ItineraryRequest) -> dict:
+    if trip.entry_id and (
+        trip.destination_id not in ENTRY
+        or trip.entry_id not in ENTRY[trip.destination_id][1]
+    ):
+        raise HTTPException(
+            422, "This admission rate does not apply to this destination."
+        )
+    car = trip.outbound == "private_car"
+    if car and trip.destination_id != "D02":
+        raise HTTPException(
+            422, "The private outbound option is only available for Sauraha."
+        )
+    try:
+        with engine.connect() as connection:
+            checked = validate_trip(connection, trip)
+            options = planning_options(connection, [trip.destination_id])
+    except SQLAlchemyError:
+        raise HTTPException(503, "Catalog unavailable") from None
+    plan = build_plan(
+        trip,
+        trip.destination_id,
+        options[trip.destination_id],
+        car=car,
+        entry_id=trip.entry_id,
+    )
+    return {**checked, "plan": plan}

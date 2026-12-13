@@ -38,6 +38,12 @@ class TripRequest(BaseModel):
         return values
 
 
+class ItineraryRequest(TripRequest):
+    destination_id: str = Field(pattern=r"^D[0-9]{2}$")
+    outbound: Literal["default", "private_car"] = "default"
+    entry_id: str | None = Field(default=None, pattern=r"^A[0-9]{2}$")
+
+
 def validate_trip(connection, trip: TripRequest):
     if trip.origin.strip().casefold() != "kathmandu":
         raise HTTPException(422, "Only departures from Kathmandu are supported.")

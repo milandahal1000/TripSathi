@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowLeft, ArrowRight, Check, Compass, Pencil } from "lucide-react";
-import { api, label, useCatalog, type Destination, type Trip, type Result } from "./api";
-import { DestinationPage, Gallery, Loading, Photo } from "./Destinations";
+import { ArrowLeft, ArrowRight, Compass } from "lucide-react";
+import { api, useCatalog, type Destination, type Trip, type Result } from "./api";
+import { Layout } from "./Layout";
+import { DestinationPage, Gallery, Loading } from "./Destinations";
 import { Recommendations } from "./Recommendations";
 import { TripForm } from "./TripForm";
-import { Layout } from "./Layout";
+import { Itinerary } from "./Itinerary";
 
 const initial: Trip = {
   origin: "Kathmandu",
@@ -31,6 +32,7 @@ function Planner() {
   const [trip, setTrip] = useState(initial);
   const [selected, setSelected] = useState<Pick<Destination, "id" | "name">>();
   const [result, setResult] = useState<Result>();
+  const [previous, setPrevious] = useState<Result>();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const { data, ...catalog } = useCatalog<Destination[]>("destinations");
@@ -53,17 +55,18 @@ function Planner() {
   }, [page]);
 
   function update(next: Trip) {
+    if (result?.plan) setPrevious(result);
     setTrip(next);
     setError("");
     setResult(undefined);
   }
 
-  async function submit(place?: Pick<Destination, "id" | "name">) {
+  async function submit(place?: Pick<Destination, "id" | "name">, car = false, entryId?: string | null) {
     const from = location.hash;
     setPending(true);
     setError("");
     try {
-      const checked = await api<Result>(place ? "trip-requests/validate" : "recommendations", {
+      const checked = await api<Result>(place ? "itineraries" : "recommendations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -72,17 +75,32 @@ function Planner() {
           party_size: Number(trip.party_size),
           budget_npr: Number(trip.budget_npr),
           destination_id: place?.id,
+          entry_id: entryId || undefined,
+          outbound: car ? "private_car" : undefined,
         }),
       });
       if (location.hash !== from) return;
       setSelected(place);
-      setResult({ ...checked, rankings: checked.rankings ?? result?.rankings });
-      location.hash = place ? "review" : "destinations";
+      if (result?.plan) setPrevious(result);
+      setResult({
+        ...checked,
+        estimates: checked.estimates ?? result?.estimates,
+        rankings: checked.rankings ?? result?.rankings,
+      });
+      location.hash = place ? "itinerary" : "destinations";
     } catch (e) {
       if (location.hash === from) setError((e as Error).message);
     } finally {
       setPending(false);
     }
+  }
+
+  function rebuild() {
+    const last = result ?? previous;
+    if (selected && last?.destination_id === selected.id) {
+      return submit(selected, last.plan?.car, last.entry_id);
+    }
+    return submit(selected);
   }
 
   function choose(place: Destination) {
@@ -94,7 +112,7 @@ function Planner() {
   }
 
   return (
-    <Layout planning={page === "#plan" || page === "#review"}>
+    <Layout planning={page === "#plan" || page === "#itinerary"}>
       <main ref={main} tabIndex={-1}>
         {browsing && detailId && !/^D[0-9]{2}$/.test(detailId) ? (
           <div className="wrap page">
@@ -138,61 +156,29 @@ function Planner() {
               <Loading {...catalog} />
             )}
           </section>
-        ) : page === "#review" && result?.destination_id ? (
-          <div className="wrap page">
-            <a className="link" href="#destinations">
-              <ArrowLeft />
-              Change destination
-            </a>
-            <section className="intro panel">
-              <Photo id={result.destination_id} />
-              <div>
-                <span className="location">
-                  <Check />
-                  Trip request reviewed
-                </span>
-                <h1>{result.destination}</h1>
-                <Summary result={result} />
-                <div className="tags">
-                  {trip.interests.map((tag) => (
-                    <span key={tag}>{label(tag)}</span>
-                  ))}
-                </div>
-                {trip.preferences && <p className="memo">{trip.preferences}</p>}
-                {result.warning && (
-                  <p role="alert" className="alert">
-                    {result.warning}
-                  </p>
-                )}
-                <p>
-                  These are your trip preferences. Travel times and final costs still need confirmation.
-                </p>
-                <div className="actions">
-                  <a className="primary" href="#plan">
-                    <Pencil />
-                    Edit trip
-                  </a>
-                  <a
-                    className="link"
-                    href="#home"
-                    onClick={() => {
-                      update(initial);
-                      setSelected(undefined);
-                    }}
-                  >
-                    Start over
-                  </a>
-                </div>
-              </div>
-            </section>
-          </div>
+        ) : page === "#itinerary" && result?.plan && selected ? (
+          <Itinerary
+            trip={trip}
+            result={result}
+            plan={result.plan}
+            pending={pending}
+            error={error}
+            previous={previous?.destination_id === result.destination_id ? previous : undefined}
+            changeEntry={(id) => submit(selected, false, id)}
+            switchTransport={() => submit(selected, !result.plan?.car)}
+            reset={() => {
+              update(initial);
+              setSelected(undefined);
+              setPrevious(undefined);
+            }}
+          />
         ) : page === "#plan" ? (
           <div className="wrap page preferences">
             <h1>Tell us about your trip</h1>
             <p>
               Enter your starting city, days and NPR budget{" "}
               {selected
-                ? "to review your trip to " + selected.name + "."
+                ? "to plan your trip to " + selected.name + "."
                 : "to see ranked destinations across Nepal."}
             </p>
             <TripForm
@@ -205,7 +191,7 @@ function Planner() {
                 setSelected(undefined);
                 update(trip);
               }}
-              submit={() => submit(selected)}
+              submit={rebuild}
             />
           </div>
         ) : (

@@ -100,3 +100,30 @@ def test_trip_requests_against_seeded_routes():
     assert (
         client.post(endpoint, json={**trip, "destination_id": "D99"}).status_code == 404
     )
+
+
+def test_live_itineraries():
+    client = TestClient(app)
+    trip = {
+        "origin": "Kathmandu",
+        "days": 3,
+        "party_size": 4,
+        "budget_npr": 60000,
+        "interests": ["nature", "wildlife"],
+        "preferences": "private note",
+    }
+    for ref, status in [
+        ("D01", "incomplete"),
+        ("D02", "within"),
+        ("D10", "unavailable"),
+    ]:
+        response = client.post("/api/itineraries", json={**trip, "destination_id": ref})
+        assert response.status_code == 200
+        assert response.json()["plan"]["summary"]["status"] == status
+        assert "private note" not in response.text
+    assert (
+        client.post(
+            "/api/itineraries", json={**trip, "destination_id": "D99"}
+        ).status_code
+        == 404
+    )

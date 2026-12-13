@@ -1,6 +1,6 @@
 # tripsathiv2
 
-TripSathi is a Nepal trip planner. The React and TypeScript status page checks FastAPI and PostgreSQL. The catalog API serves ten destinations with source-linked travel options and prices.
+TripSathi is a Nepal trip planner. Enter trip preferences or browse ten destinations, compare source-linked travel options and review a trip request. The React and TypeScript app uses FastAPI and PostgreSQL.
 
 ## First run
 
@@ -31,7 +31,7 @@ cd frontend
 npm run dev
 ```
 
-Open [TripSathi](http://127.0.0.1:5173/). Confirm that FastAPI shows **Reachable** and PostgreSQL shows **Connected**. Use **Check again** after restarting a service.
+Open [TripSathi](http://127.0.0.1:5173/) to plan a trip. On the [system status page](http://127.0.0.1:5173/status), confirm that FastAPI shows **Reachable** and PostgreSQL shows **Connected**. Use **Check again** after restarting a service.
 
 For later starts, run `docker compose up --wait db` and repeat steps 3 and 4. Stop the development servers with Ctrl+C and run `docker compose down` at the repository root. This keeps the database volume. PostgreSQL reads the initial passwords on first initialization only. Changing the file alone won't rotate an existing database password.
 
@@ -53,6 +53,23 @@ The migration and seed commands use the local database administrator. FastAPI co
 - [All destinations](http://127.0.0.1:8000/api/destinations) lists profiles, interests, access notes and sources.
 - [Charikot](http://127.0.0.1:8000/api/destinations/D01) and [Chitwan](http://127.0.0.1:8000/api/destinations/D02) show the detail response with activities, nearby places, transport legs, stays and meals.
 - [Catalog notes](docs/catalog.md) explain price units, missing charges and timing gaps for the demo routes.
+
+## Phase 2 trip requests
+
+If upgrading from Phase 1, run `npm ci` in `frontend` and restart both servers. The existing catalog needs no migration.
+
+- Start in Kathmandu, the only seeded origin. Enter a duration of 1–30 days, 1–20 travelers, a whole-party budget of NPR 1–10,000,000 and at least one interest. The optional note accepts up to 300 characters.
+- `POST /api/trip-requests/validate` checks the request and outbound route availability. Without a destination it returns eligible catalog IDs in catalog order. With a destination it also warns if a separate return route is missing. The API omits the note from responses. Refreshing clears the draft.
+- The review shows the entered budget. Destination pages list individual prices and missing quotes. Ranking, schedule feasibility and calculated trip costs come in later phases.
+- Photos, fonts and icons are served locally. See [photo credits](frontend/public/credits.html) and [font and icon licenses](frontend/public/licenses.txt).
+
+### Browser checks
+
+1. Leave the duration at three days, set four travelers and NPR 60,000, and choose **Nature** and **Wildlife**. Select **Find destinations**, search for Sauraha and choose Chitwan. Verify the review shows four travelers and NPR 60,000 total. **Edit trip** should retain those inputs.
+2. Start over and open Charikot directly from the home page. Select **Choose this destination**, then enter one day, one traveler, NPR 9,000 and **Hiking**. Select **Review trip** and check the solo request.
+3. Try a zero budget and a request without interests. Both should prevent submission. Open [an unavailable destination](http://127.0.0.1:5173/#destinations/D99) and check that you can return to the catalog.
+
+Both flows passed in Chromium against the seeded database. Additional checks covered keyboard navigation, layouts from 320 to 1440 pixels, all ten detail pages, a missing return route, empty results and recovery from a simulated catalog outage.
 
 ## Verification
 
@@ -80,7 +97,7 @@ Expect HTTP 200 and `{"api":"ok","database":"ok"}`. FastAPI runs `SELECT 1` thro
 
 A clean copy passed dependency installation, both API tests and the production build. With a fresh PostgreSQL volume, the browser showed FastAPI as **Reachable** and PostgreSQL as **Connected**. The health request through Vite returned HTTP 200. Separate simulated checks covered outages and recovery.
 
-The live check used alternate ports because the default ports were occupied. To reproduce it, change the proxy target in `frontend/vite.config.ts` to `http://127.0.0.1:8001`, use `--port 8001` with Uvicorn and start Vite with `npm run dev -- --port 5174`. Open [the alternate local page](http://127.0.0.1:5174/).
+The live check used alternate ports because the default ports were occupied. To reproduce it, use `--port 8001` with Uvicorn and start Vite with `TRIPSATHI_API=http://127.0.0.1:8001 npm run dev -- --port 5174`. Open [the alternate status page](http://127.0.0.1:5174/status).
 
 ## Backlog
 
@@ -88,7 +105,7 @@ The live check used alternate ports because the default ports were occupied. To 
 | --- | --- | --- | --- |
 | 0 | Local setup and health page | A fresh checkout starts and the page confirms the API and a live PostgreSQL query | Complete |
 | 1 | Migrate and import the travel workbook | Two seed runs produce 10 unique destinations with source-linked records and documented route gaps | Complete |
-| 2 | Trip form and browsing | A valid request can select Charikot or Chitwan from the catalog | Pending |
+| 2 | Trip form and browsing | A valid request can select Charikot or Chitwan from the catalog | Complete |
 | 3 | Semantic and tag recommendations | Both rankers score the same profiles and the page explains recommendations | Pending |
 | 4 | Itineraries and party costs | Solo and group plans account for capacity and flag missing charges | Pending |
 | 5 | Nearby stops and budget fallback | Charikot offers both revision choices and cheaper options precede alternative destinations | Pending |

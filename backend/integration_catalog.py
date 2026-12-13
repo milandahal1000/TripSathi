@@ -68,3 +68,35 @@ def test_live_catalog():
         if ref == "D02":
             assert data["transport"][0]["legs"][0]["departure"] == "07:30:00"
             assert data["activities"][8]["max_group"] == 8
+
+
+def test_trip_requests_against_seeded_routes():
+    client = TestClient(app)
+    endpoint = "/api/trip-requests/validate"
+    trip = {
+        "origin": "Kathmandu",
+        "days": 3,
+        "party_size": 4,
+        "budget_npr": 60000,
+        "interests": ["nature", "wildlife"],
+        "preferences": "private text",
+    }
+    response = client.post(endpoint, json=trip)
+    assert response.status_code == 200
+    assert len(response.json()["available_ids"]) == 10
+    assert "private text" not in response.text
+    for ref, name in [("D01", "Charikot"), ("D02", "Chitwan · Sauraha")]:
+        response = client.post(endpoint, json={**trip, "destination_id": ref})
+        assert response.status_code == 200
+        assert response.json()["destination"] == name
+        assert response.json()["budget_npr"] == 60000
+        assert response.json()["warning"] is None
+    solo = client.post(
+        endpoint, json={**trip, "days": 1, "party_size": 1, "destination_id": "D07"}
+    )
+    assert solo.status_code == 200
+    assert "return" in solo.json()["warning"]
+    assert client.post(endpoint, json={**trip, "origin": "Delhi"}).status_code == 422
+    assert (
+        client.post(endpoint, json={**trip, "destination_id": "D99"}).status_code == 404
+    )

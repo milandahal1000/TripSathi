@@ -1,9 +1,12 @@
-from fastapi import FastAPI, HTTPException, Path, Response
+from fastapi import FastAPI, HTTPException, Path, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from catalog import destination_details, destinations
 from database import database_engine
+from trips import TripRequest, validate_trip
 
 app = FastAPI(title="TripSathi")
 engine = database_engine()
@@ -41,3 +44,31 @@ def get_destination(destination_id: str = Path(pattern=r"^D[0-9]{2}$")) -> dict:
     if destination is None:
         raise HTTPException(404, "Destination not found")
     return destination
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    # FastAPI's default errors include the submitted preference text.
+    messages = {
+        "origin": "Enter a starting city.",
+        "days": "Choose a trip length of 1–30 whole days.",
+        "party_size": "Enter 1–20 travelers.",
+        "budget_npr": "Enter a whole group budget of NPR 1–10,000,000.",
+        "interests": "Choose at least one interest, without duplicates.",
+        "preferences": "Keep your preferences within 300 characters.",
+        "destination_id": "Choose a valid destination.",
+    }
+    location = exc.errors()[0]["loc"]
+    field = location[1] if len(location) > 1 else None
+    return JSONResponse(
+        status_code=422, content={"detail": messages.get(field, "Invalid request.")}
+    )
+
+
+@app.post("/api/trip-requests/validate")
+def check_trip(trip: TripRequest) -> dict:
+    try:
+        with engine.connect() as connection:
+            return validate_trip(connection, trip)
+    except SQLAlchemyError:
+        raise HTTPException(503, "Catalog unavailable") from None

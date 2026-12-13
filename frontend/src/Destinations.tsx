@@ -1,0 +1,210 @@
+import { useState } from "react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, MapPin, Search } from "lucide-react";
+import { label, useCatalog, type Destination, type Details } from "./api";
+
+export function Loading({ error, retry }: { error: string; retry: () => void }) {
+  return error ? (
+    <div className="alert" role="alert">
+      {error}{" "}
+      <button className="link" onClick={retry}>
+        Try again
+      </button>
+    </div>
+  ) : (
+    <p role="status">Loading destinations…</p>
+  );
+}
+
+export function Photo({ id }: { id: string }) {
+  return (
+    <img
+      className="photo"
+      src={`/photos/${id}.jpg`}
+      alt=""
+      loading="lazy"
+      onError={(e) => {
+        e.currentTarget.hidden = true;
+      }}
+    />
+  );
+}
+
+export function Gallery({ places, home = false }: { places: Destination[]; home?: boolean }) {
+  const [query, setQuery] = useState("");
+  const visible = home
+    ? places.slice(0, 4)
+    : places.filter((place) =>
+        [place.name, place.district, ...place.tags.map(label)]
+          .join(" ")
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()),
+      );
+  return (
+    <>
+      {!home && (
+        <label className="search control">
+          <Search />
+          <input
+            aria-label="Search destinations"
+            type="search"
+            value={query}
+            placeholder="Search by place or interest"
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+      )}
+      {!places.length ? (
+        <p role="status">No destinations are available right now.</p>
+      ) : !visible.length ? (
+        <p role="status">
+          No matching destinations.{" "}
+          <button className="link" onClick={() => setQuery("")}>
+            Clear search
+          </button>
+        </p>
+      ) : (
+        <div className="cards">
+          {visible.map((place) => (
+            <a key={place.id} href={`#destinations/${place.id}`} className="card">
+              <Photo id={place.id} />
+              <div>
+                <h3>{place.name}</h3>
+                <span>
+                  <MapPin />
+                  {place.district}
+                </span>
+              </div>
+              <ArrowUpRight className="open" />
+            </a>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Source({ url }: { url: string }) {
+  if (!URL.canParse(url) || !["https:", "http:"].includes(new URL(url).protocol)) return null;
+  return (
+    <a className="link" href={url} target="_blank" rel="noopener noreferrer">
+      Source <ArrowUpRight />
+    </a>
+  );
+}
+
+function priceOf(option: Details["activities"][number]) {
+  const { low, high, charge_unit, evidence } = option;
+  if (low === null) return "Quote needed";
+  const from = high === null || /from/i.test(charge_unit) || /from/i.test(evidence);
+  const range = high !== null && high > low ? "–" + high.toLocaleString("en-US") : "";
+  return `${from ? "From " : ""}NPR ${low.toLocaleString("en-US")}${range}`;
+}
+
+const sections = [
+  ["activities", "Activities & admission"],
+  ["transport", "Getting there"],
+  ["stays_and_meals", "Stays & meals"],
+] as const;
+
+export function DestinationPage({
+  id,
+  choose,
+  pending,
+  error,
+}: {
+  id: string;
+  choose: (place: Destination) => void;
+  pending: boolean;
+  error: string;
+}) {
+  const { data: place, ...state } = useCatalog<Details>("destinations/" + id);
+  return (
+    <div className="wrap page">
+      <a className="link" href="#destinations">
+        <ArrowLeft />
+        All destinations
+      </a>
+      {!place ? (
+        <Loading {...state} />
+      ) : (
+        <>
+          <div className="intro panel">
+            <Photo id={id} />
+            <div>
+              <span className="location">
+                <MapPin />
+                {place.district} district
+              </span>
+              <h1>{place.name}</h1>
+              <p>
+                {place.description} <Source url={place.source_url} />
+              </p>
+              <p>{place.access}</p>
+              <div className="tags">
+                {place.tags.map((tag) => (
+                  <span key={tag}>{label(tag)}</span>
+                ))}
+              </div>
+              <button className="primary" disabled={pending} onClick={() => choose(place)}>
+                {pending ? "Checking route…" : "Choose this destination"}
+                <ArrowRight />
+              </button>
+              {error && (
+                <p className="alert" role="alert">
+                  {error}
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="facts">
+            <section>
+              <h2>Travel costs</h2>
+              <p>Rates are per listed unit. Confirm prices and availability before traveling.</p>
+              {sections.map(([key, title]) => (
+                <details className="panel" key={key}>
+                  <summary>
+                    {title} <ChevronDown />
+                  </summary>
+                  {!place[key].length && <p>No records available.</p>}
+                  {place[key].map((option) => (
+                    <article key={option.id}>
+                      <h3>{option.route ? `${option.route} · ${option.mode}` : option.name}</h3>
+                      <strong>{priceOf(option)}</strong> · {option.charge_unit}
+                      <p>
+                        {[
+                          option.visitor_category,
+                          option.travel_time,
+                          option.minutes && `${option.minutes} min`,
+                          option.evidence,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                      <p>{option.notes}</p>
+                      <small>
+                        Checked {option.checked_on} · <Source url={option.source_url} />
+                      </small>
+                    </article>
+                  ))}
+                </details>
+              ))}
+            </section>
+            <section>
+              <h2>Nearby places</h2>
+              {!place.nearby_places.length && <p>No nearby places listed.</p>}
+              {place.nearby_places.map((p) => (
+                <article key={p.id}>
+                  <h3>{p.name}</h3>
+                  <p>
+                    {p.access} · {p.travel_or_visit_time || "Timing unconfirmed"}{" "}
+                    <Source url={p.source_url} />
+                  </p>
+                </article>
+              ))}
+            </section>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

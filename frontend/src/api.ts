@@ -61,6 +61,7 @@ export type Result = {
   destination: string | null;
   destination_id: string | null;
   available_ids: string[];
+  rankings?: Rankings;
   warning: string | null;
 };
 
@@ -107,3 +108,18 @@ export function useCatalog<T>(path: string) {
     },
   };
 }
+
+export type Match = {
+  id: string;
+  name: string;
+  matched_interests: string[];
+  examples: string[];
+  description: string;
+  overlap: number;
+  cosine: number | null;
+};
+
+export type Rankings = {
+  semantic: Match[] | null;
+  baseline: Match[];
+};

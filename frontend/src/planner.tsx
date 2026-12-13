@@ -1,14 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowLeft, ArrowRight, Check, CircleHelp, MapPin, Pencil, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Compass, Pencil } from "lucide-react";
 import { api, label, useCatalog, type Destination, type Trip, type Result } from "./api";
 import { DestinationPage, Gallery, Loading, Photo } from "./Destinations";
 import { Recommendations } from "./Recommendations";
 import { TripForm } from "./TripForm";
-import "@fontsource-variable/dm-sans";
-import "@fontsource-variable/lora";
-import "@fontsource-variable/lora/wght-italic.css";
-import "./style.css";
+import { Layout } from "./Layout";
 
 const initial: Trip = {
   origin: "Kathmandu",
@@ -18,59 +15,6 @@ const initial: Trip = {
   interests: [],
   preferences: "",
 };
-
-function Header({ browsing }: { browsing: boolean }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  return (
-    <header>
-      <div className="wrap bar">
-        <a className="brand" href="#plan">
-          <svg width="40" height="36" viewBox="0 0 43 38" aria-hidden="true">
-            <circle cx="31" cy="8" r="6" fill="#df683c" />
-            <path
-              fill="currentColor"
-              d="M0 33 17 4l10 17 5-8 11 20H20l-5-9-5 9Zm15-16 5 3 1-3-4-7-5 9Z"
-              fillRule="evenodd"
-            />
-          </svg>
-          TripSathi
-        </a>
-        <nav>
-          <a href="#plan" aria-current={!browsing ? "page" : undefined}>
-            Plan a trip
-          </a>
-          <a href="#destinations" aria-current={browsing ? "page" : undefined}>
-            Destinations
-          </a>
-        </nav>
-        <button className="help" onClick={() => dialog.current?.showModal()}>
-          <CircleHelp />
-          How it works
-        </button>
-      </div>
-      <dialog ref={dialog} aria-labelledby="guide">
-        <button className="close" aria-label="Close" onClick={() => dialog.current?.close()}>
-          <X />
-        </button>
-        <h2 id="guide">How it works</h2>
-        <ol>
-          <li>
-            Start in Kathmandu. Enter your trip length, number of travelers and budget for the whole
-            group.
-          </li>
-          <li>
-            Pick interests and add an optional English note for AI matches. You can also choose a
-            destination first.
-          </li>
-          <li>
-            Review the route and your trip details. Nothing is booked or saved, and rates may need
-            confirmation.
-          </li>
-        </ol>
-      </dialog>
-    </header>
-  );
-}
 
 function Summary({ result }: { result: Result }) {
   return (
@@ -85,7 +29,7 @@ function Summary({ result }: { result: Result }) {
 function Planner() {
   const [page, setPage] = useState(location.hash);
   const [trip, setTrip] = useState(initial);
-  const [selected, setSelected] = useState<Destination>();
+  const [selected, setSelected] = useState<Pick<Destination, "id" | "name">>();
   const [result, setResult] = useState<Result>();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -114,7 +58,7 @@ function Planner() {
     setResult(undefined);
   }
 
-  async function submit(place?: Destination) {
+  async function submit(place?: Pick<Destination, "id" | "name">) {
     const from = location.hash;
     setPending(true);
     setError("");
@@ -150,8 +94,7 @@ function Planner() {
   }
 
   return (
-    <>
-      <Header browsing={browsing} />
+    <Layout planning={page === "#plan" || page === "#review"}>
       <main ref={main} tabIndex={-1}>
         {browsing && detailId && !/^D[0-9]{2}$/.test(detailId) ? (
           <div className="wrap page">
@@ -164,13 +107,25 @@ function Planner() {
           <DestinationPage key={detailId} id={detailId} choose={choose} error={error} pending={pending} />
         ) : browsing ? (
           <section className="wrap page">
-            <a className="link" href="#plan">
-              <ArrowLeft />
-              {result ? "Edit trip" : "Plan a trip"}
-            </a>
-            <h1>{result ? "Choose your destination" : "Explore destinations"}</h1>
-            {result && <Summary result={result} />}
-            {result?.rankings && <Recommendations rankings={result.rankings} />}
+            {result?.rankings ? (
+              <Recommendations
+                result={result}
+                rankings={result.rankings}
+                places={data}
+                pending={pending}
+                error={error}
+                choose={submit}
+              />
+            ) : (
+              <>
+                <a className="link" href="#plan">
+                  <ArrowLeft />
+                  {result ? "Edit trip" : "Plan a trip"}
+                </a>
+                <h1>Explore destinations</h1>
+                {result && <Summary result={result} />}
+              </>
+            )}
             {data ? (
               <Gallery
                 places={
@@ -219,7 +174,7 @@ function Planner() {
                   </a>
                   <a
                     className="link"
-                    href="#plan"
+                    href="#home"
                     onClick={() => {
                       update(initial);
                       setSelected(undefined);
@@ -231,55 +186,74 @@ function Planner() {
               </div>
             </section>
           </div>
+        ) : page === "#plan" ? (
+          <div className="wrap page preferences">
+            <h1>Tell us about your trip</h1>
+            <p>
+              Enter your starting city, days and NPR budget{" "}
+              {selected
+                ? "to review your trip to " + selected.name + "."
+                : "to see ranked destinations across Nepal."}
+            </p>
+            <TripForm
+              trip={trip}
+              update={update}
+              selected={selected}
+              pending={pending}
+              error={error}
+              clear={() => {
+                setSelected(undefined);
+                update(trip);
+              }}
+              submit={() => submit(selected)}
+            />
+          </div>
         ) : (
-          <>
-            <div className="hero">
-              <div className="wrap">
-                <h1>
-                  Plan your <em>Nepal</em> trip
-                </h1>
-                <p>From Himalayan trails to jungle safaris, find your next adventure.</p>
-                <span>
-                  <MapPin />
-                  Everest region
+          <div className="wrap page home">
+            <section className="hero">
+              <div>
+                <span className="eyebrow">
+                  <Compass />
+                  Nepal travel planner
                 </span>
-              </div>
-            </div>
-            <div className="wrap">
-              <TripForm
-                trip={trip}
-                update={update}
-                selected={selected}
-                pending={pending}
-                error={error}
-                clear={() => {
-                  setSelected(undefined);
-                  update(trip);
-                }}
-                submit={() => submit(selected)}
-              />
-              <section className="featured">
-                <div className="section-head">
-                  <h2>Explore destinations</h2>
-                  <a className="link" href="#destinations">
-                    View all <ArrowRight />
+                <h1>Plan your next trip in Nepal.</h1>
+                <p>
+                  Find places that match your interests and compare travel prices in NPR.{" "}
+                  <span className="desktop">
+                    Explore activities, transport and stays for your trip from Kathmandu.
+                  </span>
+                </p>
+                <div className="actions">
+                  <a className="primary" href="#destinations">
+                    Find destinations
+                  </a>
+                  <a className="secondary" href="#plan">
+                    Plan a trip
                   </a>
                 </div>
-                {data ? <Gallery places={data} home /> : <Loading {...catalog} />}
-              </section>
-            </div>
-          </>
+              </div>
+              <img
+                src="/photos/hero.jpg"
+                alt="Sunrise over terraced hills and Himalayan peaks in Nepal"
+                fetchPriority="high"
+              />
+            </section>
+            <section>
+              <div className="section-head">
+                <div>
+                  <h2>Popular places to start</h2>
+                  <p>Explore lakes, jungle plains, mountain ridges and sacred gardens.</p>
+                </div>
+                <a className="link" href={result?.rankings ? "#destinations" : "#plan"}>
+                  See ranked matches <ArrowRight />
+                </a>
+              </div>
+              {data ? <Gallery places={data} home /> : <Loading {...catalog} />}
+            </section>
+          </div>
         )}
       </main>
-      <footer className="wrap">
-        <a href="/credits.html" target="_blank" rel="noopener">
-          Photo credits
-        </a>
-        <a href="/status" target="_blank" rel="noopener">
-          System status
-        </a>
-      </footer>
-    </>
+    </Layout>
   );
 }
 

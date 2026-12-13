@@ -29,10 +29,12 @@ export function Photo({ id }: { id: string }) {
   );
 }
 
+const featured = ["D03", "D02", "D01", "D05"];
+
 export function Gallery({ places, home = false }: { places: Destination[]; home?: boolean }) {
   const [query, setQuery] = useState("");
   const visible = home
-    ? places.slice(0, 4)
+    ? featured.flatMap((id) => places.filter((place) => place.id === id))
     : places.filter((place) =>
         [place.name, place.district, ...place.tags.map(label)]
           .join(" ")
@@ -53,7 +55,7 @@ export function Gallery({ places, home = false }: { places: Destination[]; home?
           />
         </label>
       )}
-      {!places.length ? (
+      {!places.length || (home && !visible.length) ? (
         <p role="status">No destinations are available right now.</p>
       ) : !visible.length ? (
         <p role="status">
@@ -65,16 +67,19 @@ export function Gallery({ places, home = false }: { places: Destination[]; home?
       ) : (
         <div className="cards">
           {visible.map((place) => (
-            <a key={place.id} href={`#destinations/${place.id}`} className="card">
+            <a key={place.id} href={`#destinations/${place.id}`} className="card panel">
               <Photo id={place.id} />
               <div>
-                <h3>{place.name}</h3>
-                <span>
-                  <MapPin />
-                  {place.district}
+                <div className="card-head">
+                  <h3>{home ? place.name.split(" · ")[0] : place.name}</h3>
+                  <small>{place.district}</small>
+                </div>
+                <p>{place.description.split(/(?<=\.) /)[0]}</p>
+                <span className="compact">{place.tags.slice(0, 2).map(label).join(" · ")}</span>
+                <span className="card-link">
+                  View details <ArrowRight />
                 </span>
               </div>
-              <ArrowUpRight className="open" />
             </a>
           ))}
         </div>

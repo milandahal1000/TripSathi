@@ -1,0 +1,66 @@
+import { useRef, type ReactNode } from "react";
+import { Mountain, X } from "lucide-react";
+import "@fontsource-variable/dm-sans";
+import "@fontsource/instrument-serif/latin-400.css";
+import "./style.css";
+
+export function Layout({ planning, children }: { planning?: boolean; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <header>
+        <div className="wrap bar">
+          <a className="brand" href="/#home">
+            <span>
+              <Mountain aria-hidden="true" />
+            </span>
+            TripSathi
+          </a>
+          <nav aria-label="Primary navigation">
+            <a href="/#destinations" aria-current={planning === false ? "page" : undefined}>
+              Explore
+            </a>
+            <a href="/#plan" aria-current={planning ? "page" : undefined}>
+              Plan a Trip
+            </a>
+          </nav>
+        </div>
+      </header>
+      {children}
+      <footer>
+        <div className="wrap bar">
+          <p>TripSathi · Travel in Nepal · Prices in NPR</p>
+          <div className="actions">
+            <button onClick={() => dialog.current?.showModal()}>How it works</button>
+            <a href="/credits.html" target="_blank" rel="noopener">
+              Photo credits
+            </a>
+            <a href="/status" target="_blank" rel="noopener">
+              System status
+            </a>
+          </div>
+        </div>
+      </footer>
+      <dialog ref={dialog} aria-labelledby="guide">
+        <button className="close" aria-label="Close" onClick={() => dialog.current?.close()}>
+          <X />
+        </button>
+        <h2 id="guide">How it works</h2>
+        <ol>
+          <li>
+            Explore the catalog or start with your trip length, party size and total budget from
+            Kathmandu.
+          </li>
+          <li>
+            Pick interests and add an optional English note for AI matches. Compare with shared interests
+            or choose a destination directly.
+          </li>
+          <li>
+            Review your trip and individual rates. Trips are not saved or booked. Confirm travel times and
+            costs before traveling.
+          </li>
+        </ol>
+      </dialog>
+    </>
+  );
+}

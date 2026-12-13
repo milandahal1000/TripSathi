@@ -67,9 +67,9 @@ To stop the app, press Ctrl+C in both terminals and run `docker compose down` at
 
 ## Try a recommendation
 
-1. Start in Kathmandu with three days, four travelers and a total budget of NPR 60,000. Select **Nature** and **Wildlife**.
+1. From the home page, choose **Plan a trip**. Start in Kathmandu with three days, select **Group**, and enter four travelers and a total budget of NPR 60,000. Select **Nature** and **Wildlife**.
 2. Select **Find destinations**. Switch between **AI match** and **Shared interests**. In the seeded catalog, Chitwan should appear first in both lists with a riverfront walk and a jeep safari.
-3. Open Chitwan and select **Choose this destination**. Check that the review shows four travelers and NPR 60,000 total. **Edit trip** should retain your inputs.
+3. Select **Plan this trip** on the Chitwan card, or open its title to see details and select **Choose this destination**. Check that the review shows four travelers and NPR 60,000 total. **Edit trip** should retain your inputs.
 
 ## Phase 1 catalog
 
@@ -102,7 +102,7 @@ If upgrading from Phase 1, run `npm ci` in `frontend` and restart both servers. 
 ### Browser checks
 
 1. Follow the [recommendation demo](#try-a-recommendation). You can also find Chitwan by searching for Sauraha under **All destinations**.
-2. Start over and open Charikot directly from the home page. Select **Choose this destination**, then enter one day, one traveler, NPR 9,000 and **Hiking**. Select **Review trip** and check the solo request.
+2. Start over and open Charikot directly from the home page. Select **Choose this destination**, then choose one day, **Solo**, NPR 9,000 and **Hiking**. Select **Review trip** and check the solo request.
 3. Try a zero budget and a request without interests. Both should prevent submission. Open [an unavailable destination](http://127.0.0.1:5173/#destinations/D99) and check that you can return to the catalog.
 
 Both flows passed in Chromium against the seeded database. Additional checks covered keyboard navigation, layouts from 320 to 1440 pixels, all ten detail pages, a missing return route, empty results and recovery from a simulated catalog outage.

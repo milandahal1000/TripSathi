@@ -107,11 +107,10 @@ def test_charikot_allowances_and_unpriced_temple(options):
     assert group["summary"]["status"] == "incomplete"
     assert group["summary"]["remaining"] is None
     assert lines(group)["A05"]["low"] is None
-    assert [(event["start"], event["end"]) for event in group["days"][1]["events"]] == [
-        ("08:30", "10:00"),
-        ("10:00", "10:45"),
-        ("10:45", "12:15"),
-    ]
+    (visit,) = group["days"][1]["events"]
+    assert visit["leave_at"] == "08:30" and visit["start"] == "10:00"
+    assert visit["end"] == "10:45" and visit["back_at"] == "12:15"
+    assert visit["walk_minutes"] == 90 and visit["visit_minutes"] == 45
     assert plan(options, "D01", budget_npr=100)["summary"]["shortfall"] == 24052
 
 
@@ -129,6 +128,29 @@ def test_day_trip_admission_and_missing_return(options):
     assert plan(options, "D05", entry_id="A25")["summary"]["status"] == "incomplete"
 
 
+def test_bhaktapur_walk_goes_straight_between_squares(options):
+    result = plan(options, "D07", days=2)
+    ride, hotel, temple, square, lunch = result["days"][0]["events"]
+    assert ride["end"] == hotel["start"] == "08:30"
+    assert "Nyatapola" in temple["name"] and "Dattatreya" in square["name"]
+    assert "back_at" not in temple and "back_at" not in square
+    assert temple["leave_at"] == "09:45"
+    assert temple["end"] == square["leave_at"] == "10:45"
+    assert square["start"] == "11:00"
+    assert square["end"] == lunch["start"] == "11:45"
+    assert lunch["kind"] == "meal" and "overnight" in lunch["note"]
+
+    outing = plan(options, "D07", days=1, interests=["food"])
+    events = outing["days"][0]["events"]
+    assert not any(e["kind"] == "stay" for e in events)
+    assert "Juju Dhau" in events[-3]["name"]
+    assert events[-3]["leave_at"] == events[-4]["end"]
+    assert events[-3]["end"] <= events[-2]["start"] < events[-1]["start"]
+    assert events[-1]["end"] == "17:30"
+    meals = next(c for c in outing["charges"] if c["name"] == "Meals")
+    assert [line["name"] for line in meals["lines"]] == ["1 meal per traveler"]
+
+
 def test_no_impossible_or_duplicate_safari(options):
     assert plan(options, days=1)["summary"]["status"] == "unavailable"
     assert plan(options, "D01", days=1)["days"] == []
@@ -138,7 +160,10 @@ def test_no_impossible_or_duplicate_safari(options):
     assert full["days"][1]["events"][-1]["end"] is None
     short = plan(options, days=2)
     assert "T09" in lines(short)
-    assert short["days"][0]["events"][-2]["start"] == "13:30"
+    safari = short["days"][0]["events"][-1]
+    assert safari["leave_at"] == "13:15" and safari["start"] == "13:30"
+    assert safari["end"] == "17:00" and safari["back_at"] == "17:15"
+    assert "visit_minutes" not in safari
     options["transport"]["T09"]["legs"][0]["departure"] = time(7, 30)
     assert plan(options, days=2)["days"] == []
     options["activities"]["A14"]["minutes"] = None
@@ -157,9 +182,12 @@ def test_every_route_and_day_reconciles(options):
             for day in result["days"]:
                 end = "00:00"
                 for event in day["events"]:
-                    assert end <= event["start"]
-                    end = event["end"] or "24:00"
-                    assert event["start"] < end <= "24:00"
+                    assert (
+                        end <= event.get("leave_at", event["start"]) <= event["start"]
+                    )
+                    finish = event["end"] or "24:00"
+                    end = event.get("back_at", finish)
+                    assert event["start"] < finish <= end <= "24:00"
             for key in ("low", "high"):
                 assert (
                     sum(d[key] or 0 for d in result["days"])

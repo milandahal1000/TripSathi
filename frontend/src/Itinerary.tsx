@@ -1,19 +1,66 @@
 import { useState } from "react";
 import {
   BedDouble,
-  Bus,
+  Route,
   CalendarDays,
   ChevronDown,
   Footprints,
   Printer,
-  Trees,
+  Coffee,
+  Utensils,
   MapPin,
 } from "lucide-react";
-import { label, type Amount, type Estimate, type Plan, type Result, type Trip } from "./api";
+import { label, type Amount, type Estimate, type Plan, type Result, type Stop, type Trip } from "./api";
 import { Source } from "./Destinations";
 import "./itinerary.css";
 
-const icons = { transport: Bus, stay: BedDouble, walk: Footprints, activity: Trees, free: MapPin };
+const icons = {
+  transport: Route,
+  stay: BedDouble,
+  walk: Footprints,
+  activity: MapPin,
+  free: Coffee,
+  meal: Utensils,
+};
+
+function time(value: string) {
+  const [hour, minutes] = value.split(":");
+  return (Number(hour) % 12 || 12) + ":" + minutes + (Number(hour) < 12 ? " AM" : " PM");
+}
+
+function Step({ event }: { event: Stop }) {
+  const Icon = icons[event.kind];
+  const start = event.leave_at ?? event.start;
+  return (
+    <li className="event">
+      <time dateTime={start}>{time(start)}</time>
+      <span className="marker">
+        <Icon aria-hidden="true" />
+      </span>
+      <div>
+        <h3>{event.name}</h3>
+        {event.leave_at && (
+          <p>
+            {event.walk_minutes} min walk{event.back_at && " each way"} ·{" "}
+            {event.visit_minutes
+              ? event.visit_minutes + " min here"
+              : "Tour starts at " +
+                time(event.start) +
+                (event.end ? " and ends at " + time(event.end) : "")}
+            {event.back_at && " · Back at your hotel around " + time(event.back_at)}
+          </p>
+        )}
+        {(event.note || event.kind === "transport") && (
+          <p>
+            {event.kind === "transport" && event.end && "Arrive around " + time(event.end) + ". "}
+            {event.note}
+          </p>
+        )}
+      </div>
+    </li>
+  );
+}
+
 const labels = {
   within: "Within budget",
   over: "Over budget",
@@ -33,21 +80,28 @@ export function BudgetBadge({ estimate }: { estimate: Estimate }) {
   return <span className={"budget-badge " + estimate.status}>{labels[estimate.status]}</span>;
 }
 
-function Breakdown({ plan, result }: { plan: Plan; result: Result }) {
+function Breakdown({
+  plan,
+  result,
+  changeEntry,
+  pending,
+  error,
+}: Pick<Props, "plan" | "result" | "changeEntry" | "pending" | "error">) {
   const estimate = plan.summary;
   const partial = estimate.status === "incomplete";
   const [expanded, setExpanded] = useState(false);
   const group = result.party_size > 1;
   if (estimate.status === "unavailable") return null;
+  const total = estimate.low === null ? "Prices to confirm" : amount(estimate);
   return (
     <aside className="breakdown panel">
       <div className="mobile-total">
         <div>
           <small>
-            {partial ? "Known costs" : "Party estimate"} · {result.party_size}{" "}
+            {partial ? "Incomplete estimate" : "Trip estimate"} · {result.party_size}{" "}
             {group ? "travelers" : "traveler"}
           </small>
-          <strong>{amount(estimate)}</strong>
+          <strong>{total}</strong>
           {!expanded && !partial && <BudgetBadge estimate={estimate} />}
         </div>
         <button
@@ -65,9 +119,31 @@ function Breakdown({ plan, result }: { plan: Plan; result: Result }) {
           <BudgetBadge estimate={estimate} />
         </div>
         <p>
-          Estimates for {result.party_size} {group ? "travelers" : "traveler"}. Select a cost to see the
-          rates.
+          Open each item to see prices for {result.party_size} {group ? "travelers" : "traveler"}.
         </p>
+        {plan.entry_options.length > 0 && (
+          <label className="admission">
+            Entry fee for your group
+            <select
+              disabled={pending}
+              value={result.entry_id ?? ""}
+              onChange={(event) => changeEntry(event.target.value)}
+            >
+              <option value="">Mixed group or unsure</option>
+              {plan.entry_options.map((o) => (
+                <option value={o.id} key={o.id}>
+                  {o.category}
+                </option>
+              ))}
+            </select>
+            <small>Choose a category only if everyone qualifies.</small>
+            {error && (
+              <span role="alert" className="risk">
+                {error}
+              </span>
+            )}
+          </label>
+        )}
         {plan.charges.map((category) => (
           <details key={category.name} className="category">
             <summary>
@@ -76,8 +152,8 @@ function Breakdown({ plan, result }: { plan: Plan; result: Result }) {
                 {category.name}
               </span>
               <strong>
-                {amount(category)}
-                {category.incomplete && category.low !== null && " + quote"}
+                {category.low === null ? "Check price" : amount(category)}
+                {category.incomplete && category.low !== null && " + missing prices"}
               </strong>
             </summary>
             {category.lines.map((line) => (
@@ -107,8 +183,10 @@ function Breakdown({ plan, result }: { plan: Plan; result: Result }) {
         ))}
         <div className="totals" aria-live="polite">
           <div className="cost-row">
-            <span>{partial ? "Known costs" : group ? "Total group cost" : "Total trip cost"}</span>
-            <strong>{amount(estimate)}</strong>
+            <span>
+              {partial && estimate.low !== null ? "Known costs" : group ? "Group total" : "Trip total"}
+            </span>
+            <strong>{total}</strong>
           </div>
           {group && estimate.low !== null && (
             <div className="cost-row">
@@ -138,12 +216,13 @@ function Breakdown({ plan, result }: { plan: Plan; result: Result }) {
               <b>{money(estimate.possible_overrun)}</b>
             </div>
           )}
-          {partial && <p className="risk">Missing charges are excluded. The final cost is unknown.</p>}
+          {partial && (
+            <p className="risk" role="alert">
+              We can’t tell if this trip fits your budget until you confirm the missing prices.
+            </p>
+          )}
         </div>
-        <p>
-          Planning estimates only. Confirm starting prices, room occupancy and inclusions before
-          booking.
-        </p>
+        {!partial && <p>These are estimates. Check prices before you book.</p>}
         <button className="primary print" onClick={() => window.print()}>
           <Printer /> Print or save PDF
         </button>
@@ -177,19 +256,15 @@ export function Itinerary({
 }: Props) {
   const estimate = plan.summary;
   const blocked = estimate.status === "unavailable";
-  const gaps = plan.charges.flatMap((c) =>
-    c.lines.filter((line) => line.reason).map((line) => line.name),
-  );
   return (
     <div className="wrap page itinerary">
       <div className="section-head">
         <div>
           <div className="meta">
-            <span className="eyebrow">Prototype estimates</span>
+            <span className="eyebrow">Suggested itinerary</span>
             <span>
               {result.days} {result.days === 1 ? "day" : "days"} · {result.party_size}{" "}
-              {result.party_size === 1 ? "traveler" : "travelers"} ·{" "}
-              {blocked ? "From" : "Round trip from"} {result.origin}
+              {result.party_size === 1 ? "traveler" : "travelers"} · Nepal local time
             </span>
           </div>
           <h1>
@@ -207,73 +282,34 @@ export function Itinerary({
         </div>
       ) : (
         <div className="plan-grid">
-          <Breakdown plan={plan} result={result} />
+          <Breakdown
+            plan={plan}
+            result={result}
+            changeEntry={changeEntry}
+            pending={pending}
+            error={error}
+          />
           <section className="timeline" aria-label="Day-by-day itinerary">
-            {plan.entry_options.length > 0 && (
-              <label className="admission panel">
-                Admission rate for the whole party
-                <select
-                  disabled={pending}
-                  value={result.entry_id ?? ""}
-                  onChange={(event) => changeEntry(event.target.value)}
-                >
-                  <option value="">Mixed group or unconfirmed</option>
-                  {plan.entry_options.map((o) => (
-                    <option value={o.id} key={o.id}>
-                      {o.category}
-                    </option>
-                  ))}
-                </select>
-                <small>
-                  Choose a rate only if everyone qualifies. Otherwise confirm charges at the gate.
-                </small>
-                {error && (
-                  <span role="alert" className="risk">
-                    {error}
-                  </span>
-                )}
-              </label>
-            )}
-            {gaps.length > 0 && (
-              <div role="alert" className="alert">
-                <strong>Incomplete estimate</strong>
-                <p>Confirm charges for {gaps.join(", ")}. See the cost breakdown for details.</p>
-              </div>
-            )}
             {plan.days.map((day) => (
               <article key={day.day} className="panel day">
                 <div className="day-head">
                   <span className="rank">Day {day.day}</span>
                   <h2>{day.title}</h2>
-                  <small>
-                    {day.low !== null && (day.incomplete ? "Known " : "Est. ")}
-                    {amount(day)}
-                  </small>
+                  {day.low !== null && (
+                    <small>
+                      {day.incomplete ? "Known costs " : "Est. "}
+                      {amount(day)}
+                    </small>
+                  )}
                 </div>
-                {day.events.map((event) => {
-                  const Icon = icons[event.kind];
-                  return (
-                    <div key={event.start} className="event">
-                      <time dateTime={event.start}>
-                        {event.start}
-                        {event.end && "–" + event.end}
-                      </time>
-                      <div>
-                        <h3>
-                          <Icon aria-hidden="true" />
-                          {event.name}
-                        </h3>
-                        {event.note && <p>{event.note}</p>}
-                      </div>
-                    </div>
-                  );
-                })}
+                <ol className="steps">
+                  {day.events.map((event) => (
+                    <Step key={event.start} event={event} />
+                  ))}
+                </ol>
               </article>
             ))}
-            <p>
-              All times are local to Nepal. Walking and check-in times are allowances. Confirm
-              departures and opening hours for your dates.
-            </p>
+            <p>Times are approximate. Check departure times and opening hours before you go.</p>
             {plan.can_switch && (
               <div className="transport-choice">
                 <button className="secondary" disabled={pending} onClick={switchTransport}>

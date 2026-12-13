@@ -1,0 +1,172 @@
+from sqlalchemy import (
+    ARRAY,
+    CheckConstraint,
+    Column,
+    Date,
+    ForeignKey,
+    Integer,
+    MetaData,
+    Table,
+    Text,
+    Time,
+    func,
+    select,
+)
+
+metadata = MetaData()
+
+
+def source_columns():
+    return (
+        Column("source_url", Text, nullable=False),
+        Column("checked_on", Date, nullable=False),
+    )
+
+
+destinations = Table(
+    "destinations",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("name", Text, nullable=False, unique=True),
+    Column("district", Text, nullable=False),
+    Column("hub", Text, nullable=False),
+    Column("tags", ARRAY(Text), nullable=False),
+    Column("description", Text, nullable=False),
+    Column("access", Text, nullable=False),
+    *source_columns(),
+)
+
+nearby_places = Table(
+    "nearby_places",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("destination_id", ForeignKey("destinations.id"), nullable=False),
+    Column("name", Text, nullable=False),
+    Column("tags", ARRAY(Text), nullable=False),
+    Column("distance", Text),
+    Column("travel_or_visit_time", Text),
+    Column("access", Text, nullable=False),
+    Column("notes", Text, nullable=False),
+    *source_columns(),
+)
+
+# Each workbook option has a single tariff with the same stable ID.
+prices = Table(
+    "prices",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("destination_id", ForeignKey("destinations.id"), nullable=False),
+    Column("low", Integer),
+    Column("high", Integer),
+    Column("currency", Text, nullable=False),
+    Column("charge_unit", Text, nullable=False),
+    Column("visitor_category", Text),
+    Column("evidence", Text, nullable=False),
+    Column("notes", Text, nullable=False),
+    *source_columns(),
+    CheckConstraint("low >= 0 AND (high IS NULL OR (low IS NOT NULL AND high >= low))"),
+    CheckConstraint("(low IS NULL) = (evidence = 'Quote needed')"),
+)
+
+activities = Table(
+    "activities",
+    metadata,
+    Column("id", ForeignKey("prices.id"), primary_key=True),
+    Column("name", Text, nullable=False),
+    Column("tags", ARRAY(Text), nullable=False),
+    Column("minutes", Integer),
+    Column("start_times", ARRAY(Time)),
+    Column("max_group", Integer),
+    Column("schedule_notes", Text),
+    Column("schedule_checked_on", Date),
+    CheckConstraint("max_group > 0"),
+    CheckConstraint("minutes > 0"),
+)
+
+stays_and_meals = Table(
+    "stays_and_meals",
+    metadata,
+    Column("id", ForeignKey("prices.id"), primary_key=True),
+    Column("kind", Text, nullable=False),
+    Column("name", Text, nullable=False),
+    Column("area", Text, nullable=False),
+)
+
+transport = Table(
+    "transport",
+    metadata,
+    Column("id", ForeignKey("prices.id"), primary_key=True),
+    Column("route", Text, nullable=False),
+    Column("mode", Text, nullable=False),
+    Column("travel_time", Text),
+    Column("capacity", Integer),
+    CheckConstraint("capacity > 0"),
+)
+
+route_legs = Table(
+    "route_legs",
+    metadata,
+    Column("transport_id", ForeignKey("transport.id"), primary_key=True),
+    Column("position", Integer, primary_key=True),
+    Column("origin", Text, nullable=False),
+    Column("endpoint", Text, nullable=False),
+    Column("departure", Time),
+    Column("min_minutes", Integer),
+    Column("max_minutes", Integer),
+    CheckConstraint("position > 0 AND min_minutes > 0 AND max_minutes >= min_minutes"),
+)
+
+nearby_links = Table(
+    "nearby_links",
+    metadata,
+    Column("nearby_id", ForeignKey("nearby_places.id"), primary_key=True),
+    Column("option_id", ForeignKey("prices.id"), primary_key=True),
+)
+
+
+def destination_details(connection, destination_id):
+    details = (
+        connection.execute(
+            destinations.select().where(destinations.c.id == destination_id)
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if details is None:
+        return None
+
+    places = connection.execute(
+        select(
+            nearby_places, func.array_agg(nearby_links.c.option_id).label("related_ids")
+        )
+        .join(nearby_links)
+        .where(nearby_places.c.destination_id == destination_id)
+        .group_by(nearby_places.c.id)
+        .order_by(nearby_places.c.id)
+    ).mappings()
+    result = dict(details)
+    result["nearby_places"] = [
+        {**place, "related_ids": sorted(place["related_ids"])} for place in places
+    ]
+
+    legs = connection.execute(
+        route_legs.select()
+        .join(prices, route_legs.c.transport_id == prices.c.id)
+        .where(prices.c.destination_id == destination_id)
+        .order_by(route_legs.c.transport_id, route_legs.c.position)
+    ).mappings()
+    by_route = {}
+    for leg in legs:
+        by_route.setdefault(leg["transport_id"], []).append(dict(leg))
+
+    for table in (activities, transport, stays_and_meals):
+        options = connection.execute(
+            select(table, *[c for c in prices.c if c.name != "id"])
+            .join_from(table, prices)
+            .where(prices.c.destination_id == destination_id)
+            .order_by(table.c.id)
+        ).mappings()
+        result[table.name] = [dict(option) for option in options]
+    for option in result["transport"]:
+        option["legs"] = by_route.get(option["id"], [])
+    return result

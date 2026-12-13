@@ -1,22 +1,12 @@
-import os
-
-from fastapi import FastAPI, Response
-from sqlalchemy import URL, create_engine, text
+from fastapi import FastAPI, HTTPException, Path, Response
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from catalog import destination_details, destinations
+from database import database_engine
+
 app = FastAPI(title="TripSathi")
-engine = create_engine(
-    URL.create(
-        "postgresql+psycopg",
-        username="tripsathi",
-        password=os.environ["APP_DB_PASSWORD"],
-        host="127.0.0.1",
-        port=55432,
-        database="tripsathi",
-    ),
-    connect_args={"connect_timeout": 3},
-    pool_pre_ping=True,
-)
+engine = database_engine()
 
 
 @app.get("/api/health")
@@ -29,3 +19,25 @@ def health(response: Response) -> dict[str, str]:
         response.status_code = 503
         return {"api": "ok", "database": "unavailable"}
     return {"api": "ok", "database": "ok"}
+
+
+@app.get("/api/destinations")
+def list_destinations() -> list[dict]:
+    try:
+        with engine.connect() as connection:
+            rows = connection.execute(destinations.select().order_by(destinations.c.id))
+            return [dict(row) for row in rows.mappings()]
+    except SQLAlchemyError:
+        raise HTTPException(503, "Catalog unavailable") from None
+
+
+@app.get("/api/destinations/{destination_id}")
+def get_destination(destination_id: str = Path(pattern=r"^D[0-9]{2}$")) -> dict:
+    try:
+        with engine.connect() as connection:
+            destination = destination_details(connection, destination_id)
+    except SQLAlchemyError:
+        raise HTTPException(503, "Catalog unavailable") from None
+    if destination is None:
+        raise HTTPException(404, "Destination not found")
+    return destination

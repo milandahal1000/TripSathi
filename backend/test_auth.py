@@ -31,7 +31,7 @@ def test_invalid_registration_never_returns_input(invalid, caplog):
     data = {
         "name": "Test",
         "email": "qa@example.com",
-        "password": "private example",
+        "password": "Private example!2",
         **invalid,
     }
     with patch.object(app.state.engine, "begin") as begin:
@@ -94,3 +94,34 @@ def test_account_errors_are_generic():
     ):
         result = client.get("/api/auth/session")
     assert result.status_code == 503 and "private" not in result.text
+
+
+@pytest.mark.parametrize(
+    "password",
+    [
+        "Aa1!xyz",  # seven characters
+        "abcdef1!",
+        "ABCDEF1!",
+        "Abcdefg!",
+        "Abcdefg1",
+        "Abcdef1 ",
+        "Aa1!" + "x" * 125,
+    ],
+)
+def test_new_password_rules_reject_on_both_routes(password):
+    registration = {"name": "Test", "email": "qa@example.com", "password": password}
+    with patch.object(app.state.engine, "begin") as begin:
+        for route, data in (
+            ("register", registration),
+            ("password", {"new_password": password}),
+        ):
+            result = client.post("/api/auth/" + route, json=data)
+            assert result.status_code == 422
+            assert result.json() == {"detail": auth.PASSWORD_HINT}
+        begin.assert_not_called()
+
+
+@pytest.mark.parametrize("password", ["Abcdef1!", "Aa1_" + "x" * 124, "Éclair१€"])
+def test_new_password_rules_accept_valid_boundaries(password):
+    auth.Registration(name="Test", email="qa@example.com", password=password)
+    auth.ChangePassword(new_password=password)

@@ -72,7 +72,7 @@ To stop the app, press Ctrl+C in both terminals and run `docker compose down` at
 You can plan as a guest. Signing in leaves your current trip on screen. Plans still live in the current tab and clear on refresh.
 
 1. Open [TripSathi](http://localhost:5173/) and choose **Register**. On a phone, choose **Sign in → Create an account**.
-2. Enter your name, email and a password of 12–128 characters. Confirm the password and select **Create account**. You are signed in immediately.
+2. Enter your name, email and a password of 8–128 characters with at least one uppercase letter, one lowercase letter, one number and one special character. Spaces do not count as special characters. Confirm the password and select **Create account**. You are signed in immediately.
 3. Use the name or initial in the header to check your email or **Sign out**. Choose **Sign in** to return with the same email and password.
 4. With Google enabled, choose **Continue with Google** from either form. Your first successful Google sign-in creates an account. If you already registered that email with a password, sign in with your password first. Open your account and choose **Continue with Google** using the same email to connect it.
 
@@ -81,7 +81,7 @@ You can plan as a guest. Signing in leaves your current trip on screen. Plans st
 Select your name or initial in the header to open **Your account**.
 
 - **Edit profile** changes your name or TripSathi email. If you change your email, use the new one for email sign-in. Your connected Google account stays the same.
-- **Change password** asks for your current password and a new password of 12–128 characters. If you joined with Google, **Set password** adds email sign-in to your TripSathi account.
+- **Change password** asks for your current password and a new password that meets the registration requirements. Your existing password still works until you change it. If you joined with Google, **Set password** adds email sign-in to your TripSathi account.
 - **Delete account** opens a confirmation screen. Choose **Cancel** to keep your account. **Delete my account** permanently removes your TripSathi profile, login methods and all sessions. Your Google account stays active.
 
 Changing the email or password and deleting the account require the current TripSathi password. Google-only users confirm with their connected Google account instead. After an email or password change, the current browser receives a new session and all other sessions end.

@@ -3,6 +3,7 @@ import { ChevronDown, Eye, EyeOff, UserRound, X } from "lucide-react";
 import { api, postAuth } from "./api";
 import { GoogleButton } from "./GoogleButton";
 import { Profile, type User, type Session } from "./Profile";
+import { newPasswordRules, passwordHint } from "./password";
 import "./account.css";
 
 type Mode = "login" | "register" | "account" | "deleted";
@@ -195,7 +196,7 @@ export function Account() {
                           type={visible ? "text" : "password"}
                           required
                           autoComplete={register ? "new-password" : "current-password"}
-                          minLength={register ? 12 : undefined}
+                          {...(register ? newPasswordRules : {})}
                           maxLength={128}
                         />
                         <button
@@ -206,7 +207,7 @@ export function Account() {
                           {visible ? <EyeOff /> : <Eye />}
                         </button>
                       </span>
-                      {register && <small>Use at least 12 characters.</small>}
+                      {register && <small id="password-hint">{passwordHint}</small>}
                     </label>
                     {register && (
                       <label>

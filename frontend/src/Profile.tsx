@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, ChevronRight, KeyRound, LogOut, Trash2, UserRoundPen } from "lucide-react";
 import { GoogleButton } from "./GoogleButton";
+import { newPasswordRules, passwordHint } from "./password";
 
 export type User = { name: string; email: string; google: boolean; has_password: boolean };
 export type Session = { user: User | null; google_enabled: boolean; google_origin: string };
@@ -179,11 +180,11 @@ export function Profile({ user, session, busy, setError, submit }: Props) {
                   name="new_password"
                   type="password"
                   autoComplete="new-password"
-                  minLength={12}
+                  {...newPasswordRules}
                   maxLength={128}
                   required
                 />
-                <small>Use at least 12 characters.</small>
+                <small id="password-hint">{passwordHint}</small>
               </label>
               <label>
                 Confirm new password
@@ -191,7 +192,7 @@ export function Profile({ user, session, busy, setError, submit }: Props) {
                   name="confirm"
                   type="password"
                   autoComplete="new-password"
-                  minLength={12}
+                  minLength={newPasswordRules.minLength}
                   maxLength={128}
                   required
                 />

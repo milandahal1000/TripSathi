@@ -47,7 +47,11 @@ def client(store):
 
 @pytest.fixture
 def traveler():
-    return {"name": "Sima", "email": f"{uuid4()}@example.com", "password": str(uuid4())}
+    return {
+        "name": "Sima",
+        "email": f"{uuid4()}@example.com",
+        "password": "Aq7!" + uuid4().hex[:4],
+    }
 
 
 def test_registration_login_and_logout(client, store, traveler, caplog):
@@ -282,7 +286,10 @@ def test_profile_changes_require_owner_and_preserve_other_accounts(client, trave
 def test_password_replaces_sessions_and_credentials(client, traveler, caplog):
     peer = second_browser()
     login = {"email": traveler["email"], "password": traveler["password"]}
-    change = {"current_password": traveler["password"], "new_password": str(uuid4())}
+    change = {
+        "current_password": traveler["password"],
+        "new_password": "Bs8#" + uuid4().hex[:4],
+    }
     assert client.post("/api/auth/password", json=change).status_code == 401
     assert client.post("/api/auth/register", json=traveler).is_success
     assert peer.post("/api/auth/login", json=login).is_success
@@ -394,3 +401,21 @@ def test_google_deletion_requires_recent_matching_identity(client, signed_creden
         json={"credential": signed_credential(), "confirm": "delete"},
     ).is_success
     assert client.get("/api/auth/session").json()["user"] is None
+
+
+def test_existing_password_still_works_for_login_and_change(client, store, traveler):
+    old_password = "previous passphrase"
+    store.execute(
+        accounts.insert().values(
+            id=uuid4(),
+            name=traveler["name"],
+            email=traveler["email"],
+            password_hash=auth.PASSWORDS.hash(old_password),
+        )
+    )
+    login = {"email": traveler["email"], "password": old_password}
+    assert client.post("/api/auth/login", json=login).is_success
+    assert client.post(
+        "/api/auth/password",
+        json={"current_password": old_password, "new_password": traveler["password"]},
+    ).is_success

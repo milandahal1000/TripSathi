@@ -127,3 +127,75 @@ def test_live_itineraries():
         ).status_code
         == 404
     )
+
+
+def test_apply_server_revision():
+    client = TestClient(app)
+    endpoint = "/api/itineraries"
+    trip = {
+        "origin": "Kathmandu",
+        "destination_id": "D01",
+        "days": 3,
+        "party_size": 4,
+        "budget_npr": 50000,
+        "interests": ["hiking"],
+        "preferences": "private text",
+    }
+    current = client.post(endpoint, json=trip).json()["plan"]
+    stop = next(s for s in current["nearby"] if s["id"] == "N02")
+    for choice in stop["choices"]:
+        response = client.post(
+            endpoint, json={**trip, "days": choice["days"], "stops": [choice["edit"]]}
+        )
+        assert response.status_code == 200
+        assert "private text" not in response.text
+        assert response.json()["plan"]["summary"] == choice["summary"]
+    change = {"place_id": "N02", "action": "replace", "ticket_id": "A01"}
+    for edit in [
+        {"stops": [{**change, "price": 0}]},
+        {"stops": [{**change, "place_id": "N08"}]},
+        {"stops": [{**change, "ticket_id": "A33"}]},
+        {"stops": [change, change]},
+        {"stops": [{**change, "action": "fit"}]},
+        {"stops": [{**change, "action": "extend"}], "days": 2},
+        {"early_buses": True},
+        {"destination_id": "D02", "early_buses": True, "outbound": "private_car"},
+    ]:
+        response = client.post(endpoint, json={**trip, **edit})
+        assert response.status_code == 422
+        assert "private text" not in response.text
+
+
+def test_live_budget_fallback():
+    client = TestClient(app)
+    trip = {
+        "origin": "Kathmandu",
+        "destination_id": "D02",
+        "days": 3,
+        "party_size": 4,
+        "budget_npr": 60000,
+        "interests": ["wildlife"],
+    }
+
+    def itinerary(**kwargs):
+        response = client.post("/api/itineraries", json={**trip, **kwargs})
+        assert response.status_code == 200
+        return response.json()["plan"]
+
+    car = itinerary(outbound="private_car")
+    offer = car["budget_help"]
+    assert (car["summary"]["low"], car["summary"]["high"]) == (62063, 73663)
+    assert offer["alternatives"] == []
+    early = itinerary(early_buses=True)
+    assert early["budget_help"] is None
+    assert offer["cheaper"]["summary"] == early["summary"]
+    assert early["summary"]["high"] == 56536
+    fallback = itinerary(days=2, budget_npr=30000)["budget_help"]
+    assert fallback["cheaper"]["summary"]["shortfall"] == 7736
+    (other,) = fallback["alternatives"]
+    assert other["id"] == "D01"
+    assert (
+        other["summary"]
+        == itinerary(destination_id=other["id"], days=2, budget_npr=30000)["summary"]
+    )
+    assert not itinerary(days=2, budget_npr=10000)["budget_help"]["alternatives"]

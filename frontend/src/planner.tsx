@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ArrowLeft, ArrowRight, Compass } from "lucide-react";
-import { api, useCatalog, type Destination, type Trip, type Result } from "./api";
+import { api, useCatalog, type Destination, type Trip, type TripChanges, type Result } from "./api";
 import { Layout } from "./Layout";
 import { DestinationPage, Gallery, Loading } from "./Destinations";
 import { Recommendations } from "./Recommendations";
 import { TripForm } from "./TripForm";
 import { Itinerary } from "./Itinerary";
+import { Revisions } from "./Revisions";
 
 const initial: Trip = {
   origin: "Kathmandu",
@@ -25,6 +26,15 @@ function Summary({ result }: { result: Result }) {
       {result.budget_npr.toLocaleString("en-US")} total budget
     </p>
   );
+}
+
+function currentOptions(result: Result): TripChanges {
+  return {
+    stops: result.stops,
+    early_buses: result.early_buses,
+    outbound: result.plan?.car ? "private_car" : "default",
+    entry_id: result.entry_id,
+  };
 }
 
 function Planner() {
@@ -61,7 +71,7 @@ function Planner() {
     setResult(undefined);
   }
 
-  async function submit(place?: Pick<Destination, "id" | "name">, car = false, entryId?: string | null) {
+  async function submit(place?: Pick<Destination, "id" | "name">, changes: TripChanges = {}) {
     const from = location.hash;
     setPending(true);
     setError("");
@@ -75,19 +85,24 @@ function Planner() {
           party_size: Number(trip.party_size),
           budget_npr: Number(trip.budget_npr),
           destination_id: place?.id,
-          entry_id: entryId || undefined,
-          outbound: car ? "private_car" : undefined,
+          ...changes,
         }),
       });
       if (location.hash !== from) return;
       setSelected(place);
+      const durationChanged = checked.days !== Number(trip.days);
+      if (durationChanged) setTrip({ ...trip, days: String(checked.days) });
       if (result?.plan) setPrevious(result);
       setResult({
         ...checked,
-        estimates: checked.estimates ?? result?.estimates,
-        rankings: checked.rankings ?? result?.rankings,
+        estimates: checked.estimates ?? (durationChanged ? undefined : result?.estimates),
+        rankings: checked.rankings ?? (durationChanged ? undefined : result?.rankings),
       });
       location.hash = place ? "itinerary" : "destinations";
+      if (from === "#itinerary" && result?.entry_id === checked.entry_id) {
+        main.current?.focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      }
     } catch (e) {
       if (location.hash === from) setError((e as Error).message);
     } finally {
@@ -95,10 +110,12 @@ function Planner() {
     }
   }
 
+  const last = result ?? previous;
   function rebuild() {
-    const last = result ?? previous;
     if (selected && last?.destination_id === selected.id) {
-      return submit(selected, last.plan?.car, last.entry_id);
+      const options = currentOptions(last);
+      if (last.days !== Number(trip.days)) options.stops = [];
+      return submit(selected, options);
     }
     return submit(selected);
   }
@@ -112,7 +129,7 @@ function Planner() {
   }
 
   return (
-    <Layout planning={page === "#plan" || page === "#itinerary"}>
+    <Layout planning={page === "#plan" || page === "#itinerary" || page === "#nearby"}>
       <main ref={main} tabIndex={-1}>
         {browsing && detailId && !/^D[0-9]{2}$/.test(detailId) ? (
           <div className="wrap page">
@@ -122,7 +139,13 @@ function Planner() {
             </a>
           </div>
         ) : browsing && detailId ? (
-          <DestinationPage key={detailId} id={detailId} choose={choose} error={error} pending={pending} />
+          <DestinationPage
+            key={detailId}
+            id={detailId}
+            choose={choose}
+            error={error}
+            pending={pending}
+          />
         ) : browsing ? (
           <section className="wrap page">
             {result?.rankings ? (
@@ -156,6 +179,21 @@ function Planner() {
               <Loading {...catalog} />
             )}
           </section>
+        ) : page === "#nearby" && result?.plan?.nearby?.length && selected ? (
+          <Revisions
+            result={result}
+            plan={result.plan}
+            places={result.plan.nearby}
+            error={error}
+            pending={pending}
+            apply={(choice) =>
+              submit(selected, {
+                ...currentOptions(result),
+                stops: [...(result.stops ?? []), choice.edit],
+                days: choice.days,
+              })
+            }
+          />
         ) : page === "#itinerary" && result?.plan && selected ? (
           <Itinerary
             trip={trip}
@@ -164,8 +202,16 @@ function Planner() {
             pending={pending}
             error={error}
             previous={previous?.destination_id === result.destination_id ? previous : undefined}
-            changeEntry={(id) => submit(selected, false, id)}
-            switchTransport={() => submit(selected, !result.plan?.car)}
+            changeEntry={(id) => submit(selected, { ...currentOptions(result), entry_id: id || null })}
+            switchTransport={() =>
+              submit(selected, {
+                ...currentOptions(result),
+                early_buses: false,
+                outbound: result.plan?.car ? "default" : "private_car",
+              })
+            }
+            revise={(changes) => submit(selected, { ...currentOptions(result), ...changes })}
+            alternative={(place) => submit(place, { early_buses: place.early_buses })}
             reset={() => {
               update(initial);
               setSelected(undefined);
@@ -181,6 +227,19 @@ function Planner() {
                 ? "to plan your trip to " + selected.name + "."
                 : "to see ranked destinations across Nepal."}
             </p>
+            {selected && last?.destination_id === selected.id && !!last.stops?.length && (
+              <p>
+                Changing the number of days resets nearby stops.{" "}
+                <button
+                  type="button"
+                  className="link"
+                  disabled={pending}
+                  onClick={() => submit(selected, { ...currentOptions(last), stops: [] })}
+                >
+                  Rebuild without added stops
+                </button>
+              </p>
+            )}
             <TripForm
               trip={trip}
               update={update}

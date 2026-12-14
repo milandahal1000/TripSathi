@@ -2,7 +2,7 @@
 
 TripSathi helps travelers compare ten destinations in Nepal from a Kathmandu starting point. Choose a destination directly or enter your interests and an optional English note to get up to three recommendations. Compare AI matches with shared interests, explore local activities and check source-linked prices.
 
-**Phase 4 is complete.** Build a [day-by-day itinerary](#phase-4-itineraries-and-costs), check the whole party's costs against your budget and print or save the plan as a PDF. Six destinations support a schedule. The other four explain which travel details are missing. See the [project backlog](#backlog).
+**Phase 5 is complete.** Build a [day-by-day itinerary](#phase-4-itineraries-and-costs), [preview nearby stops and cheaper trips](#phase-5-nearby-stops-and-cheaper-trips), then print or save a PDF. Six destinations support a schedule. The other four explain which travel details are missing. See the [project backlog](#backlog).
 
 ## Quick start
 
@@ -158,6 +158,45 @@ For the [four-person Chitwan demo](#try-a-recommendation), the two buses cost NP
 - In Bhaktapur and Lumbini, open **Breakdown** on mobile to choose an entry fee. Select a rate only if the whole party qualifies. The API accepts an `entry_id` from `plan.entry_options`. Mixed or unconfirmed groups need a quote.
 - **Within budget** requires every charge and an upper estimate within the limit. **May exceed budget** means the range crosses the limit. **Over budget** shows the minimum shortfall. **Incomplete estimate** excludes unknown charges from the subtotal and never counts them as free. A scheduling failure returns `unavailable` with a reason and no days.
 
+## Phase 5 nearby stops and cheaper trips
+
+Restart both servers after updating an existing Phase 4 checkout. The database, catalog and dependencies are unchanged.
+
+### Try a nearby stop
+
+1. Choose **Charikot** from the home page. Start in Kathmandu with **3 days**, **4 travelers**, **Hiking** and **NPR 50,000**. Build the itinerary. Day 2 includes Dolakha Bhimsen Temple.
+2. Open **Nearby stops** and select **Kalinchowk Bhagwati Temple**. For the demo, assume all four people qualify for **Regular** return cable car tickets. Leave the ticket category unconfirmed for a mixed group.
+3. Compare the two previews. **Replace an activity** uses day 2 and keeps the day 3 return. **Add a day** keeps the original temple visit, adds Kalinchowk on day 3 and moves the return to day 4.
+4. **Cancel** keeps the original plan. **Confirm update** rebuilds it with the selected visit. **Undo last stop** reverses the last change, including any extra day. With a four-day starting plan, day 3 is already free and the planner offers **Use free time**.
+
+| Example for four travelers | Change in known costs | Known group costs |
+| --- | ---: | ---: |
+| Original three days | — | NPR 24,152–35,752 |
+| Replace the day 2 visit | +NPR 2,400 | NPR 26,552–38,152 |
+| Add a fourth day, two room nights and twelve meals | +NPR 9,600–14,800 | NPR 33,752–50,552 |
+
+These are incomplete estimates. The [catalog](docs/catalog.md) has no confirmed return 4WD price or capacity for Charikot to Kuri Bazaar. Check temple access charges too. Each road leg allows two hours. The demo reserves 30 minutes for queues, one hour at the temple and one hour in Kuri including lunch. The [cable car operator](https://kalinchowkdarshan.com.np/tickets) lists six minutes per ride, a 4 PM close and a regular NPR 600 return ticket. The plan uses one return ticket per eligible traveler.
+
+Charikot supports the Kuri trip, Kalinchowk and Dolakha Bhimsen. Chitwan supports the Tharu museum, Rapti riverfront and the full-day Gharial Centre safari. The latter includes a packed lunch, so the meal count drops by one per traveler. The planner identifies already included stops and explains missing routes or times. It cannot schedule the Kalinchowk hiking descent from the current data.
+
+### Try a lower budget
+
+The first option keeps the destination, group, trip length and activities. It checks the earlier outbound and return buses for Chitwan. A cheaper plan must lower both ends of the range without introducing missing charges. If its upper estimate still exceeds the budget, TripSathi shows the shortfall or possible overrun and checks other destinations for the same party and duration. Alternatives must have a complete estimate within the budget. A different destination starts a new itinerary.
+
+| Four travelers from Kathmandu with Wildlife | Expected behavior |
+| --- | --- |
+| Chitwan, 3 days, NPR 60,000, select **Use private car outbound** | The car plan costs NPR 62,063–73,663. **Apply cheaper plan** switches to the 6:30 AM outbound bus and the 4:45 AM return for NPR 44,936–56,536. No alternative destination is needed. |
+| Chitwan, 2 days, NPR 30,000, default buses | The earlier return saves NPR 776. The revised range is NPR 37,736–44,136, at least NPR 7,736 over budget. Charikot fits at NPR 16,952–23,352, with different activities. |
+| Same two-day trip, NPR 10,000 | The cheaper bus option appears first. No other fully priced trip fits. |
+
+### API changes
+
+`POST /api/itineraries` returns `plan.nearby` with available choices, changed schedules, costs and outstanding quotes. To confirm, append a choice's `edit` to `stops` and use its `days` as the new total trip length. For the four-day example, send `"stops":[{"place_id":"N02","action":"extend","ticket_id":"A01"}]` and `"days":4` with the other trip fields. The server checks the linked products and replays each change. Changing the trip length manually in the form resets nearby stops.
+
+`plan.budget_help` contains the cheaper option and any eligible alternatives. Use `"early_buses":true` with the default outbound mode to accept the Chitwan offer. The server rejects invalid combinations and client-provided costs.
+
+The Phase 5 browser checks covered both Charikot options, a free day, cancel, undo, a failed update and retry, the Chitwan bus change, affordable alternatives and a budget with no match. Chromium checks used widths from 320 to 1440 pixels. The four-day PDF included both temples and the unpriced 4WD. The automated checks below also replay the previews against PostgreSQL and compare the confirmed schedule and costs.
+
 ## Verification
 
 Run the tests and production build from the repository root after installing dependencies.
@@ -203,6 +242,6 @@ A clean copy passed dependency installation, both API tests and the production b
 | 2 | Trip form and browsing | A valid request can select Charikot or Chitwan from the catalog | Complete |
 | 3 | Semantic and tag recommendations | Both rankers score the same profiles and the page explains recommendations | Complete |
 | 4 | Itineraries and party costs | Solo and group plans account for capacity and flag missing charges | Complete |
-| 5 | Nearby stops and budget fallback | Charikot offers both revision choices and cheaper options precede alternative destinations | Pending |
+| 5 | Nearby stops and budget fallback | Charikot offers both revision choices and cheaper options precede alternative destinations | Complete |
 | 6 | Testing, security and evaluation | Checks and defense cases pass and measured Precision@3 and nDCG@3 are recorded | Pending |
 | 7 | Defense preparation | The documented walkthrough works after a clean restart with prepared data and model | Pending |

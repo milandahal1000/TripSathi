@@ -2,6 +2,8 @@
 
 TripSathi helps travelers compare ten destinations in Nepal from a Kathmandu starting point. Choose a destination directly or enter your interests and an optional English note to get up to three recommendations. Compare AI matches with shared interests, explore local activities and check source-linked prices.
 
+[Register or sign in](#traveler-accounts) by email or with Google. Guest planning remains available.
+
 **Phase 6 is complete.** See the [test results and ranking comparison](#phase-6-verification-and-ranking-evaluation). Build a [day-by-day itinerary](#phase-4-itineraries-and-costs), [preview nearby stops and cheaper trips](#phase-5-nearby-stops-and-cheaper-trips), then print or save a PDF. Six destinations support a schedule. The other four explain which travel details are missing. See the [project backlog](#backlog).
 
 ## Quick start
@@ -59,11 +61,46 @@ cd frontend
 npm run dev
 ```
 
-Open [TripSathi](http://127.0.0.1:5173/). On the [system status page](http://127.0.0.1:5173/status), confirm that FastAPI shows **Reachable** and PostgreSQL shows **Connected**.
+Open [TripSathi](http://localhost:5173/). On the [system status page](http://localhost:5173/status), confirm that FastAPI shows **Reachable** and PostgreSQL shows **Connected**.
 
-If the default ports are busy, use `--port 8001` in the Uvicorn command and replace `npm run dev` with `TRIPSATHI_API=http://127.0.0.1:8001 npm run dev -- --port 5174`. Open [the planner on port 5174](http://127.0.0.1:5174/) or [its status page](http://127.0.0.1:5174/status).
+If the default ports are busy, use `--port 8001` in the Uvicorn command and replace `npm run dev` with `TRIPSATHI_API=http://127.0.0.1:8001 npm run dev -- --port 5174`. Open [the planner on port 5174](http://localhost:5174/) or [its status page](http://localhost:5174/status).
 
 To stop the app, press Ctrl+C in both terminals and run `docker compose down` at the repository root. This keeps the database volume. PostgreSQL reads the initial passwords only when it creates the database. Editing `.env` alone won't rotate existing passwords.
+
+## Traveler accounts
+
+You can plan as a guest. Signing in leaves your current trip on screen. Plans still live in the current tab and clear on refresh.
+
+1. Open [TripSathi](http://localhost:5173/) and choose **Register**. On a phone, choose **Sign in → Create an account**.
+2. Enter your name, email and a password of 12–128 characters. Confirm the password and select **Create account**. You are signed in immediately.
+3. Use the name or initial in the header to check your email or **Sign out**. Choose **Sign in** to return with the same email and password.
+4. With Google enabled, choose **Continue with Google** from either form. Your first successful Google sign-in creates an account. If you already registered that email with a password, sign in with your password first. Open your account and choose **Continue with Google** using the same email to connect it.
+
+### Enable Google sign-in
+
+Create or reuse a [Google Identity Services web client](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid). Set the authorized JavaScript origins to include `http://localhost` and `http://localhost:5173`. Put these settings in the root `.env` and restart FastAPI.
+
+```dotenv
+GOOGLE_CLIENT_ID=your-web-client-id.apps.googleusercontent.com
+GOOGLE_ORIGIN=http://localhost:5173
+```
+
+Use the **web client ID** only. This popup flow needs no Google client secret or redirect endpoint. Leave the ID blank to use email alone. When the client accepts a single frontend origin, `GOOGLE_ORIGIN` lets visitors on other addresses open the correct site. For another port or host, register the exact origin with Google and update the setting. Browser sessions are separate for `127.0.0.1` and `localhost`.
+
+### Upgrade an existing checkout
+
+With PostgreSQL running, install the additional dependencies and apply migration `0002` before restarting FastAPI. New checkouts already do this in [Quick start](#quick-start).
+
+```sh
+cd backend
+uv pip install -r requirements.txt
+uv run --env-file ../.env alembic upgrade head
+cd ..
+```
+
+The app stores Argon2id password hashes and digests of random session tokens in PostgreSQL. Sessions expire after seven days. Signing out revokes the current session. The HTTP-only cookie uses the Secure flag on HTTPS. Account requests use the same origin, and state changes require a custom header. The Google endpoint [verifies the ID token](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token), checks the browser nonce and verified email and identifies returning accounts by Google subject.
+
+Email registration has no inbox verification or password recovery yet. Before a public deployment, use HTTPS, preserve the public host and scheme at the trusted proxy and configure shared rate limiting. The local attempt limit is per process and client address.
 
 ## Try a recommendation
 
@@ -85,7 +122,7 @@ uv run --env-file ../.env python seed.py
 
 To import the original workbook directly, run `uv run --env-file ../.env python seed.py --workbook "../TripSathi Nepal Travel Data.xlsx"` from `backend`. To compare the original to the snapshot, run `uv run python workbook.py "../TripSathi Nepal Travel Data.xlsx" | diff - data/catalog.json`.
 
-The migration and seed commands use the local database administrator. FastAPI connects as the read-only application role. Seeding validates the complete input before writing, inserts missing IDs in one transaction and leaves existing records untouched. Corrections to existing IDs require a reviewed database change. Rerunning the seed will neither apply replacements nor delete old records.
+The migration and seed commands use the local database administrator. FastAPI has read-only access to the travel catalog and limited write access to accounts and sessions. Seeding validates the complete input before writing, inserts missing IDs in one transaction and leaves existing records untouched. Corrections to existing IDs require a reviewed database change. Rerunning the seed will neither apply replacements nor delete old records.
 
 - [All destinations](http://127.0.0.1:8000/api/destinations) lists profiles, interests, access notes and sources.
 - [Charikot](http://127.0.0.1:8000/api/destinations/D01) and [Chitwan](http://127.0.0.1:8000/api/destinations/D02) show the detail response with activities, nearby places, transport legs, stays and meals.
@@ -104,7 +141,7 @@ If upgrading from Phase 1, run `npm ci` in `frontend` and restart both servers. 
 
 1. Follow the [recommendation demo](#try-a-recommendation). You can also find Chitwan by searching for Sauraha under **All destinations**.
 2. Start over and open Charikot directly from the home page. Select **Choose this destination**, then choose one day, **Solo**, NPR 9,000 and **Hiking**. Select **Build itinerary**. The round trip needs more time. Edit the trip to two days for a solo estimate of NPR 5,138–7,138. With three days, the temple visit needs a quote.
-3. Try a zero budget and a request without interests. Both should prevent submission. Open [an unavailable destination](http://127.0.0.1:5173/#destinations/D99) and check that you can return to the catalog.
+3. Try a zero budget and a request without interests. Both should prevent submission. Open [an unavailable destination](http://localhost:5173/#destinations/D99) and check that you can return to the catalog.
 
 Both flows passed in Chromium against the seeded database. Additional checks covered keyboard navigation, layouts from 320 to 1440 pixels, all ten detail pages, a missing return route, empty results and recovery from a simulated catalog outage.
 
@@ -130,7 +167,7 @@ The live model and PostgreSQL check scored all ten destinations for each profile
 An existing Phase 3 checkout only needs a restart. No new packages, migrations or seed changes are required. Both entry points send a trip to `POST /api/itineraries`. The server validates each edit and rebuilds the schedule and charges from the catalog. A minimal example uses the default bus service.
 
 ```sh
-curl --fail --show-error http://127.0.0.1:5173/api/itineraries \
+curl --fail --show-error http://localhost:5173/api/itineraries \
   -H 'Content-Type: application/json' \
   -d '{"origin":"Kathmandu","destination_id":"D02","days":3,"party_size":4,"budget_npr":60000,"interests":["nature","wildlife"]}'
 ```
@@ -244,7 +281,7 @@ Run the tests and production build from the repository root after installing dep
 ```sh
 cd backend
 uv run --env-file ../.env python -m pytest -q
-uv run --env-file ../.env python -m pytest -q integration_catalog.py
+uv run --env-file ../.env python -m pytest -q integration_catalog.py integration_accounts.py
 # Requires the local MiniLM files and seeded PostgreSQL
 uv run --env-file ../.env python -m pytest -qs integration_recommendations.py
 
@@ -253,6 +290,8 @@ npm run build
 cd ..
 ```
 
+The account integration tests roll back their PostgreSQL changes. They exercise registration, returning users, linking, session expiry and logout. A temporary signing key stands in for Google’s public-key service so the verifier runs without a personal Google account.
+
 The health tests use in-memory SQLite and simulate a connection failure. Catalog integration tests require the local migrated and seeded database. They exercise repeat imports in a temporary schema and read the live catalog through FastAPI. The planner tests cover capacity, budget boundaries, missing charges, conflicting starts, client-supplied totals and daily cost reconciliation. The live model check compares recommendation estimates with direct itinerary requests for all 60 profile and destination pairs.
 
 ### Check the running services
@@ -260,7 +299,7 @@ The health tests use in-memory SQLite and simulate a connection failure. Catalog
 With all three services running, request the health endpoint through Vite. Use port 5174 if you chose the alternate ports.
 
 ```sh
-curl --fail --show-error http://127.0.0.1:5173/api/health
+curl --fail --show-error http://localhost:5173/api/health
 ```
 
 Expect HTTP 200 and `{"api":"ok","database":"ok"}`. FastAPI runs `SELECT 1` through SQLAlchemy and psycopg on every check. If the database is unavailable the API returns HTTP 503 with `{"api":"ok","database":"unavailable"}`. If FastAPI is unreachable, the page reports PostgreSQL as **Not checked**.
@@ -284,4 +323,5 @@ A clean copy passed dependency installation, both API tests and the production b
 | 4 | Itineraries and party costs | Solo and group plans account for capacity and flag missing charges | Complete |
 | 5 | Nearby stops and budget fallback | Charikot offers both revision choices and cheaper options precede alternative destinations | Complete |
 | 6 | Testing, security and evaluation | Checks and defense cases pass and measured Precision@3 and nDCG@3 are recorded | Complete |
+| Accounts | Email registration and Google sign-in | A traveler can register, sign in again, refresh and sign out | Complete |
 | 7 | Defense preparation | The documented walkthrough works after a clean restart with prepared data and model | Pending |

@@ -3,6 +3,7 @@ import { Mountain, X } from "lucide-react";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/instrument-serif/latin-400.css";
 import "./style.css";
+import { Account } from "./Account";
 
 export function Layout({ planning, children }: { planning?: boolean; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -23,6 +24,7 @@ export function Layout({ planning, children }: { planning?: boolean; children: R
             <a href="/#plan" aria-current={planning ? "page" : undefined}>
               Plan a Trip
             </a>
+            <Account />
           </nav>
         </div>
       </header>

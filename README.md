@@ -2,7 +2,7 @@
 
 TripSathi helps travelers compare ten destinations in Nepal from a Kathmandu starting point. Choose a destination directly or enter your interests and an optional English note to get up to three recommendations. Compare AI matches with shared interests, explore local activities and check source-linked prices.
 
-**Phase 5 is complete.** Build a [day-by-day itinerary](#phase-4-itineraries-and-costs), [preview nearby stops and cheaper trips](#phase-5-nearby-stops-and-cheaper-trips), then print or save a PDF. Six destinations support a schedule. The other four explain which travel details are missing. See the [project backlog](#backlog).
+**Phase 6 is complete.** See the [test results and ranking comparison](#phase-6-verification-and-ranking-evaluation). Build a [day-by-day itinerary](#phase-4-itineraries-and-costs), [preview nearby stops and cheaper trips](#phase-5-nearby-stops-and-cheaper-trips), then print or save a PDF. Six destinations support a schedule. The other four explain which travel details are missing. See the [project backlog](#backlog).
 
 ## Quick start
 
@@ -121,7 +121,7 @@ Try an English note about boating and ziplining with **Nature** and **Adventure*
 
 ### Reference cases
 
-[Six synthetic traveler profiles](backend/data/reference_profiles.json) include a hand-assigned grade for every destination. A grade of 2 means a strong fit for the stated experience, 1 a partial fit and 0 little or no support in the catalog. These grades describe interest fit only. They are fixtures for repeatable testing. Independent traveler judgments and the final Precision@3 and nDCG@3 comparison remain open.
+[Six synthetic traveler profiles](backend/data/reference_profiles.json) include a hand-assigned grade for every destination. A grade of 2 means a strong fit for the stated experience, 1 a partial fit and 0 little or no support in the catalog. These grades describe interest fit only. See the [Phase 6 comparison](#phase-6-verification-and-ranking-evaluation) for how the planner uses these grades.
 
 The live model and PostgreSQL check scored all ten destinations for each profile. With the seeded catalog, both methods ranked Chitwan first for the wildlife group. For the lakeside profile, AI ranked Pokhara first while the tag tie put Chitwan first. Chromium checks covered switching methods, editing the trip, choosing a recommendation, the offline notice and mobile layouts.
 
@@ -197,6 +197,46 @@ The first option keeps the destination, group, trip length and activities. It ch
 
 The Phase 5 browser checks covered both Charikot options, a free day, cancel, undo, a failed update and retry, the Chitwan bus change, affordable alternatives and a budget with no match. Chromium checks used widths from 320 to 1440 pixels. The four-day PDF included both temples and the unpriced 4WD. The automated checks below also replay the previews against PostgreSQL and compare the confirmed schedule and costs.
 
+## Phase 6 verification and ranking evaluation
+
+MiniLM ranked relevant destinations higher on average across the [six reference cases](#reference-cases). The biggest constraint was route coverage. For the mountain villages request, MiniLM put Ghandruk, Langtang Valley and Bandipur first. None had enough data for a schedule, so both methods scored zero in the planner. Tag matching had the higher full-catalog nDCG for the shrine hike and old town cases. See the [picks and scores for every profile](docs/ranking-results.md).
+
+| Results averaged over six profiles | MiniLM Precision@3 | MiniLM nDCG@3 | Tag Precision@3 | Tag nDCG@3 |
+| --- | ---: | ---: | ---: | ---: |
+| Cards shown to travelers | 0.4444 | 0.8333 | 0.3889 | 0.7197 |
+| All ten destinations | 0.7778 | 0.9604 | 0.5556 | 0.8160 |
+
+[The evaluation](backend/evaluate.py) sends each saved trip through FastAPI with the seeded PostgreSQL catalog and the pinned MiniLM model on CPU. Both methods use the same 60 grades and break ties by destination ID. MiniLM uses the selected interests and English note. Tag matching uses only the selected interests.
+
+- **Planner cards** exclude unavailable schedules for both methods. Trips with incomplete prices or budget warnings stay visible. Tag matching leaves slots empty if it runs out of destinations with a shared tag. **Full catalog** compares both rankings before these display rules.
+- **Precision@3** counts strong and partial matches in the first three places and divides by three. An empty place earns zero.
+- **nDCG@3** gives more credit for strong matches near the top. Sum `(2^grade − 1) / log2(rank + 1)` for ranks 1–3 and divide by the best possible sum among the same eligible destinations. If that sum is zero, score the case zero and keep it in the mean.
+- These small, synthetic cases check repeatability. They cannot establish what independent travelers would prefer.
+
+### Checks completed locally
+
+- A fresh dependency install passed 87 unit tests, 8 integration tests, Ruff and the TypeScript/Vite production build. The integration tests used the local seeded database and verified model files.
+- Chromium matched all 12 planner lists. The [Chitwan example](#reading-the-budget) showed four safari tickets and two shared rooms for two nights. Five travelers required two cars. Both [Kalinchowk revisions and budget fallbacks](#phase-5-nearby-stops-and-cheaper-trips) passed, including retry, undo, no affordable alternative and the missing 4WD quote in the PDF. Layout checks covered 320–1440 pixels.
+- The API rejected malformed JSON, invalid bounds and IDs, unsupported dates and client-supplied times and totals. It recalculated plans from the catalog. SQLAlchemy binds parameters. The application role could read all eight catalog tables and could neither modify those tables nor create objects in the public schema.
+- Chromium rendered descriptions and notes as plain text and suppressed a source link containing credentials. Import and display checks restrict source links to HTTP(S). Cross-origin requests received no access grants. The submitted notes stayed out of API responses and routine test logs. Neither local database password appeared in tracked files, frontend assets or test logs.
+- The Python audit flagged [pytest's temporary directory handling](https://github.com/advisories/GHSA-6w46-j5rx-g56g). After upgrading pytest from 8.4.2 to 9.0.3, both `pip-audit` and `npm audit` reported no known vulnerabilities. These checks cover the local demo. Other browsers and a hosted HTTPS deployment remain untested.
+
+To reproduce the comparison and dependency checks, complete the [setup](#quick-start) and run from the repository root. An empty diff means the report matches.
+
+```sh
+cd backend
+uv pip install -r requirements.txt
+uv run --env-file ../.env python evaluate.py | diff -u ../docs/ranking-results.md -
+uv pip check
+packages=$(mktemp)
+uv pip freeze > "$packages"
+uvx pip-audit -r "$packages" --no-deps --disable-pip
+rm "$packages"
+cd ../frontend
+npm audit
+cd ..
+```
+
 ## Verification
 
 Run the tests and production build from the repository root after installing dependencies.
@@ -243,5 +283,5 @@ A clean copy passed dependency installation, both API tests and the production b
 | 3 | Semantic and tag recommendations | Both rankers score the same profiles and the page explains recommendations | Complete |
 | 4 | Itineraries and party costs | Solo and group plans account for capacity and flag missing charges | Complete |
 | 5 | Nearby stops and budget fallback | Charikot offers both revision choices and cheaper options precede alternative destinations | Complete |
-| 6 | Testing, security and evaluation | Checks and defense cases pass and measured Precision@3 and nDCG@3 are recorded | Pending |
+| 6 | Testing, security and evaluation | Checks and defense cases pass and measured Precision@3 and nDCG@3 are recorded | Complete |
 | 7 | Defense preparation | The documented walkthrough works after a clean restart with prepared data and model | Pending |

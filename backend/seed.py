@@ -69,12 +69,19 @@ def validate_row(sheet, row):
             continue
         elif not isinstance(value, str) or not value.strip() or value.startswith("="):
             raise ValueError(f"{ref} has invalid {field}")
-    url = urlsplit(row[-1])
-    if (
-        url.scheme not in {"http", "https"}
-        or not url.hostname
-        or url.username is not None
-    ):
+    source = row[-1]
+    try:
+        url = urlsplit(source)
+        valid = (
+            url.scheme in {"http", "https"}
+            and url.hostname
+            and url.username is None
+            and url.port != 0
+            and not re.search(r"[\s\\\x00-\x1f\x7f]", source)
+        )
+    except ValueError:
+        valid = False
+    if not valid:
         raise ValueError(f"{ref} has an invalid source URL")
 
 

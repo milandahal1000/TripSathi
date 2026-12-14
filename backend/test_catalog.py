@@ -49,6 +49,14 @@ def test_snapshot():
         ("Transport", 5, 100, "inconsistent prices"),
         ("Activities", 5, -1, "invalid Low"),
         ("Destinations", 7, "javascript:alert(1)", "invalid source URL"),
+        ("Destinations", 7, "https://invalid host.test", "invalid source URL"),
+        ("Destinations", 7, "https://example.org:abc/", "invalid source URL"),
+        ("Destinations", 7, "https://user@example.org/", "invalid source URL"),
+        ("Destinations", 7, "//example.org/", "invalid source URL"),
+        ("Destinations", 7, "https://example.org:0/", "invalid source URL"),
+        ("Destinations", 7, "https://example.org\\extra", "invalid source URL"),
+        ("Destinations", 7, "https://example.org/\x1f", "invalid source URL"),
+        ("Destinations", 7, "https://[", "invalid source URL"),
     ],
 )
 def test_invalid_input(sheet, column, value, error):

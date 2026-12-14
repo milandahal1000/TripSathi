@@ -1,3 +1,6 @@
+import re
+from urllib.parse import urlsplit
+
 from sqlalchemy import (
     ARRAY,
     CheckConstraint,
@@ -14,6 +17,20 @@ from sqlalchemy import (
 )
 
 metadata = MetaData()
+
+
+def valid_source(source):
+    try:
+        url = urlsplit(source)
+        return bool(
+            url.scheme in {"http", "https"}
+            and url.hostname
+            and url.username is None
+            and url.port != 0
+            and not re.search(r"[\s\\\x00-\x1f\x7f]", source)
+        )
+    except ValueError:
+        return False
 
 
 def source_columns():

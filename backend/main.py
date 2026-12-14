@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from admin import router as admin_router
 from auth import PASSWORD_HINT
 from auth import router as auth_router
 from catalog import destination_details, destinations, nearby_for, planning_options
@@ -45,6 +46,7 @@ async def lifespan(app):
 app = FastAPI(title="TripSathi", lifespan=lifespan)
 app.state.engine = engine
 app.include_router(auth_router)
+app.include_router(admin_router)
 
 
 @app.get("/api/health")
@@ -85,6 +87,14 @@ def get_destination(destination_id: str = Path(pattern=r"^D[0-9]{2}$")) -> dict:
 async def validation_error(request: Request, exc: RequestValidationError):
     # FastAPI's default errors include the submitted preference text.
     messages = {
+        "description": "Enter a description of up to 2,000 characters.",
+        "access": "Enter directions of up to 1,000 characters.",
+        "notes": "Enter price notes of up to 1,000 characters.",
+        "source_url": "Enter a valid HTTP or HTTPS source link.",
+        "checked_on": "Choose a source date up to today.",
+        "tags": "Choose at least one distinct interest.",
+        "low": "Enter a whole NPR amount from 0 to 10,000,000.",
+        "high": "Enter a whole NPR amount from 0 to 10,000,000.",
         "email": "Enter a valid email address.",
         "name": "Enter a name up to 80 characters.",
         "password": PASSWORD_HINT
@@ -107,9 +117,12 @@ async def validation_error(request: Request, exc: RequestValidationError):
     }
     location = exc.errors()[0]["loc"]
     field = location[1] if len(location) > 1 else None
-    return JSONResponse(
-        status_code=422, content={"detail": messages.get(field, "Invalid request.")}
-    )
+    detail = messages.get(field, "Invalid request.")
+    if request.url.path.startswith("/api/auth/admin/prices/") and field is None:
+        detail = (
+            "Check the evidence and price range. Quotes must have both amounts blank."
+        )
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 
 @app.post("/api/trip-requests/validate")

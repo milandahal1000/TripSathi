@@ -8,7 +8,13 @@ import "./account.css";
 
 type Mode = "login" | "register" | "account" | "deleted";
 
-export function Account() {
+export type Access = "admin" | "traveler" | "guest" | "error";
+
+function access(user: User | null): Access {
+  return user ? (user.is_admin ? "admin" : "traveler") : "guest";
+}
+
+export function Account({ onAccess }: { onAccess?: (role: Access) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [session, setSession] = useState<Session>({
     user: null,
@@ -29,11 +35,14 @@ export function Account() {
       const sequence = ++revision.current;
       api<Session>("auth/session")
         .then((data) => {
-          if (revision.current === sequence) setSession(data);
+          if (revision.current !== sequence) return;
+          setSession(data);
+          onAccess?.(access(data.user));
         })
         .catch(() => {
-          if (revision.current === sequence)
-            setError("Can’t reach accounts right now. Please try again.");
+          if (revision.current !== sequence) return;
+          onAccess?.("error");
+          setError("Can’t reach accounts right now. Please try again.");
         });
     }
     refresh();
@@ -49,7 +58,7 @@ export function Account() {
       revision.current++;
       document.removeEventListener("visibilitychange", restore);
     };
-  }, []);
+  }, [onAccess]);
 
   function show(next: Mode | null) {
     setError("");
@@ -72,6 +81,7 @@ export function Account() {
       else next = await postAuth<User>(path, values);
       revision.current++;
       setSession((previous) => ({ ...previous, user: next }));
+      onAccess?.(access(next));
       if (path === "delete") show("deleted");
       else if (mode !== "account" || !next) show(null);
       return true;

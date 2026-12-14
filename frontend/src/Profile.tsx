@@ -1,9 +1,23 @@
 import { useRef, useState, type FormEvent } from "react";
-import { CheckCircle2, ChevronRight, KeyRound, LogOut, Trash2, UserRoundPen } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronRight,
+  KeyRound,
+  LogOut,
+  ShieldCheck,
+  Trash2,
+  UserRoundPen,
+} from "lucide-react";
 import { GoogleButton } from "./GoogleButton";
 import { newPasswordRules, passwordHint } from "./password";
 
-export type User = { name: string; email: string; google: boolean; has_password: boolean };
+export type User = {
+  name: string;
+  email: string;
+  google: boolean;
+  has_password: boolean;
+  is_admin: boolean;
+};
 export type Session = { user: User | null; google_enabled: boolean; google_origin: string };
 type View = "account" | "profile" | "password" | "delete";
 
@@ -87,6 +101,11 @@ export function Profile({ user, session, busy, setError, submit }: Props) {
               {user.google && <small>Google is connected.</small>}
             </div>
           </div>
+          {user.is_admin && !location.pathname.startsWith("/admin") && (
+            <a className="secondary" href="/admin" target="_blank" rel="noopener">
+              <ShieldCheck /> Admin panel
+            </a>
+          )}
           <div className="profile-options">
             <button disabled={busy} onClick={() => open("profile")}>
               <UserRoundPen /> Edit profile <ChevronRight />

@@ -3,9 +3,17 @@ import { Mountain, X } from "lucide-react";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/instrument-serif/latin-400.css";
 import "./style.css";
-import { Account } from "./Account";
+import { Account, type Access } from "./Account";
 
-export function Layout({ planning, children }: { planning?: boolean; children: ReactNode }) {
+export function Layout({
+  planning,
+  children,
+  onAccess,
+}: {
+  planning?: boolean;
+  children: ReactNode;
+  onAccess?: (role: Access) => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
@@ -24,7 +32,7 @@ export function Layout({ planning, children }: { planning?: boolean; children: R
             <a href="/#plan" aria-current={planning ? "page" : undefined}>
               Plan a Trip
             </a>
-            <Account />
+            <Account onAccess={onAccess} />
           </nav>
         </div>
       </header>

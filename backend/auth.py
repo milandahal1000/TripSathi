@@ -25,7 +25,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from accounts import accounts, sessions
+from accounts import accounts, administrators, sessions
 
 PASSWORDS = PasswordHasher()
 DUMMY_HASH = PASSWORDS.hash(secrets.token_urlsafe(32))
@@ -179,12 +179,24 @@ def current(connection, request, *, lock=False):
     return connection.execute(query).first()
 
 
-def public(account):
+def is_admin(connection, account_id):
+    return (
+        connection.scalar(
+            select(administrators.c.account_id).where(
+                administrators.c.account_id == account_id
+            )
+        )
+        is not None
+    )
+
+
+def public(connection, account):
     return {
         "name": account.name,
         "email": account.email,
         "google": bool(account.google_sub),
         "has_password": bool(account.password_hash),
+        "is_admin": is_admin(connection, account.id),
     }
 
 
@@ -204,15 +216,16 @@ def sign_in(connection, request, response, account):
         )
     )
     cookie(response, request, SESSION, token, int(LIFETIME.total_seconds()))
-    return public(account)
+    return public(connection, account)
 
 
 @router.get("/session")
 def session(request: Request):
     with database(request) as connection:
         account = current(connection, request)
+        user = public(connection, account) if account else None
     return {
-        "user": public(account) if account else None,
+        "user": user,
         "google_enabled": bool(GOOGLE_ID),
         "google_origin": GOOGLE_ORIGIN,
     }
@@ -431,7 +444,7 @@ def edit_profile(data: EditProfile, request: Request, response: Response):
             raise
         if email_changed:
             return renew_sessions(connection, request, response, account)
-        return public(account)
+        return public(connection, account)
 
 
 @router.post("/password")

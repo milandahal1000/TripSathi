@@ -4,12 +4,11 @@ import argparse
 import json
 import re
 from datetime import date, time
-from urllib.parse import urlsplit
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
-from catalog import metadata, nearby_links, nearby_places, prices
+from catalog import metadata, nearby_links, nearby_places, prices, valid_source
 from database import database_engine
 from routes import legs
 from workbook import SHEETS, SNAPSHOT, read_workbook
@@ -69,19 +68,7 @@ def validate_row(sheet, row):
             continue
         elif not isinstance(value, str) or not value.strip() or value.startswith("="):
             raise ValueError(f"{ref} has invalid {field}")
-    source = row[-1]
-    try:
-        url = urlsplit(source)
-        valid = (
-            url.scheme in {"http", "https"}
-            and url.hostname
-            and url.username is None
-            and url.port != 0
-            and not re.search(r"[\s\\\x00-\x1f\x7f]", source)
-        )
-    except ValueError:
-        valid = False
-    if not valid:
+    if not valid_source(row[-1]):
         raise ValueError(f"{ref} has an invalid source URL")
 
 

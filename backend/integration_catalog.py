@@ -34,7 +34,7 @@ def test_seed_twice_preserves_local_edits():
         )
 
 
-def test_app_role_can_only_read_catalog():
+def test_app_role_has_only_scoped_catalog_grants():
     with engine.connect() as connection:
         role = connection.execute(
             text(
@@ -52,6 +52,39 @@ def test_app_role_can_only_read_catalog():
                 {"table": table},
             ).one()
             assert tuple(grants) == (True, False), table
+            writable = set(
+                connection.scalars(
+                    text(
+                        "SELECT column_name FROM information_schema.column_privileges "
+                        "WHERE table_schema = current_schema() AND table_name = :table "
+                        "AND grantee = current_user AND privilege_type = 'UPDATE'"
+                    ),
+                    {"table": table},
+                )
+            )
+            expected = {
+                "destinations": {
+                    "description",
+                    "tags",
+                    "access",
+                    "source_url",
+                    "checked_on",
+                },
+                "prices": {
+                    "low",
+                    "high",
+                    "notes",
+                    "evidence",
+                    "source_url",
+                    "checked_on",
+                },
+            }
+            assert writable == expected.get(table, set())
+        assert not connection.scalar(
+            text(
+                "SELECT has_table_privilege('administrators', 'INSERT,UPDATE,DELETE,TRUNCATE')"
+            )
+        )
 
 
 def test_live_catalog():

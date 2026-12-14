@@ -14,7 +14,7 @@ export type Destination = {
   access: string;
 };
 
-type Price = {
+export type Price = {
   id: string;
   name?: string;
   mode?: string;

@@ -2,7 +2,7 @@
 
 TripSathi helps travelers compare ten destinations in Nepal from a Kathmandu starting point. Choose a destination directly or enter your interests and an optional English note to get up to three recommendations. Compare AI matches with shared interests, explore local activities and check source-linked prices.
 
-[Register or sign in](#traveler-accounts) by email or with Google. Guest planning remains available.
+[Register or sign in](#traveler-accounts) by email or with Google. Guest planning remains available. See the [admin panel](#admin-panel) for catalog and user management.
 
 **Phase 6 is complete.** See the [test results and ranking comparison](#phase-6-verification-and-ranking-evaluation). Build a [day-by-day itinerary](#phase-4-itineraries-and-costs), [preview nearby stops and cheaper trips](#phase-5-nearby-stops-and-cheaper-trips), then print or save a PDF. Six destinations support a schedule. The other four explain which travel details are missing. See the [project backlog](#backlog).
 
@@ -99,7 +99,7 @@ Use the **web client ID** only. This popup flow needs no Google client secret or
 
 ### Upgrade an existing checkout
 
-With PostgreSQL running, install the additional dependencies and apply migrations through `0003` before restarting FastAPI. New checkouts already do this in [Quick start](#quick-start).
+With PostgreSQL running, install the additional dependencies and apply migrations through `0004` before restarting FastAPI. New checkouts already do this in [Quick start](#quick-start).
 
 ```sh
 cd backend
@@ -111,6 +111,36 @@ cd ..
 The app stores Argon2id password hashes and digests of random session tokens in PostgreSQL. Sessions expire after seven days. Signing out revokes the current session. The HTTP-only cookie uses the Secure flag on HTTPS. Account requests use the same origin, and state changes require a custom header. The Google endpoint [verifies the ID token](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token), checks the browser nonce and verified email and identifies returning accounts by Google subject.
 
 Email registration has no inbox verification or password recovery yet. Before a public deployment, use HTTPS, preserve the public host and scheme at the trusted proxy and configure shared rate limiting. The local attempt limit is per process and client address.
+
+## Admin panel
+
+Open [Admin panel](http://localhost:5173/admin) or select **Your account → Admin panel** after signing in as an administrator. Guests see a sign-in link. Traveler accounts have no admin access.
+
+### Grant or revoke access locally
+
+1. Register the intended administrator as a regular TripSathi account. Verify who controls the account before granting access. Email registration has no inbox confirmation.
+2. With the database running, run the following from the repository root. Replace `admin@example.com` with the registered email.
+
+```sh
+cd backend
+uv run --env-file ../.env alembic upgrade head
+uv run --env-file ../.env python manage_admin.py grant admin@example.com
+```
+
+3. Restart FastAPI after upgrading the code and sign in again. Future role changes take effect without a restart.
+
+To remove access, run `uv run --env-file ../.env python manage_admin.py revoke admin@example.com` from `backend`. Granting or revoking a role ends all sessions for that account. A repeated command leaves existing sessions alone. Membership follows the account ID across email changes. Deleting the account removes its membership. A new registration with the same email starts as a traveler.
+
+### Manage the catalog and users
+
+- **Destinations** lets you search by name, district or interest. Edit descriptions, directions, interest tags and the source and date checked. Select a destination’s missing quote count to see which rates need attention.
+- **Prices** lists the existing rates for transport, activities, stays and meals. Filter by destination or search by item or ID. Keep the charge unit and visitor category in mind. Enter both amounts for a range, repeat the amount for a fixed rate or leave the maximum blank for a starting price.
+- **Quotes needed** lists records without a rate. Record evidence, the source, date and notes when filling a quote. Choosing **Quote needed** clears both amounts. A missing rate is distinct from a confirmed zero price. A charge can still be incomplete if timing, capacity or the unit is unknown.
+- **Users** lists accounts and active session counts. Search by name or email. **Sign out** ends a traveler’s sessions after confirmation. The traveler can sign in again. Role changes remain local to the management command.
+
+Saves update the live database. Reload an open traveler page and generate a fresh plan to see changes. If another edit supersedes yours, close the editor and refresh before retrying. Rerunning the seed preserves changes. The current panel edits existing records only. Structural changes such as adding destinations or replacing route legs still use the catalog import and migration workflow.
+
+The API checks the session and database membership on every admin request. The application role can read membership and update the catalog columns listed in [migration 0004](backend/migrations/versions/0004_admin_panel.py). The management command uses the database administrator. No existing account is promoted by migration or registration.
 
 ## Try a recommendation
 
@@ -132,7 +162,7 @@ uv run --env-file ../.env python seed.py
 
 To import the original workbook directly, run `uv run --env-file ../.env python seed.py --workbook "../TripSathi Nepal Travel Data.xlsx"` from `backend`. To compare the original to the snapshot, run `uv run python workbook.py "../TripSathi Nepal Travel Data.xlsx" | diff - data/catalog.json`.
 
-The migration and seed commands use the local database administrator. FastAPI has read-only access to the travel catalog and limited write access to accounts and sessions. Seeding validates the complete input before writing, inserts missing IDs in one transaction and leaves existing records untouched. Corrections to existing IDs require a reviewed database change. Rerunning the seed will neither apply replacements nor delete old records.
+The migration and seed commands use the local database administrator. FastAPI has limited write access to accounts, sessions and the editable fields in the [admin panel](#admin-panel). Seeding validates the complete input before writing, inserts missing IDs in one transaction and leaves existing records untouched. Rerunning the seed will neither apply replacements nor delete old records.
 
 - [All destinations](http://127.0.0.1:8000/api/destinations) lists profiles, interests, access notes and sources.
 - [Charikot](http://127.0.0.1:8000/api/destinations/D01) and [Chitwan](http://127.0.0.1:8000/api/destinations/D02) show the detail response with activities, nearby places, transport legs, stays and meals.
@@ -264,7 +294,7 @@ MiniLM ranked relevant destinations higher on average across the [six reference 
 
 - A fresh dependency install passed 87 unit tests, 8 integration tests, Ruff and the TypeScript/Vite production build. The integration tests used the local seeded database and verified model files.
 - Chromium matched all 12 planner lists. The [Chitwan example](#reading-the-budget) showed four safari tickets and two shared rooms for two nights. Five travelers required two cars. Both [Kalinchowk revisions and budget fallbacks](#phase-5-nearby-stops-and-cheaper-trips) passed, including retry, undo, no affordable alternative and the missing 4WD quote in the PDF. Layout checks covered 320–1440 pixels.
-- The API rejected malformed JSON, invalid bounds and IDs, unsupported dates and client-supplied times and totals. It recalculated plans from the catalog. SQLAlchemy binds parameters. The application role could read all eight catalog tables and could neither modify those tables nor create objects in the public schema.
+- The API rejected malformed JSON, invalid bounds and IDs, unsupported dates and client-supplied times and totals. It recalculated plans from the catalog. SQLAlchemy binds parameters. At Phase 6 the catalog grants were read-only. [Migration 0004](#admin-panel) later added column-level update privileges for the panel. Schema creation remains disabled.
 - Chromium rendered descriptions and notes as plain text and suppressed a source link containing credentials. Import and display checks restrict source links to HTTP(S). Cross-origin requests received no access grants. The submitted notes stayed out of API responses and routine test logs. Neither local database password appeared in tracked files, frontend assets or test logs.
 - The Python audit flagged [pytest's temporary directory handling](https://github.com/advisories/GHSA-6w46-j5rx-g56g). After upgrading pytest from 8.4.2 to 9.0.3, both `pip-audit` and `npm audit` reported no known vulnerabilities. These checks cover the local demo. Other browsers and a hosted HTTPS deployment remain untested.
 
@@ -291,7 +321,7 @@ Run the tests and production build from the repository root after installing dep
 ```sh
 cd backend
 uv run --env-file ../.env python -m pytest -q
-uv run --env-file ../.env python -m pytest -q integration_catalog.py integration_accounts.py
+uv run --env-file ../.env python -m pytest -q integration_catalog.py integration_accounts.py integration_admin.py
 # Requires the local MiniLM files and seeded PostgreSQL
 uv run --env-file ../.env python -m pytest -qs integration_recommendations.py
 
@@ -299,6 +329,8 @@ cd ../frontend
 npm run build
 cd ..
 ```
+
+The admin tests check guest and traveler denials, role changes, catalog validation, concurrent edits and forced sign-out using rolled-back transactions.
 
 The account integration tests roll back their PostgreSQL changes. They exercise registration, returning users, linking, session expiry, profile edits, password changes, account deletion and logout. They also verify that another user’s account and sessions stay intact. A temporary signing key stands in for Google’s public-key service so the verifier runs without a personal Google account.
 
@@ -334,4 +366,5 @@ A clean copy passed dependency installation, both API tests and the production b
 | 5 | Nearby stops and budget fallback | Charikot offers both revision choices and cheaper options precede alternative destinations | Complete |
 | 6 | Testing, security and evaluation | Checks and defense cases pass and measured Precision@3 and nDCG@3 are recorded | Complete |
 | Accounts | Email and Google sign-in and profile settings | A traveler can register, sign in, edit their profile, change their password, sign out and delete their account | Complete |
+| Admin | Manage existing destinations, rates and traveler sessions | Only administrators can edit catalog details, resolve missing prices and sign out travelers | Complete |
 | 7 | Defense preparation | The documented walkthrough works after a clean restart with prepared data and model | Pending |

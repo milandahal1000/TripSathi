@@ -1,0 +1,375 @@
+import { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Banknote,
+  CircleHelp,
+  MapPin,
+  Pencil,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  UsersRound,
+} from "lucide-react";
+import type { Access } from "./Account";
+import { Layout } from "./Layout";
+import { label, postAuth, useCatalog } from "./api";
+import { Photo } from "./Destinations";
+import { AdminEditor, type Catalog, type Place, type Rate, type Member } from "./AdminEditor";
+import "./admin.css";
+
+const tabs = [
+  { name: "Destinations", icon: MapPin },
+  { name: "Prices", icon: Banknote },
+  { name: "Quotes needed", icon: CircleHelp },
+  { name: "Users", icon: UsersRound },
+] as const;
+type Tab = (typeof tabs)[number]["name"];
+
+function formatRate(rate: Rate) {
+  if (rate.low === null) return "Quote needed";
+  const low = rate.low.toLocaleString("en-US");
+  if (rate.high === null) return "From NPR " + low;
+  return "NPR " + low + (rate.high !== rate.low ? "–" + rate.high.toLocaleString("en-US") : "");
+}
+
+function UserList({ search, edit }: { search: string; edit: (member: Member) => void }) {
+  const [offset, setOffset] = useState(0);
+  const [page, setPage] = useState<{ users: Member[]; total: number }>();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(
+      () => {
+        postAuth<{ users: Member[]; total: number }>("admin/users", { query: search, offset })
+          .then((data) => {
+            if (active) setPage(data);
+          })
+          .catch((err) => {
+            if (active) setError(err.message);
+          });
+      },
+      search ? 220 : 0,
+    );
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [search, offset]);
+  if (error)
+    return (
+      <p role="alert" className="alert">
+        {error}
+      </p>
+    );
+  if (!page)
+    return (
+      <p role="status" className="admin-empty">
+        Loading accounts…
+      </p>
+    );
+  if (!page.total)
+    return (
+      <p role="status" className="admin-empty">
+        No matching accounts.
+      </p>
+    );
+  function turn(next: number) {
+    setPage(undefined);
+    setOffset(next);
+  }
+  return (
+    <>
+      {page.users.map((member) => (
+        <div className="admin-row member-row" key={member.id}>
+          <div className="admin-title">
+            <span className="member-initial">{member.name.charAt(0).toUpperCase()}</span>
+            <div>
+              <strong>{member.name}</strong>
+              <p>{member.email}</p>
+            </div>
+          </div>
+          <div>
+            <strong>{member.is_admin ? "Administrator" : "Traveler"}</strong>
+            <p>
+              Joined {new Date(member.created_at).toLocaleDateString("en-GB", { dateStyle: "medium" })}
+            </p>
+          </div>
+          <p>
+            {member.active_sessions} active {member.active_sessions === 1 ? "session" : "sessions"}
+          </p>
+          {!member.is_admin && member.active_sessions > 0 && (
+            <button className="secondary" onClick={() => edit(member)}>
+              Sign out
+            </button>
+          )}
+        </div>
+      ))}
+      {page.total > 20 && (
+        <div className="actions admin-pages">
+          <button className="link" disabled={!offset} onClick={() => turn(offset - 20)}>
+            Previous
+          </button>
+          <p>
+            {offset + 1}–{offset + page.users.length} of {page.total}
+          </p>
+          <button
+            className="link"
+            disabled={offset + 20 >= page.total}
+            onClick={() => turn(offset + 20)}
+          >
+            Next
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Dashboard() {
+  const { data, error, retry } = useCatalog<Catalog>("auth/admin/catalog");
+  const [tab, setTab] = useState<Tab>("Destinations");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("");
+  const [editing, setEditing] = useState<Place | Rate | Member>();
+  const [notice, setNotice] = useState("");
+  const [revision, setRevision] = useState(0);
+  function change(next: Tab, destination = "") {
+    setTab(next);
+    window.scrollTo(0, 0);
+    setFilter(destination);
+    setQuery("");
+    setNotice("");
+  }
+  function reload(message = "") {
+    setNotice(message);
+    window.scrollTo(0, 0);
+    setRevision((n) => n + 1);
+    retry();
+  }
+  if (error)
+    return (
+      <p className="alert" role="alert">
+        {error}{" "}
+        <button className="link" onClick={() => location.reload()}>
+          Reload
+        </button>
+      </p>
+    );
+  if (!data) return <p role="status">Loading the admin panel…</p>;
+  const destinationNames = new Map(data.destinations.map((place) => [place.id, place.name]));
+  const quotes = data.prices.filter((price) => price.low === null);
+  const counts = [data.destinations.length, data.prices.length, quotes.length, data.users];
+  const search = query.toLowerCase().trim();
+  const places = data.destinations.filter((place) =>
+    [place.id, place.name, place.district, ...place.tags].join(" ").toLowerCase().includes(search),
+  );
+  const showRates = tab === "Prices" || tab === "Quotes needed";
+  const rates = (tab === "Prices" ? data.prices : quotes).filter(
+    (rate) =>
+      (!filter || filter === rate.destination_id) &&
+      [
+        rate.id,
+        rate.name,
+        rate.mode,
+        rate.kind,
+        rate.visitor_category,
+        rate.evidence,
+        destinationNames.get(rate.destination_id),
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(search),
+  );
+  const placeholder =
+    tab === "Users"
+      ? "Search name or email"
+      : showRates
+        ? "Search item, price ID or evidence"
+        : "Search destination, district or interest";
+  return (
+    <>
+      <div className="section-head">
+        <div>
+          <h1>Admin panel</h1>
+          <p>Manage TripSathi’s travel catalog and user sessions.</p>
+        </div>
+        <button className="secondary" onClick={() => reload()}>
+          <RefreshCw /> Refresh
+        </button>
+      </div>
+      <div className="admin-tabs" role="group" aria-label="Admin sections">
+        {tabs.map(({ name, icon: Icon }, index) => (
+          <button key={name} aria-pressed={name === tab} onClick={() => change(name)} className="panel">
+            <Icon aria-hidden="true" />
+            <span>{name}</span>
+            <strong>{counts[index]}</strong>
+          </button>
+        ))}
+      </div>
+      {notice && (
+        <p role="status" className="admin-notice">
+          {notice}
+        </p>
+      )}
+      <section className="panel admin-list" aria-label={tab}>
+        <div className="admin-tools">
+          <h2>{tab}</h2>
+          {showRates && (
+            <select
+              aria-label="Filter by destination"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+            >
+              <option value="">All destinations</option>
+              {data.destinations.map((place) => (
+                <option key={place.id} value={place.id}>
+                  {place.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <label className="control">
+            <Search />
+            <input
+              aria-label={placeholder}
+              type="search"
+              placeholder={placeholder}
+              maxLength={254}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+        </div>
+        {tab === "Users" ? (
+          <UserList key={revision + ":" + search} search={search} edit={setEditing} />
+        ) : showRates ? (
+          rates.map((rate) => (
+            <div className="admin-row rate-row" key={rate.id}>
+              <div>
+                <strong>{rate.name}</strong>
+                <p>
+                  {rate.id} · {destinationNames.get(rate.destination_id)}
+                </p>
+              </div>
+              <div>
+                <strong>{rate.mode || rate.kind || "Activity"}</strong>
+                <p>{rate.visitor_category || rate.evidence}</p>
+              </div>
+              <div>
+                <strong className={rate.low === null ? "needs-quote" : ""}>{formatRate(rate)}</strong>
+                <p>{rate.charge_unit}</p>
+              </div>
+              <button
+                className="secondary"
+                aria-label={"Edit price " + rate.id}
+                onClick={() => setEditing(rate)}
+              >
+                <Pencil /> Edit
+              </button>
+            </div>
+          ))
+        ) : (
+          places.map((place) => {
+            const missing = quotes.filter((rate) => rate.destination_id === place.id).length;
+            return (
+              <div className="admin-row place-row" key={place.id}>
+                <div className="admin-title">
+                  <Photo id={place.id} />
+                  <div>
+                    <strong>{place.name}</strong>
+                    <p>
+                      {place.id} · {place.district}
+                    </p>
+                  </div>
+                </div>
+                <div className="tags">
+                  {place.tags.map((tag) => (
+                    <span key={tag}>{label(tag)}</span>
+                  ))}
+                </div>
+                <button
+                  className="link price-link"
+                  onClick={() => change(missing ? "Quotes needed" : "Prices", place.id)}
+                >
+                  {missing
+                    ? missing + (missing === 1 ? " quote needed" : " quotes needed")
+                    : "View prices"}
+                </button>
+                <button
+                  className="secondary"
+                  aria-label={"Edit " + place.name}
+                  onClick={() => setEditing(place)}
+                >
+                  <Pencil /> Edit
+                </button>
+              </div>
+            );
+          })
+        )}
+        {tab !== "Users" && !(showRates ? rates : places).length && (
+          <p className="admin-empty" role="status">
+            No matching records.{" "}
+            <button className="link" onClick={() => change(tab)}>
+              Clear filters
+            </button>
+          </p>
+        )}
+      </section>
+      {editing && (
+        <AdminEditor
+          item={editing}
+          catalog={data}
+          close={() => setEditing(undefined)}
+          saved={(message) => {
+            setEditing(undefined);
+            reload(message);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function Admin() {
+  const [access, setAccess] = useState<Access>();
+  return (
+    <Layout onAccess={setAccess}>
+      <main className="wrap page admin">
+        {access === "admin" ? (
+          <Dashboard />
+        ) : !access ? (
+          <p role="status">Checking admin access…</p>
+        ) : (
+          <section className="panel admin-access">
+            <ShieldCheck />
+            <h1>Admin panel</h1>
+            {access === "guest" ? (
+              <>
+                <p>Sign in with your administrator account to manage TripSathi.</p>
+                <a href="/admin?signin" className="primary">
+                  Sign in to continue
+                </a>
+              </>
+            ) : access === "traveler" ? (
+              <>
+                <p>Your account doesn’t have admin access.</p>
+                <a href="/" className="secondary">
+                  Return to TripSathi
+                </a>
+              </>
+            ) : (
+              <>
+                <p>Couldn’t check your account.</p>
+                <button className="secondary" onClick={() => location.reload()}>
+                  Try again
+                </button>
+              </>
+            )}
+          </section>
+        )}
+      </main>
+    </Layout>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<Admin />);

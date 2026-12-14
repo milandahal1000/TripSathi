@@ -36,3 +36,12 @@ sessions = Table(
     Column("account_id", ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False),
     Column("expires_at", DateTime(timezone=True), nullable=False, index=True),
 )
+
+# Only the offline management command can grant roles. An account's email can change.
+administrators = Table(
+    "administrators",
+    metadata,
+    Column(
+        "account_id", ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True
+    ),
+)

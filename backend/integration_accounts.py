@@ -62,6 +62,7 @@ def test_registration_login_and_logout(client, store, traveler, caplog):
         "email": traveler["email"],
         "google": False,
         "has_password": True,
+        "is_admin": False,
     }
     assert response.json() == user
     cookie = response.headers["set-cookie"]
@@ -178,6 +179,7 @@ def test_google_register_and_return(client, signed_credential, traveler):
         "email": traveler["email"],
         "google": True,
         "has_password": False,
+        "is_admin": False,
     }
     assert client.post("/api/auth/logout").is_success
     assert google(email="changed@example.com").json() == user

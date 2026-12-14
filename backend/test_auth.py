@@ -42,7 +42,17 @@ def test_invalid_registration_never_returns_input(invalid, caplog):
 
 
 @pytest.mark.parametrize(
-    "path", ["login", "logout", "register", "google/start", "google"]
+    "path",
+    [
+        "login",
+        "logout",
+        "register",
+        "google/start",
+        "google",
+        "profile",
+        "password",
+        "delete",
+    ],
 )
 def test_requires_same_origin_requests(path):
     url = "/api/auth/" + path

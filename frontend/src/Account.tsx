@@ -1,144 +1,11 @@
-import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
-import { ChevronDown, Eye, EyeOff, LogOut, UserRound, X } from "lucide-react";
-import { api } from "./api";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ChevronDown, Eye, EyeOff, UserRound, X } from "lucide-react";
+import { api, postAuth } from "./api";
+import { GoogleButton } from "./GoogleButton";
+import { Profile, type User, type Session } from "./Profile";
 import "./account.css";
 
-type User = { name: string; email: string; google: boolean };
-type Session = { user: User | null; google_enabled: boolean; google_origin: string };
-type Mode = "login" | "register" | "account";
-
-function post<T>(path: string, body: object = {}) {
-  return api<T>("auth/" + path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-TripSathi": "1" },
-    body: JSON.stringify(body),
-  });
-}
-
-type Google = {
-  initialize(options: {
-    client_id: string;
-    nonce: string;
-    callback: (result: { credential: string }) => void;
-  }): void;
-  renderButton(element: HTMLElement, options: Record<string, string | number>): void;
-};
-
-let googleScript: Promise<Google> | undefined;
-let googleReady: Promise<Google> | undefined;
-let receiveCredential: ((token: string) => void) | undefined;
-
-function loadGoogle() {
-  return (googleScript ??= new Promise<Google>((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client?hl=en";
-    script.async = true;
-    script.onload = () => {
-      const sdk = (window as Window & { google?: { accounts: { id: Google } } }).google?.accounts.id;
-      if (sdk) resolve(sdk);
-      else reject();
-    };
-    script.onerror = () => reject();
-    document.head.append(script);
-  }).catch((error) => {
-    googleScript = undefined;
-    throw error;
-  }));
-}
-
-function initializeGoogle() {
-  return (googleReady ??= Promise.all([
-    loadGoogle(),
-    post<{ client_id: string; nonce: string }>("google/start"),
-  ])
-    .then(([sdk, config]) => {
-      sdk.initialize({ ...config, callback: ({ credential }) => receiveCredential?.(credential) });
-      return sdk;
-    })
-    .catch((error) => {
-      googleReady = undefined;
-      throw error;
-    }));
-}
-
-function GoogleButton({
-  origin,
-  onCredential,
-}: {
-  origin: string;
-  onCredential: (token: string) => void;
-}) {
-  const target = useRef<HTMLDivElement>(null);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [attempt, setAttempt] = useState(0);
-  const elsewhere = origin && origin !== location.origin;
-  const submit = useEffectEvent(onCredential);
-
-  useEffect(() => {
-    const element = target.current;
-    if (!element) return;
-    let active = true;
-    let observer: ResizeObserver | undefined;
-    initializeGoogle()
-      .then((sdk) => {
-        if (!active) return;
-        receiveCredential = (token) => submit(token);
-        let width = 0;
-        observer = new ResizeObserver(() => {
-          const next = Math.min(400, element.clientWidth);
-          if (!next || next === width) return;
-          width = next;
-          element.replaceChildren();
-          sdk.renderButton(element, {
-            type: "standard",
-            theme: "outline",
-            size: "large",
-            shape: "pill",
-            text: "continue_with",
-            locale: "en",
-            width,
-          });
-        });
-        observer.observe(element);
-        setStatus("ready");
-      })
-      .catch(() => {
-        if (active) setStatus("error");
-      });
-    return () => {
-      active = false;
-      receiveCredential = undefined;
-      observer?.disconnect();
-      element.replaceChildren();
-    };
-  }, [attempt, elsewhere]);
-
-  if (elsewhere) {
-    return (
-      <a className="secondary" href={origin + "/?signin"} target="_blank" rel="noopener noreferrer">
-        Open {new URL(origin).host} for Google sign-in
-      </a>
-    );
-  }
-  return (
-    <div className="google-button">
-      <div ref={target} />
-      {status === "loading" && <small role="status">Loading Google sign-in…</small>}
-      {status === "error" && (
-        <button
-          type="button"
-          className="link"
-          onClick={() => {
-            setStatus("loading");
-            setAttempt(attempt + 1);
-          }}
-        >
-          Google couldn’t load. Try again
-        </button>
-      )}
-    </div>
-  );
-}
+type Mode = "login" | "register" | "account" | "deleted";
 
 export function Account() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -154,7 +21,7 @@ export function Account() {
   const [visible, setVisible] = useState(false);
   const user = session.user;
   const register = mode === "register";
-  const title = user ? "Your account" : register ? "Create an account" : "Sign in to TripSathi";
+  const title = register ? "Create an account" : "Sign in to TripSathi";
 
   useEffect(() => {
     function refresh() {
@@ -195,17 +62,21 @@ export function Account() {
   }, [mode]);
 
   async function authenticate(path: string, values?: object) {
-    if (busy) return;
+    if (busy) return false;
     setBusy(true);
     setError("");
     try {
-      const result = await post<User>(path, values);
-      const next = path === "logout" ? null : result;
+      let next: User | null = null;
+      if (path === "logout" || path === "delete") await postAuth(path, values);
+      else next = await postAuth<User>(path, values);
       revision.current++;
       setSession((previous) => ({ ...previous, user: next }));
-      if (mode !== "account" || !next) show(null);
+      if (path === "delete") show("deleted");
+      else if (mode !== "account" || !next) show(null);
+      return true;
     } catch (err) {
       setError((err as Error).message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -226,10 +97,10 @@ export function Account() {
     });
   }
 
-  const google = session.google_enabled && !user?.google && (
+  const google = session.google_enabled && !user && (
     <GoogleButton
       origin={session.google_origin}
-      onCredential={(credential) => void authenticate("google", { credential, link: !!user })}
+      onCredential={(credential) => void authenticate("google", { credential })}
     />
   );
 
@@ -272,30 +143,27 @@ export function Account() {
               </button>
             </div>
             <div className="account-body" aria-busy={busy}>
-              <h2 id="account-title">{title}</h2>
               {user ? (
+                <Profile
+                  user={user}
+                  session={session}
+                  busy={busy}
+                  submit={authenticate}
+                  setError={setError}
+                />
+              ) : mode === "deleted" ? (
                 <>
-                  <div className="account-identity">
-                    <strong>{user.name}</strong>
-                    <p>{user.email}</p>
-                  </div>
-                  {user.google && <p>Google is connected.</p>}
-                  {google && (
-                    <>
-                      <p>Connect Google to sign in with the same email next time.</p>
-                      {google}
-                    </>
-                  )}
-                  <button
-                    className="secondary"
-                    disabled={busy}
-                    onClick={() => void authenticate("logout")}
-                  >
-                    <LogOut /> Sign out
+                  <h2 id="account-title">Account deleted</h2>
+                  <p role="status">
+                    Your TripSathi profile was removed and all devices were signed out.
+                  </p>
+                  <button className="primary" onClick={() => show(null)}>
+                    Done
                   </button>
                 </>
               ) : (
                 <>
+                  <h2 id="account-title">{title}</h2>
                   {google && (
                     <>
                       {google}
@@ -363,7 +231,7 @@ export function Account() {
                   {error}
                 </p>
               )}
-              {!user && (
+              {!user && mode !== "deleted" && (
                 <p className="account-switch">
                   {register ? "Already registered? " : "New to TripSathi? "}
                   <button

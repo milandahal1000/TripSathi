@@ -46,3 +46,31 @@
   .account-body, .account form { gap: 12px; }
   .account-body { padding-block: 16px; }
 }
+.account h2:focus { outline: none; }
+.profile-summary, .profile-options button, .profile-footer, .profile-notice, .profile-actions {
+  display: flex; align-items: center; gap: 12px;
+}
+.profile-summary { padding: 14px; background: var(--sand); border-radius: 12px; }
+.profile-summary > span {
+  flex: 0 0 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--green); color: white; font-size: 20px; font-weight: 600;
+}
+.profile-summary strong { font-size: 16px; }
+.profile-summary small { color: var(--green); font-size: 13px; }
+.profile-options button { width: 100%; min-height: 52px; font-weight: 600; }
+.profile-options button + button { border-top: 1px solid var(--line); }
+.profile-options svg { color: var(--green); }
+.profile-options svg:last-child { margin-left: auto; }
+.profile-options button:hover { color: var(--green); text-decoration: underline; }
+.profile-footer { justify-content: space-between; border-top: 1px solid var(--line); padding-top: 12px; flex-wrap: wrap; }
+.profile-footer button { min-height: 40px; }
+.profile-notice { color: var(--green); background: var(--mint); padding: 12px; border-radius: 10px; }
+.profile-footer .danger, .delete-warning p { color: #922c20; }
+.delete-warning { background: #fef0eb; padding: 16px; border-radius: 12px; }
+.delete-warning p + p { margin-top: 8px; }
+.profile-actions { margin-top: 4px; flex-wrap: wrap; }
+.profile-actions button { padding-inline: 14px; }
+.profile-actions .primary { flex-grow: 1; margin: 0; }
+.profile-actions .destructive { background: #982f22; border-color: #982f22; }
+.profile-actions .destructive:hover { background: #722217; }
+.profile-actions .primary:disabled { cursor: not-allowed; }

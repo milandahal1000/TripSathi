@@ -135,6 +135,15 @@ def destination_details(connection, destination_id):
     if details is None:
         return None
 
+    result = dict(details)
+    result["nearby_places"] = nearby_for(connection, destination_id)
+    options = planning_options(connection, [destination_id])[destination_id]
+    for table in (activities, transport, stays_and_meals):
+        result[table.name] = list(options[table.name].values())
+    return result
+
+
+def nearby_for(connection, destination_id):
     places = connection.execute(
         select(
             nearby_places, func.array_agg(nearby_links.c.option_id).label("related_ids")
@@ -144,15 +153,9 @@ def destination_details(connection, destination_id):
         .group_by(nearby_places.c.id)
         .order_by(nearby_places.c.id)
     ).mappings()
-    result = dict(details)
-    result["nearby_places"] = [
+    return [
         {**place, "related_ids": sorted(place["related_ids"])} for place in places
     ]
-
-    options = planning_options(connection, [destination_id])[destination_id]
-    for table in (activities, transport, stays_and_meals):
-        result[table.name] = list(options[table.name].values())
-    return result
 
 
 def planning_options(connection, ids):

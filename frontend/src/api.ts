@@ -65,6 +65,8 @@ export type Result = {
   estimates?: Record<string, Estimate>;
   plan?: Plan;
   entry_id?: string | null;
+  stops?: StopEdit[];
+  early_buses?: boolean;
   warning: string | null;
 };
 
@@ -166,9 +168,59 @@ export type Stop = {
   note: string;
 };
 
+export type StopEdit = {
+  place_id: string;
+  action: "fit" | "replace" | "extend";
+  ticket_id: string | null;
+};
+
+export type TripChanges = {
+  days?: number;
+  stops?: StopEdit[];
+  early_buses?: boolean;
+  outbound?: "default" | "private_car";
+  entry_id?: string | null;
+};
+
+type Day = Amount & { day: number; title: string; incomplete: boolean; events: Stop[] };
+export type Choice = {
+  edit: StopEdit;
+  days: number;
+  day: Day;
+  start: string;
+  end: string;
+  replaces: string | null;
+  summary: Estimate;
+  missing: string[];
+  delta: Amount;
+};
+
+export type Nearby = {
+  id: string;
+  name: string;
+  access: string;
+  reason?: string;
+  tickets: { id: string; name: string; price: number | null }[];
+  choices: Choice[];
+};
+
+export type Alternative = {
+  id: string;
+  name: string;
+  early_buses: boolean;
+  summary: Estimate;
+  shared: string[];
+};
+
 export type Plan = {
   summary: Estimate;
-  days: (Amount & { day: number; title: string; incomplete: boolean; events: Stop[] })[];
+  days: Day[];
+  nearby?: Nearby[];
+  changes?: { place_id: string; day: number }[];
+  budget_help: {
+    cheaper: { summary: Estimate; saving: number; out: string; back: string } | null;
+    alternatives: Alternative[];
+  } | null;
   charges: (Amount & { name: string; incomplete: boolean; lines: Charge[] })[];
   entry_options: { id: string; category: string }[];
   car: boolean;

@@ -10,8 +10,9 @@ from sqlalchemy.exc import OperationalError
 
 from itinerary import build_plan
 from main import app, engine
+from revisions import budget_help, calculate, missing, revised_plan
 from seed import catalog_rows
-from trips import TripRequest
+from trips import ItineraryRequest, TripRequest
 from workbook import SNAPSHOT
 
 TRIP = {
@@ -224,3 +225,162 @@ def test_api_down():
         )
         assert response.status_code == 503
         assert "private note" not in response.text and "internal" not in response.text
+
+
+@pytest.fixture
+def nearby():
+    data = catalog_rows(json.loads(SNAPSHOT.read_text()))
+    return [
+        {
+            **place,
+            "related_ids": [
+                link["option_id"]
+                for link in data["nearby_links"]
+                if link["nearby_id"] == place["id"]
+            ],
+        }
+        for place in data["nearby_places"]
+    ]
+
+
+def revision(options, nearby, ref="D01", **changes):
+    trip = ItineraryRequest(**{**TRIP, "destination_id": ref, **changes})
+    places = [p for p in nearby if p["destination_id"] == ref]
+    return revised_plan(trip, options, places)
+
+
+def stop(plan, ref):
+    return next(p for p in plan["nearby"] if p["id"] == ref)
+
+
+@pytest.mark.parametrize("party,rooms", [(1, 1), (3, 2), (4, 2)])
+def test_kalinchowk_preview_replays_both_choices(options, nearby, party, rooms):
+    base = revision(options, nearby, party_size=party)
+    choices = stop(base, "N02")["choices"]
+    replace, extend = [c for c in choices if c["edit"]["ticket_id"] == "A01"]
+    assert replace["replaces"] == "Dolakha Bhimsen Temple"
+    assert replace["delta"] == {"low": 600 * party, "high": 600 * party}
+    assert extend["delta"] == {
+        "low": 1500 * party + rooms * 1800,
+        "high": 2400 * party + rooms * 2600,
+    }
+    assert extend["replaces"] is None
+    for days, choice in ((3, replace), (4, extend)):
+        assert choice["days"] == days
+        result = revision(
+            options, nearby, party_size=party, days=days, stops=[choice["edit"]]
+        )
+        costs = lines(result)
+        assert result["summary"] == choice["summary"]
+        assert result["summary"]["status"] == "incomplete"
+        assert result["days"][-2] == choice["day"]
+        assert result["days"][-2]["events"][-1]["end"] == "14:42"
+        assert result["days"][-1]["title"] == "Return to Kathmandu"
+        assert costs["T05"]["low"] is None and costs["T05"]["reason"]
+        assert costs["A01"]["low"] == party * 600
+        assert ("A05" in costs) == (days == 4)
+        assert costs["H09"]["quantity"] == rooms * (days - 1)
+        assert costs["M03"]["quantity"] == party * (3 * days - 2)
+        assert not stop(result, "N02")["choices"]
+    assert base["days"][1]["title"] == "Dolakha Bhimsen Temple"
+
+
+def test_available_time_and_return_transfer_gaps(options, nearby):
+    for days, actions in [(2, {"extend"}), (4, {"fit"}), (30, {"fit"})]:
+        places = revision(options, nearby, days=days)
+        assert {c["edit"]["action"] for c in stop(places, "N02")["choices"]} == actions
+        assert (
+            not stop(places, "N04")["choices"]
+            and "trailhead" in stop(places, "N04")["reason"]
+        )
+    options["transport"]["T05"]["legs"].pop()
+    bad = stop(revision(options, nearby), "N02")
+    assert "4WD" in bad["reason"] and not bad["choices"]
+
+
+def test_mixed_tickets_and_cable_hours(options, nearby):
+    unconfirmed = {"place_id": "N02", "action": "replace"}
+    result = revision(options, nearby, stops=[unconfirmed])
+    assert not set(lines(result)) & {"A01", "A02", "A03"}
+    assert "Return cable car" in missing(result)
+    for code, rate in [("A02", 960), ("A03", 1300)]:
+        plan = revision(options, nearby, stops=[{**unconfirmed, "ticket_id": code}])
+        assert lines(plan)[code]["low"] == 4 * rate
+    options["transport"]["T05"]["legs"][0]["max_minutes"] = 420
+    bad = stop(revision(options, nearby), "N02")
+    assert not bad["choices"] and "closing" in bad["reason"]
+
+
+def test_multiple_outings_and_packed_lunch(options, nearby):
+    museum = {"place_id": "N05", "action": "fit"}
+    safari = {"place_id": "N08", "action": "extend"}
+    result = revision(options, nearby, "D02", days=4, stops=[museum, safari])
+    assert [c["day"] for c in result["changes"]] == [2, 3]
+    costs = lines(result)
+    assert {"A14", "A16", "A11"} <= costs.keys()
+    assert not {"A07", "A08", "A09"} & costs.keys()
+    assert costs["M02"]["quantity"] == 9 * 4
+    assert costs["A16"]["low"] == 14077 * 4
+    assert result["summary"]["status"] == "incomplete"
+    assert not stop(revision(options, nearby, "D02", party_size=8), "N08")["choices"]
+
+
+@pytest.mark.parametrize(
+    "days,budget,saving,shortfall,alternatives",
+    [
+        (3, 56536, 2400, 0, []),
+        (2, 44136, 776, 0, []),
+        (2, 30000, 776, 7736, ["D01"]),
+        (2, 23351, 776, 14385, []),
+        (2, 10000, 776, 27736, []),
+    ],
+)
+def test_cheaper_transport_before_affordable_alternatives(
+    options, days, budget, saving, shortfall, alternatives
+):
+    trip = ItineraryRequest(
+        **{**TRIP, "destination_id": "D02", "days": days, "budget_npr": budget}
+    )
+    places = [
+        {"id": ref, "name": ref, "tags": ["nature"]}
+        for ref in ["D01", "D03", "D07", "D10"]
+    ]
+    catalog = {p["id"]: options for p in places}
+    catalog["D02"] = options
+    normal = calculate(trip, options)
+    help = budget_help(trip, normal, catalog, places)
+    early = calculate(trip.model_copy(update={"early_buses": True}), options)
+    assert help["cheaper"]["summary"] == early["summary"]
+    assert help["cheaper"]["saving"] == saving
+    assert early["summary"]["shortfall"] == shortfall
+    assert [p["id"] for p in help["alternatives"]] == alternatives
+    assert {"T09", "T10", "A14"} <= lines(early).keys()
+
+
+def test_never_offer_missing_or_late_transport(options):
+    trip = ItineraryRequest(
+        **{**TRIP, "destination_id": "D02", "days": 2, "budget_npr": 30000}
+    )
+    original = calculate(trip, options)
+    options["transport"]["T10"]["low"] = None
+    assert budget_help(trip, original, {"D02": options}, [])["cheaper"] is None
+    options["transport"].pop("T10")
+    assert budget_help(trip, original, {"D02": options}, [])["cheaper"] is None
+
+
+def test_lower_cost_does_not_resolve_missing_museum_price(options):
+    trip = ItineraryRequest(
+        **{
+            **TRIP,
+            "destination_id": "D02",
+            "interests": ["culture"],
+            "budget_npr": 34000,
+        }
+    )
+    original = calculate(trip, options)
+    result = budget_help(trip, original, {"D02": options}, [])
+    cheaper = result["cheaper"]["summary"]
+    assert original["summary"]["possible_overrun"] == 1228
+    assert cheaper["high"] < trip.budget_npr
+    assert cheaper["status"] == "incomplete" and cheaper["remaining"] is None
+    assert cheaper["possible_overrun"] is None

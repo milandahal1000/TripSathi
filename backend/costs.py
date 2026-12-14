@@ -21,6 +21,7 @@ class Budget:
         capacity = None
         if unit in {
             "Person / one way",
+            "Person / return",
             "Person / meal",
             "Person / from",
             "Person / entry",
@@ -120,5 +121,5 @@ class Budget:
             "per_person_high": (high + people // 2) // people if known else None,
             "remaining": budget - high if status == "within" else None,
             "shortfall": max(0, low - budget),
-            "possible_overrun": high - budget if status == "range" else None,
+            "possible_overrun": high - budget if low <= budget < high else None,
         }

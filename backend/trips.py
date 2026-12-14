@@ -38,10 +38,20 @@ class TripRequest(BaseModel):
         return values
 
 
+class StopEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    place_id: str = Field(pattern=r"^N[0-9]{2}$")
+    action: Literal["fit", "replace", "extend"]
+    ticket_id: Literal["A01", "A02", "A03"] | None = None
+
+
 class ItineraryRequest(TripRequest):
     destination_id: str = Field(pattern=r"^D[0-9]{2}$")
     outbound: Literal["default", "private_car"] = "default"
     entry_id: str | None = Field(default=None, pattern=r"^A[0-9]{2}$")
+    early_buses: bool = Field(default=False, strict=True)
+    stops: list[StopEdit] = Field(default_factory=list, max_length=4)
 
 
 def validate_trip(connection, trip: TripRequest):

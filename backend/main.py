@@ -7,11 +7,12 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from catalog import destination_details, destinations, planning_options
+from catalog import destination_details, destinations, nearby_for, planning_options
 from database import database_engine
 from itinerary import ENTRY, build_plan
 from minilm import MiniLM
 from recommendations import catalog_profiles, destination_text, rank
+from revisions import budget_help, revised_plan
 from trips import ItineraryRequest, TripRequest, validate_trip
 
 engine = database_engine()
@@ -89,6 +90,7 @@ async def validation_error(request: Request, exc: RequestValidationError):
         "destination_id": "Choose a valid destination.",
         "outbound": "Choose a listed outbound transport option.",
         "entry_id": "Choose an admission rate for this destination.",
+        "stops": "Choose a valid nearby stop, ticket and schedule option.",
     }
     location = exc.errors()[0]["loc"]
     field = location[1] if len(location) > 1 else None
@@ -139,21 +141,31 @@ def itinerary(trip: ItineraryRequest) -> dict:
             422, "This admission rate does not apply to this destination."
         )
     car = trip.outbound == "private_car"
-    if car and trip.destination_id != "D02":
+    if (car or trip.early_buses) and trip.destination_id != "D02":
         raise HTTPException(
-            422, "The private outbound option is only available for Sauraha."
+            422, "These transport options are only available for Sauraha."
         )
+    if car and trip.early_buses:
+        raise HTTPException(422, "Choose either the car or the early buses.")
     try:
         with engine.connect() as connection:
             checked = validate_trip(connection, trip)
             options = planning_options(connection, [trip.destination_id])
+            places = nearby_for(connection, trip.destination_id)
+            plan = revised_plan(trip, options[trip.destination_id], places)
+            others = []
+            if (plan["summary"]["high"] or 0) > trip.budget_npr:
+                others = (
+                    connection.execute(
+                        destinations.select().where(
+                            destinations.c.id != trip.destination_id
+                        )
+                    )
+                    .mappings()
+                    .all()
+                )
+                options.update(planning_options(connection, [p["id"] for p in others]))
     except SQLAlchemyError:
         raise HTTPException(503, "Catalog unavailable") from None
-    plan = build_plan(
-        trip,
-        trip.destination_id,
-        options[trip.destination_id],
-        car=car,
-        entry_id=trip.entry_id,
-    )
+    plan["budget_help"] = budget_help(trip, plan, options, others)
     return {**checked, "plan": plan}

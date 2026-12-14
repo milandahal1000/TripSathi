@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   BedDouble,
   Route,
+  MapPinPlus,
   CalendarDays,
   ChevronDown,
   Footprints,
@@ -10,7 +11,17 @@ import {
   Utensils,
   MapPin,
 } from "lucide-react";
-import { label, type Amount, type Estimate, type Plan, type Result, type Stop, type Trip } from "./api";
+import {
+  label,
+  type Alternative,
+  type TripChanges,
+  type Amount,
+  type Estimate,
+  type Plan,
+  type Result,
+  type Stop,
+  type Trip,
+} from "./api";
 import { Source } from "./Destinations";
 import "./itinerary.css";
 
@@ -23,12 +34,12 @@ const icons = {
   meal: Utensils,
 };
 
-function time(value: string) {
+export function time(value: string) {
   const [hour, minutes] = value.split(":");
   return (Number(hour) % 12 || 12) + ":" + minutes + (Number(hour) < 12 ? " AM" : " PM");
 }
 
-function Step({ event }: { event: Stop }) {
+export function Step({ event }: { event: Stop }) {
   const Icon = icons[event.kind];
   const start = event.leave_at ?? event.start;
   return (
@@ -240,8 +251,96 @@ type Props = {
   pending: boolean;
   error: string;
   switchTransport: () => void;
+  revise: (changes: TripChanges) => void;
+  alternative: (place: Alternative) => void;
   reset: () => void;
 };
+
+function Savings({
+  plan,
+  result,
+  revise,
+  alternative,
+  pending,
+}: Pick<Props, "plan" | "result" | "revise" | "alternative" | "pending">) {
+  const help = plan.budget_help;
+  if (!help) return null;
+  const { cheaper, alternatives } = help;
+  const best = cheaper?.summary ?? plan.summary;
+  if (best.status === "unavailable") return null;
+  const destination = result.destination?.split(" · ")[0];
+  return (
+    <section className="panel savings" aria-label="Budget options">
+      <h2>Ways to lower your cost</h2>
+      {cheaper ? (
+        <>
+          <h3>
+            1. Keep {destination} and save {money(cheaper.saving)}
+          </h3>
+          <p>
+            Take the {time(cheaper.out)} bus from Kathmandu and the {time(cheaper.back)} bus back. Keep
+            your visits and overnight stays.
+          </p>
+          <div className="cost-row">
+            <strong>
+              {best.status === "incomplete" && "Known costs "}
+              {amount(best)}
+            </strong>
+            <BudgetBadge estimate={best} />
+          </div>
+          <button
+            className="primary"
+            disabled={pending}
+            onClick={() => revise({ outbound: "default", early_buses: true })}
+          >
+            Apply cheaper plan
+          </button>
+        </>
+      ) : (
+        <p>
+          {result.early_buses
+            ? "You’re already using the lower-cost buses."
+            : "We couldn’t verify a cheaper option for " + destination + "."}
+        </p>
+      )}
+      {best.status !== "within" && (
+        <>
+          <p className="risk">
+            {best.shortfall > 0
+              ? "Still at least " + money(best.shortfall) + " over budget."
+              : best.possible_overrun !== null
+                ? "The upper estimate exceeds your budget by " + money(best.possible_overrun) + "."
+                : "The known costs fit. Confirm the missing prices before you decide."}
+          </p>
+          {alternatives.length ? (
+            <>
+              <h3>{cheaper && "2. "}Other trips within your budget</h3>
+              <p>Same trip length and group size. Switching starts a new itinerary.</p>
+              {alternatives.map((place) => (
+                <div className="cost-row alternative" key={place.id}>
+                  <div>
+                    <strong>{place.name}</strong>
+                    <p>{amount(place.summary)}</p>
+                    <small>
+                      {place.shared.length
+                        ? place.shared.map(label).join(" · ")
+                        : "No shared interests"}
+                    </small>
+                  </div>
+                  <button className="secondary" disabled={pending} onClick={() => alternative(place)}>
+                    Switch to {place.name.split(" · ")[0]}
+                  </button>
+                </div>
+              ))}
+            </>
+          ) : (
+            <p>No other fully priced trip fits your budget for this length and group size.</p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
 
 export function Itinerary({
   result,
@@ -251,11 +350,15 @@ export function Itinerary({
   pending,
   error,
   switchTransport,
+  revise,
+  alternative,
   changeEntry,
   reset,
 }: Props) {
   const estimate = plan.summary;
   const blocked = estimate.status === "unavailable";
+  const latest = plan.changes?.at(-1);
+  const lastStop = result.stops?.at(-1);
   return (
     <div className="wrap page itinerary">
       <div className="section-head">
@@ -271,9 +374,16 @@ export function Itinerary({
             {result.origin} to {result.destination?.split(" · ")[0]} itinerary
           </h1>
         </div>
-        <a className="secondary" href="#plan">
-          <CalendarDays /> Edit trip
-        </a>
+        <div className="actions">
+          {Boolean(plan.nearby?.length) && (
+            <a className="primary" href="#nearby">
+              <MapPinPlus /> Nearby stops
+            </a>
+          )}
+          <a className="secondary" href="#plan">
+            <CalendarDays /> Edit trip
+          </a>
+        </div>
       </div>
       {blocked ? (
         <div role="alert" className="alert">
@@ -290,6 +400,39 @@ export function Itinerary({
             error={error}
           />
           <section className="timeline" aria-label="Day-by-day itinerary">
+            {error && !plan.entry_options.length && (
+              <p className="alert" role="alert">
+                {error}
+              </p>
+            )}
+            {latest && lastStop && (
+              <div className="changed cost-row">
+                <span role="status">
+                  Day {latest.day} · Added {plan.nearby?.find((p) => p.id === latest.place_id)?.name}
+                  {lastStop.action === "extend" && " with an extra day"}
+                  {lastStop.action === "replace" && " in place of the original visit"}.
+                </span>
+                <button
+                  className="link"
+                  disabled={pending}
+                  onClick={() =>
+                    revise({
+                      stops: result.stops?.slice(0, -1),
+                      days: result.days - (lastStop.action === "extend" ? 1 : 0),
+                    })
+                  }
+                >
+                  Undo last stop
+                </button>
+              </div>
+            )}
+            <Savings
+              plan={plan}
+              result={result}
+              pending={pending}
+              revise={revise}
+              alternative={alternative}
+            />
             {plan.days.map((day) => (
               <article key={day.day} className="panel day">
                 <div className="day-head">
@@ -318,10 +461,14 @@ export function Itinerary({
                 <small>Return by bus in either case.</small>
               </div>
             )}
-            {plan.can_switch && error && (
-              <p className="alert" role="alert">
-                {error}
-              </p>
+            {result.early_buses && (
+              <button
+                className="link"
+                disabled={pending}
+                onClick={() => revise({ early_buses: false })}
+              >
+                Use the original buses
+              </button>
             )}
             {previous?.plan && previous.plan.summary.low != null && (
               <p role="status">

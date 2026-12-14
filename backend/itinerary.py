@@ -21,12 +21,23 @@ ENTRY = {
     "D07": ("Old town admission", ("A33", "A34")),
 }
 
+# A nearby record can link several products. Check the specific one used by each outing.
+PRODUCTS = {
+    "N01": "T05",
+    "N02": "T05",
+    "N03": "A05",
+    "N05": "A11",
+    "N06": "A10",
+    "N08": "A16",
+}
+
 VISITS = {
     "A05": "Visit Dolakha Bhimsen Temple",
     "A10": "Stroll along the Rapti riverfront",
     "A11": "Visit the Tharu Cultural Museum",
     "A14": "Meet your guide for a shared jeep safari",
     "A15": "Meet your guide for canoeing and a jungle safari",
+    "A16": "Take a full-day jeep safari to the Gharial Breeding Centre",
     "A18": "Explore Phewa Lake",
     "A28": "Visit the monasteries in Lumbini",
     "A35": "Walk to Nyatapola Temple in Taumadhi Square",
@@ -164,14 +175,14 @@ def visit(day, budget, activities, ref, earliest, *, walk=15, return_walk=True):
             raise ScheduleGap(
                 f"No departure for {activity['name']} fits after arrival. Add a day."
             )
-    elif ref in {"A14", "A15"}:
+    elif ref in {"A14", "A15", "A16"}:
         raise ScheduleGap("Confirm the safari departure before planning this day.")
     duration = activity["minutes"]
     full_day = ref == "A15" and duration is None
     if not duration and not full_day:
         raise ScheduleGap(f"Confirm the duration for {activity['name']}.")
     notes = []
-    if ref in {"A14", "A15"}:
+    if ref in {"A14", "A15", "A16"}:
         notes.append("Ask your guide where to meet. Park entry is included.")
         limit = activity["max_group"]
         if not limit or budget.trip.party_size > limit:
@@ -180,6 +191,8 @@ def visit(day, budget, activities, ref, earliest, *, walk=15, return_walk=True):
             )
     if full_day:
         notes.append("Expect to finish around sunset. Check whether lunch is included.")
+    if ref == "A16":
+        notes.append("Your guide provides a packed lunch.")
     if ref == "A18":
         notes.append(
             "If you want a boat ride, ask about the fare and trip length first."
@@ -200,7 +213,7 @@ def visit(day, budget, activities, ref, earliest, *, walk=15, return_walk=True):
     return event
 
 
-def excursions(ref, trip, days, budget, activities):
+def excursions(ref, trip, days, budget, activities, replace):
     first = days[0]
     if ref == "D01":
         first.title = "Arrive in Charikot"
@@ -211,7 +224,7 @@ def excursions(ref, trip, days, budget, activities):
             "Explore Charikot bazaar",
             "Take an hour to explore the market on foot.",
         )
-        if trip.days >= 3:
+        if trip.days >= 3 and not replace:
             days[1].title = "Dolakha Bhimsen Temple"
             visit(days[1], budget, activities, "A05", 10 * 60, walk=90)
     elif ref == "D02":
@@ -226,10 +239,10 @@ def excursions(ref, trip, days, budget, activities):
                 "adventure",
                 "nature",
             }.intersection(trip.interests)
-            if culture_only:
+            if culture_only and not replace:
                 days[1].title = "Tharu culture"
                 visit(days[1], budget, activities, "A11", 10 * 60)
-            else:
+            elif not replace:
                 limit = activities.get("A14", {}).get("max_group") or 0
                 tour = (
                     "A15"
@@ -272,14 +285,152 @@ def excursions(ref, trip, days, budget, activities):
         visit(day, budget, activities, "A37", 10 * 60)
 
 
-def schedule(trip, ref, options, car, entry_id):
+def kuri_trip(day, budget, options, stop):
+    service = options["transport"].get("T05")
+    legs = service.get("legs", []) if service else []
+    if [(leg["origin"], leg["endpoint"]) for leg in legs] != [
+        ("Charikot", "Kuri Bazaar"),
+        ("Kuri Bazaar", "Charikot"),
+    ] or any(not leg["max_minutes"] for leg in legs):
+        raise ScheduleGap("Confirm both 4WD travel times between Charikot and Kuri.")
+    day.title = "Kuri Bazaar"
+    day.add(
+        8 * 60,
+        legs[0]["max_minutes"],
+        "transport",
+        "Take a 4WD from Charikot to Kuri Bazaar",
+        "Arrange a driver for both directions and agree on the fare first.",
+    )
+    budget.charge(
+        day.number, "Transport", "Return 4WD between Charikot and Kuri", service
+    )
+    if stop.place_id == "N02":
+        day.title = "Kalinchowk Bhagwati Temple"
+        ticket = options["activities"].get(stop.ticket_id)
+        ride = options["activities"].get(stop.ticket_id or "A01")
+        if not ride or not ride["minutes"]:
+            raise ScheduleGap("Confirm the return cable car ride time.")
+        # The tariff covers both rides. Allow 30 minutes for queues and an hour at the temple.
+        day.add(
+            day.end,
+            30 + ride["minutes"] + 60,
+            "activity",
+            "Ride the cable car up, visit the temple and ride back",
+            "Buy a return ticket at Kuri. Allow 30 minutes for queues and an hour at the temple.",
+        )
+        if day.end > 16 * 60:
+            raise ScheduleGap(
+                "The return ride would miss the 4 PM cable car closing time."
+            )
+        budget.charge(
+            day.number,
+            "Activities",
+            "Return cable car" + (" · " + ticket["visitor_category"] if ticket else ""),
+            ticket,
+            reason=None if ticket else "Check ticket prices for each traveler at Kuri.",
+        )
+        budget.charge(
+            day.number,
+            "Activities",
+            "Temple access",
+            reason="Check whether a local fee applies.",
+        )
+    day.add(day.end, 60, "meal", "Explore Kuri Bazaar and stop for lunch")
+    day.add(
+        day.end,
+        legs[1]["max_minutes"],
+        "transport",
+        "Ride back to Charikot with your driver",
+    )
+
+
+def add_stops(days, base_days, budget, options, stops, meal_counts):
+    changes = []
+    # An extension inserts a day before the return, keeping the original arrival and excursions.
+    return_index = base_days - 1
+    for stop in stops:
+        ref = stop.place_id
+        activity = PRODUCTS[ref]
+        if any(line["id"] == activity for line in budget.lines):
+            raise ScheduleGap("This stop is already part of your route.")
+        if stop.action == "extend":
+            day = days[return_index]
+            return_index += 1
+        elif stop.action == "replace":
+            day = days[1]
+        else:
+            day = next((d for d in days[1:return_index] if not d.events), None)
+            if day is None and ref in {"N05", "N06"}:
+                # Short walks can also follow an existing outing, with a daytime return.
+                duration = options["activities"].get(activity, {}).get("minutes")
+                if duration:
+                    day = next(
+                        (
+                            d
+                            for d in days[:return_index]
+                            if d.end + 30 + duration <= 17 * 60
+                        ),
+                        None,
+                    )
+            if day is None:
+                raise ScheduleGap(
+                    "There isn’t enough time between your existing stops."
+                )
+        start_index = len(day.events)
+        if activity == "T05":
+            kuri_trip(day, budget, options, stop)
+        else:
+            title = {
+                "N03": "Dolakha Bhimsen Temple",
+                "N05": "Tharu Cultural Museum",
+                "N06": "Rapti riverfront",
+                "N08": "Gharial Breeding Centre",
+            }[ref]
+            day.title = day.title + " & " + title if day.events else title
+            visit(
+                day,
+                budget,
+                options["activities"],
+                activity,
+                6 * 60 if ref == "N08" else 10 * 60,
+                walk=90 if ref == "N03" else 15,
+            )
+            if ref == "N08":
+                meal_counts[day.number - 1] -= 1
+        first = day.events[start_index]
+        changes.append(
+            {
+                "place_id": ref,
+                "day": day.number,
+                "start": first.get("leave_at", first["start"]),
+                "end": clock(day.end),
+            }
+        )
+    return changes
+
+
+def schedule(trip, ref, options, car, entry_id, stops, early_buses):
+    base_days = trip.days - sum(stop.action == "extend" for stop in stops)
+    replace = any(stop.action == "replace" for stop in stops)
+    if base_days < 1 or (
+        replace
+        and (
+            base_days < 3
+            or stops[0].action != "replace"
+            or sum(s.action == "replace" for s in stops) > 1
+        )
+    ):
+        raise ScheduleGap("There is no full sightseeing day to replace.")
+    original = trip.model_copy(update={"days": base_days})
     if ref not in ROUTES:
         raise ScheduleGap(GAPS.get(ref, "Route times and prices need confirmation."))
     hub, outbound, inbound, room, meal = ROUTES[ref]
     if ref == "D02":
-        if car:
+        if early_buses:
+            outbound, inbound = "T09", "T10"
+        elif car:
             outbound = "T11"
-        elif trip.days == 2:
+        elif base_days == 2:
             outbound = "T09"
     services = options["transport"]
     stays = options["stays_and_meals"]
@@ -292,7 +443,7 @@ def schedule(trip, ref, options, car, entry_id):
         raise ScheduleGap(
             "Allow at least three days for both long bus journeys and a visit to Lumbini."
         )
-    if inbound and trip.days == 1:
+    if inbound and base_days == 1:
         raise ScheduleGap(
             f"The round trip to {hub} leaves no usable visit on the listed services. Choose at least two days."
         )
@@ -326,6 +477,8 @@ def schedule(trip, ref, options, car, entry_id):
         )
         last.title = "Return to Kathmandu"
     meal_counts = [1] if not nights else [2] + [3] * (trip.days - 2) + [2]
+    excursions(ref, original, days, budget, options["activities"], replace)
+    changes = add_stops(days, base_days, budget, options, stops, meal_counts)
     budget.charge(
         1,
         "Meals",
@@ -361,7 +514,6 @@ def schedule(trip, ref, options, car, entry_id):
             if admission
             else "Confirm the admission rate for each eligible visitor.",
         )
-    excursions(ref, trip, days, budget, options["activities"])
     if inbound:
         travel(last, budget, services.get(inbound), hub, "Kathmandu", returning=True)
     else:
@@ -398,6 +550,7 @@ def schedule(trip, ref, options, car, entry_id):
             )
     return {
         "summary": budget.summary(),
+        "changes": changes,
         "days": [
             {"day": d.number, "title": d.title, "events": d.events, **cost}
             for d, cost in zip(days, budget.daily, strict=True)
@@ -409,9 +562,11 @@ def schedule(trip, ref, options, car, entry_id):
     }
 
 
-def build_plan(trip, ref, options, *, car=False, entry_id=None):
+def build_plan(
+    trip, ref, options, *, car=False, entry_id=None, stops=(), early_buses=False
+):
     try:
-        return schedule(trip, ref, options, car, entry_id)
+        return schedule(trip, ref, options, car, entry_id, stops, early_buses)
     except ScheduleGap as error:
         return {
             "summary": {

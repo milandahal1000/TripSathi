@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 
-from catalog import destinations, prices, route_legs
+from catalog import DESTINATION_ID, PUBLISHED, destinations, prices, route_legs
 
 Interest = Literal[
     "hiking",
@@ -28,7 +28,7 @@ class TripRequest(BaseModel):
     budget_npr: int = Field(strict=True, ge=1, le=10_000_000)
     interests: list[Interest] = Field(min_length=1, max_length=9)
     preferences: str = Field(default="", max_length=300, exclude=True, repr=False)
-    destination_id: str | None = Field(default=None, pattern=r"^D[0-9]{2}$")
+    destination_id: str | None = Field(default=None, pattern=DESTINATION_ID)
 
     @field_validator("interests")
     @classmethod
@@ -47,7 +47,7 @@ class StopEdit(BaseModel):
 
 
 class ItineraryRequest(TripRequest):
-    destination_id: str = Field(pattern=r"^D[0-9]{2}$")
+    destination_id: str = Field(pattern=DESTINATION_ID)
     outbound: Literal["default", "private_car"] = "default"
     entry_id: str | None = Field(default=None, pattern=r"^A[0-9]{2}$")
     early_buses: bool = Field(default=False, strict=True)
@@ -61,7 +61,9 @@ def validate_trip(connection, trip: TripRequest):
     destination = None
     if trip.destination_id:
         destination = connection.scalar(
-            select(destinations.c.name).where(destinations.c.id == trip.destination_id)
+            select(destinations.c.name).where(
+                PUBLISHED, destinations.c.id == trip.destination_id
+            )
         )
         if not destination:
             raise HTTPException(404, "This destination is no longer available.")
@@ -70,7 +72,8 @@ def validate_trip(connection, trip: TripRequest):
     routes = (
         select(prices.c.destination_id, legs.origin, legs.endpoint)
         .join_from(route_legs, prices, legs.transport_id == prices.c.id)
-        .where(legs.position == 1)
+        .join(destinations, prices.c.destination_id == destinations.c.id)
+        .where(legs.position == 1, PUBLISHED)
     )
     if trip.destination_id:
         routes = routes.where(prices.c.destination_id == trip.destination_id)

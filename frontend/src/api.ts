@@ -8,6 +8,9 @@ export type Destination = {
   id: string;
   name: string;
   district: string;
+  hub: string;
+  has_cover: boolean;
+  planning_available: boolean;
   tags: string[];
   description: string;
   source_url: string;
@@ -32,6 +35,7 @@ export type Price = {
 };
 
 export type Details = Destination & {
+  planning_note: string | null;
   activities: Price[];
   transport: Price[];
   stays_and_meals: Price[];

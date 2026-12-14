@@ -4,13 +4,21 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Path, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from admin import router as admin_router
 from auth import PASSWORD_HINT
 from auth import router as auth_router
-from catalog import destination_details, destinations, nearby_for, planning_options
+from catalog import (
+    DESTINATION_ID,
+    PUBLISHED,
+    destination_details,
+    destinations,
+    nearby_for,
+    planning_options,
+    published_destinations,
+)
 from database import database_engine
 from itinerary import ENTRY, build_plan
 from minilm import MiniLM
@@ -65,14 +73,16 @@ def health(response: Response) -> dict[str, str]:
 def list_destinations() -> list[dict]:
     try:
         with engine.connect() as connection:
-            rows = connection.execute(destinations.select().order_by(destinations.c.id))
+            rows = connection.execute(
+                published_destinations().order_by(destinations.c.id)
+            )
             return [dict(row) for row in rows.mappings()]
     except SQLAlchemyError:
         raise HTTPException(503, "Catalog unavailable") from None
 
 
 @app.get("/api/destinations/{destination_id}")
-def get_destination(destination_id: str = Path(pattern=r"^D[0-9]{2}$")) -> dict:
+def get_destination(destination_id: str = Path(pattern=DESTINATION_ID)) -> dict:
     try:
         with engine.connect() as connection:
             destination = destination_details(connection, destination_id)
@@ -83,10 +93,31 @@ def get_destination(destination_id: str = Path(pattern=r"^D[0-9]{2}$")) -> dict:
     return destination
 
 
+@app.get("/api/destinations/{destination_id}/cover")
+def get_cover(destination_id: str = Path(pattern=DESTINATION_ID)):
+    try:
+        with engine.connect() as connection:
+            image = connection.scalar(
+                select(destinations.c.cover).where(
+                    PUBLISHED, destinations.c.id == destination_id
+                )
+            )
+    except SQLAlchemyError:
+        raise HTTPException(503, "Catalog unavailable") from None
+    if not image:
+        raise HTTPException(404, "Cover not found")
+    return Response(
+        image, media_type="image/jpeg", headers={"Cache-Control": "no-store"}
+    )
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
     # FastAPI's default errors include the submitted preference text.
     messages = {
+        "district": "Enter a district up to 100 characters.",
+        "hub": "Enter a planning hub up to 100 characters.",
+        "cover": "Choose a JPEG, PNG or WebP photo up to 5 MB.",
         "description": "Enter a description of up to 2,000 characters.",
         "access": "Enter directions of up to 1,000 characters.",
         "notes": "Enter price notes of up to 1,000 characters.",
@@ -118,6 +149,8 @@ async def validation_error(request: Request, exc: RequestValidationError):
     location = exc.errors()[0]["loc"]
     field = location[1] if len(location) > 1 else None
     detail = messages.get(field, "Invalid request.")
+    if field == "name" and request.url.path.startswith("/api/auth/admin/destinations"):
+        detail = "Enter a destination name up to 120 characters."
     if request.url.path.startswith("/api/auth/admin/prices/") and field is None:
         detail = (
             "Check the evidence and price range. Quotes must have both amounts blank."
@@ -183,7 +216,7 @@ def itinerary(trip: ItineraryRequest) -> dict:
             if (plan["summary"]["high"] or 0) > trip.budget_npr:
                 others = (
                     connection.execute(
-                        destinations.select().where(
+                        published_destinations().where(
                             destinations.c.id != trip.destination_id
                         )
                     )

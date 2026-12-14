@@ -131,7 +131,7 @@ function Planner() {
   return (
     <Layout planning={page === "#plan" || page === "#itinerary" || page === "#nearby"}>
       <main ref={main} tabIndex={-1}>
-        {browsing && detailId && !/^D[0-9]{2}$/.test(detailId) ? (
+        {browsing && detailId && !/^D[0-9]{2,9}$/.test(detailId) ? (
           <div className="wrap page">
             <p role="alert">Invalid destination link.</p>
             <a className="link" href="#destinations">
@@ -181,6 +181,7 @@ function Planner() {
           </section>
         ) : page === "#nearby" && result?.plan?.nearby?.length && selected ? (
           <Revisions
+            uploaded={data?.find((p) => p.id === result.destination_id)?.has_cover}
             result={result}
             plan={result.plan}
             places={result.plan.nearby}

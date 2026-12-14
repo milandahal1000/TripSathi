@@ -95,6 +95,7 @@ def catalog_rows(data):
                     dict(
                         **source,
                         name=base,
+                        status="published",
                         district=district,
                         hub=hub,
                         tags=tags(interests),

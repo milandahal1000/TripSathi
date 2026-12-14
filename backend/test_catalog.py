@@ -72,7 +72,12 @@ def test_bad_id_and_database_outage():
         engine, "connect", side_effect=OperationalError(None, None, Exception("secret"))
     ):
         assert client.get("/api/destinations/invalid").status_code == 422
-        for path in ["/api/destinations", "/api/destinations/D01"]:
+        for path in [
+            "/api/destinations",
+            "/api/destinations/D01",
+            "/api/destinations/D100",
+            "/api/destinations/D100/cover",
+        ]:
             response = client.get(path)
             assert response.status_code == 503
             assert response.json() == {"detail": "Catalog unavailable"}

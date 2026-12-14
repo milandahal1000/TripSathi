@@ -220,3 +220,7 @@ p .link, small .link { gap: 2px; }
   .cards { gap: 10px; }
   .pick-actions button { padding-inline: 10px; }
 }
+
+.planning-note { background: var(--sand); padding: 14px 16px; border-radius: 12px; font-size: 14px; }
+.planning-note strong { display: block; color: var(--green); }
+.card, .intro { overflow-wrap: anywhere; }

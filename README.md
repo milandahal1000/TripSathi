@@ -1,10 +1,10 @@
 # TripSathi
 
-TripSathi helps travelers compare ten destinations in Nepal from a Kathmandu starting point. Choose a destination directly or enter your interests and an optional English note to get up to three recommendations. Compare AI matches with shared interests, explore local activities and check source-linked prices.
+TripSathi helps travelers explore Nepal and plan trips from Kathmandu. The initial catalog includes ten destinations. Choose a destination directly or enter your interests and an optional English note to get up to three recommendations. Compare AI matches with shared interests, explore local activities and check source-linked prices.
 
 [Register or sign in](#traveler-accounts) by email or with Google. Guest planning remains available. See the [admin panel](#admin-panel) for catalog and user management.
 
-**Phase 6 is complete.** See the [test results and ranking comparison](#phase-6-verification-and-ranking-evaluation). Build a [day-by-day itinerary](#phase-4-itineraries-and-costs), [preview nearby stops and cheaper trips](#phase-5-nearby-stops-and-cheaper-trips), then print or save a PDF. Six destinations support a schedule. The other four explain which travel details are missing. See the [project backlog](#backlog).
+**Phase 6 is complete.** See the [test results and ranking comparison](#phase-6-verification-and-ranking-evaluation). Build a [day-by-day itinerary](#phase-4-itineraries-and-costs), [preview nearby stops and cheaper trips](#phase-5-nearby-stops-and-cheaper-trips), then print or save a PDF. Six of the original destinations support a schedule. The other four explain which travel details are missing. See the [project backlog](#backlog).
 
 ## Quick start
 
@@ -99,7 +99,7 @@ Use the **web client ID** only. This popup flow needs no Google client secret or
 
 ### Upgrade an existing checkout
 
-With PostgreSQL running, install the additional dependencies and apply migrations through `0004` before restarting FastAPI. New checkouts already do this in [Quick start](#quick-start).
+With PostgreSQL running, install the additional dependencies and apply migrations through `0005` before restarting FastAPI. New checkouts already do this in [Quick start](#quick-start).
 
 ```sh
 cd backend
@@ -133,14 +133,22 @@ To remove access, run `uv run --env-file ../.env python manage_admin.py revoke a
 
 ### Manage the catalog and users
 
-- **Destinations** lets you search by name, district or interest. Edit descriptions, directions, interest tags and the source and date checked. Select a destination’s missing quote count to see which rates need attention.
+Choose **Destinations → Add destination**. Enter the name, district, planning hub, interests, description, access from Kathmandu, source URL and date checked. TripSathi assigns a permanent ID. Names must be unique across published, draft and archived records.
+
+- **Save draft** keeps the listing private. **Preview & publish** shows the traveler view before you confirm publication. A published place appears in Explore. **Listing only** means itinerary planning still needs supported routes, timing, prices and scheduling rules. The panel does not create those records.
+- **Cover photo** accepts a still JPEG, PNG or WebP up to 5 MB and 20 megapixels. Use photos you have permission to publish. TripSathi saves a resized JPEG in PostgreSQL. **Use default photo** restores the original catalog image or the general travel image.
+- **Edit** updates a published listing immediately when saved. A hub linked to transport is read-only. Use the status filter or search by name, district, ID or interest. Select the missing quote count to see which rates need attention.
+- **Archive** hides the destination from the public catalog, recommendations and new plans after confirmation. It keeps prices, routes, photos and nearby stops. Filter by **Archived** and choose **Restore** to return a place to drafts. Review it and publish again when ready.
+
+#### Other admin tools
+
 - **Prices** lists the existing rates for transport, activities, stays and meals. Filter by destination or search by item or ID. Keep the charge unit and visitor category in mind. Enter both amounts for a range, repeat the amount for a fixed rate or leave the maximum blank for a starting price.
 - **Quotes needed** lists records without a rate. Record evidence, the source, date and notes when filling a quote. Choosing **Quote needed** clears both amounts. A missing rate is distinct from a confirmed zero price. A charge can still be incomplete if timing, capacity or the unit is unknown.
 - **Users** lists accounts and active session counts. Search by name or email. **Sign out** ends a traveler’s sessions after confirmation. The traveler can sign in again. Role changes remain local to the management command.
 
-Saves update the live database. Reload an open traveler page and generate a fresh plan to see changes. If another edit supersedes yours, close the editor and refresh before retrying. Rerunning the seed preserves changes. The current panel edits existing records only. Structural changes such as adding destinations or replacing route legs still use the catalog import and migration workflow.
+Saves update the live database. Reload an open traveler page and generate a fresh plan to see changes. If another edit supersedes yours, close the editor and refresh before retrying. Rerunning the seed preserves edits and archive decisions.
 
-The API checks the session and database membership on every admin request. The application role can read membership and update the catalog columns listed in [migration 0004](backend/migrations/versions/0004_admin_panel.py). The management command uses the database administrator. No existing account is promoted by migration or registration.
+The API checks the session and database membership on every admin request. The application role has read-only access to membership and limited catalog writes under [migration 0004](backend/migrations/versions/0004_admin_panel.py) and [migration 0005](backend/migrations/versions/0005_destination_management.py). It cannot delete destinations. The management command uses the database administrator. No existing account is promoted by migration or registration.
 
 ## Try a recommendation
 
@@ -170,7 +178,7 @@ The migration and seed commands use the local database administrator. FastAPI ha
 
 ## Phase 2 trip requests
 
-If upgrading from Phase 1, run `npm ci` in `frontend` and restart both servers. The existing catalog needs no migration.
+If upgrading from Phase 1, run `npm ci` in `frontend` and restart both servers. [Apply the current migrations](#upgrade-an-existing-checkout) before starting the API.
 
 - Start in Kathmandu, the only seeded origin. Enter a duration of 1–30 days, 1–20 travelers, a whole-party budget of NPR 1–10,000,000 and at least one interest. The optional note accepts up to 300 characters.
 - `POST /api/trip-requests/validate` checks the request and outbound route availability. Without a destination it returns eligible catalog IDs in catalog order. With a destination it also warns if a separate return route is missing. The API omits the note from responses. Refreshing clears the draft.
@@ -316,7 +324,18 @@ cd ..
 
 ## Verification
 
-Run the tests and production build from the repository root after installing dependencies.
+Run the tests and production build from the repository root after installing dependencies. The catalog tests and ranking comparison expect the original ten published destinations and their reference prices. If your working catalog has changed, use a separate database in the local Compose instance. Run the following once with a new database name, keeping the exported variable in the test shell for subsequent commands.
+
+```sh
+export TRIPSATHI_DB_NAME=tripsathi_test
+docker compose exec -T db createdb -U postgres "$TRIPSATHI_DB_NAME"
+cd backend
+uv run --env-file ../.env alembic upgrade head
+uv run --env-file ../.env python seed.py
+cd ..
+```
+
+Run the checks in that shell. Use `unset TRIPSATHI_DB_NAME` afterwards to return to the default database.
 
 ```sh
 cd backend
@@ -330,7 +349,7 @@ npm run build
 cd ..
 ```
 
-The admin tests check guest and traveler denials, role changes, catalog validation, concurrent edits and forced sign-out using rolled-back transactions.
+The admin tests check guest and traveler denials, role changes, draft and cover privacy, publication, archive and restore, catalog validation, concurrent edits and forced sign-out. Test writes roll back. PostgreSQL can leave gaps in generated IDs.
 
 The account integration tests roll back their PostgreSQL changes. They exercise registration, returning users, linking, session expiry, profile edits, password changes, account deletion and logout. They also verify that another user’s account and sessions stay intact. A temporary signing key stands in for Google’s public-key service so the verifier runs without a personal Google account.
 
@@ -366,5 +385,5 @@ A clean copy passed dependency installation, both API tests and the production b
 | 5 | Nearby stops and budget fallback | Charikot offers both revision choices and cheaper options precede alternative destinations | Complete |
 | 6 | Testing, security and evaluation | Checks and defense cases pass and measured Precision@3 and nDCG@3 are recorded | Complete |
 | Accounts | Email and Google sign-in and profile settings | A traveler can register, sign in, edit their profile, change their password, sign out and delete their account | Complete |
-| Admin | Manage existing destinations, rates and traveler sessions | Only administrators can edit catalog details, resolve missing prices and sign out travelers | Complete |
+| Admin | Manage destination listings, rates and traveler sessions | Administrators can create, preview, publish, edit, archive and restore destinations, resolve missing prices and sign out travelers | Complete |
 | 7 | Defense preparation | The documented walkthrough works after a clean restart with prepared data and model | Pending |

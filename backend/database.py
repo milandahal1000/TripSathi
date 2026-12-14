@@ -11,7 +11,7 @@ def database_engine(*, admin=False):
             password=os.environ["POSTGRES_PASSWORD" if admin else "APP_DB_PASSWORD"],
             host="127.0.0.1",
             port=55432,
-            database="tripsathi",
+            database=os.environ.get("TRIPSATHI_DB_NAME", "tripsathi"),
         ),
         connect_args={"connect_timeout": 3},
         pool_pre_ping=True,

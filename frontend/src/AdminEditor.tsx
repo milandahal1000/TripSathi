@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
-import { label, postAuth, type Destination, type Price } from "./api";
+import { postAuth, type Destination, type Price } from "./api";
 import { Source } from "./Destinations";
 
 type Versioned = { version: string; checked_on: string };
-export type Place = Destination & Versioned;
+export type Place = Destination &
+  Versioned & {
+    status: "draft" | "published" | "archived";
+    hub_locked: boolean;
+  };
 export type Rate = Price & Versioned & { destination_id: string; name: string; kind: string | null };
 export type Catalog = {
   destinations: Place[];
@@ -23,7 +27,7 @@ export type Member = {
 };
 
 type Props = {
-  item: Place | Rate | Member;
+  item: Rate | Member;
   catalog: Catalog;
   close: () => void;
   saved: (message: string) => void;
@@ -90,7 +94,6 @@ export function AdminEditor({ item, catalog, close, saved }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const member = "email" in item;
-  const rate = "charge_unit" in item;
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -111,7 +114,7 @@ export function AdminEditor({ item, catalog, close, saved }: Props) {
     if (member) {
       url = "users/" + item.id + "/sign-out";
       values = {};
-    } else if (rate) {
+    } else {
       url = "prices/" + item.id;
       const low = form.has("low") ? Number(form.get("low")) : null;
       const high = form.get("high") ? Number(form.get("high")) : null;
@@ -120,17 +123,6 @@ export function AdminEditor({ item, catalog, close, saved }: Props) {
         return;
       }
       values = { ...source, low, high, evidence: form.get("evidence"), notes: form.get("notes") };
-    } else {
-      url = "destinations/" + item.id;
-      const selected = form.getAll("tags");
-      const tags = [...new Set([...item.tags, ...catalog.interests])].filter((tag) =>
-        selected.includes(tag),
-      );
-      if (!tags.length) {
-        setError("Choose at least one interest.");
-        return;
-      }
-      values = { ...source, description: form.get("description"), access: form.get("access"), tags };
     }
     setBusy(true);
     setError("");
@@ -155,11 +147,7 @@ export function AdminEditor({ item, catalog, close, saved }: Props) {
       <form onSubmit={submit} onChange={() => setError("")}>
         <div className="section-head">
           <div>
-            <small>
-              {member
-                ? "Traveler account"
-                : (rate ? "Edit price" : "Edit destination") + " · " + item.id}
-            </small>
+            <small>{member ? "Traveler account" : "Edit price · " + item.id}</small>
             <h2 id="edit-title">{member ? "Sign out traveler?" : item.name}</h2>
           </div>
           <button type="button" aria-label="Close" onClick={close} disabled={busy}>
@@ -173,48 +161,7 @@ export function AdminEditor({ item, catalog, close, saved }: Props) {
           </p>
         ) : (
           <>
-            {rate ? (
-              <RateFields item={item} evidence={catalog.evidence} />
-            ) : (
-              <>
-                <label>
-                  Description
-                  <textarea
-                    name="description"
-                    rows={4}
-                    defaultValue={item.description}
-                    maxLength={2000}
-                    required
-                  />
-                </label>
-                <label>
-                  Getting there
-                  <textarea
-                    name="access"
-                    rows={3}
-                    defaultValue={item.access}
-                    maxLength={1000}
-                    required
-                  />
-                </label>
-                <fieldset>
-                  <legend>Interests</legend>
-                  <div className="interest-options">
-                    {catalog.interests.map((tag) => (
-                      <label key={tag}>
-                        <input
-                          type="checkbox"
-                          name="tags"
-                          value={tag}
-                          defaultChecked={item.tags.includes(tag)}
-                        />
-                        {label(tag)}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              </>
-            )}
+            <RateFields item={item} evidence={catalog.evidence} />
             <label>
               Source URL
               <input

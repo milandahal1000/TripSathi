@@ -15,15 +15,25 @@ export function Loading({ error, retry }: { error: string; retry: () => void }) 
   );
 }
 
-export function Photo({ id }: { id: string }) {
+export function fallbackPhoto(id?: string) {
+  return id && /^D(0[1-9]|10)$/.test(id) ? `/photos/${id}.jpg` : "/photos/hero.jpg";
+}
+
+export function Photo({ id, uploaded, version }: { id: string; uploaded?: boolean; version?: string }) {
+  const route = version ? "auth/admin/" : "";
+  const src = uploaded
+    ? `/api/${route}destinations/${id}/cover${version ? "?v=" + version : ""}`
+    : fallbackPhoto(id);
   return (
     <img
       className="photo"
-      src={`/photos/${id}.jpg`}
+      src={src}
       alt=""
       loading="lazy"
       onError={(e) => {
-        e.currentTarget.hidden = true;
+        if (e.currentTarget.getAttribute("src") !== "/photos/hero.jpg") {
+          e.currentTarget.src = "/photos/hero.jpg";
+        }
       }}
     />
   );
@@ -34,7 +44,10 @@ const featured = ["D03", "D02", "D01", "D05"];
 export function Gallery({ places, home = false }: { places: Destination[]; home?: boolean }) {
   const [query, setQuery] = useState("");
   const visible = home
-    ? featured.flatMap((id) => places.filter((place) => place.id === id))
+    ? [
+        ...featured.flatMap((id) => places.filter((place) => place.id === id)),
+        ...places.filter((place) => !featured.includes(place.id)),
+      ].slice(0, featured.length)
     : places.filter((place) =>
         [place.name, place.district, ...place.tags.map(label)]
           .join(" ")
@@ -68,7 +81,7 @@ export function Gallery({ places, home = false }: { places: Destination[]; home?
         <div className="cards">
           {visible.map((place) => (
             <a key={place.id} href={`#destinations/${place.id}`} className="card panel">
-              <Photo id={place.id} />
+              <Photo id={place.id} uploaded={place.has_cover} />
               <div>
                 <div className="card-head">
                   <h3>{home ? place.name.split(" · ")[0] : place.name}</h3>
@@ -138,7 +151,7 @@ export function DestinationPage({
       ) : (
         <>
           <div className="intro panel">
-            <Photo id={id} />
+            <Photo id={id} uploaded={place.has_cover} />
             <div>
               <span className="location">
                 <MapPin />
@@ -154,10 +167,17 @@ export function DestinationPage({
                   <span key={tag}>{label(tag)}</span>
                 ))}
               </div>
-              <button className="primary" disabled={pending} onClick={() => choose(place)}>
-                {pending ? "Checking route…" : "Choose this destination"}
-                <ArrowRight />
-              </button>
+              {place.planning_available ? (
+                <button className="primary" disabled={pending} onClick={() => choose(place)}>
+                  {pending ? "Checking route…" : "Choose this destination"}
+                  <ArrowRight />
+                </button>
+              ) : (
+                <p className="planning-note">
+                  <strong>Trip planning isn’t available yet.</strong>{" "}
+                  {place.planning_note || "We’re still confirming routes and prices."}
+                </p>
+              )}
               {error && (
                 <p className="alert" role="alert">
                   {error}
@@ -165,53 +185,55 @@ export function DestinationPage({
               )}
             </div>
           </div>
-          <div className="facts">
-            <section>
-              <h2>Travel costs</h2>
-              <p>Rates are per listed unit. Confirm prices and availability before traveling.</p>
-              {sections.map(([key, title]) => (
-                <details className="panel" key={key}>
-                  <summary>
-                    {title} <ChevronDown />
-                  </summary>
-                  {!place[key].length && <p>No records available.</p>}
-                  {place[key].map((option) => (
-                    <article key={option.id}>
-                      <h3>{option.route ? `${option.route} · ${option.mode}` : option.name}</h3>
-                      <strong>{priceOf(option)}</strong> · {option.charge_unit}
-                      <p>
-                        {[
-                          option.visitor_category,
-                          option.travel_time,
-                          option.minutes && `${option.minutes} min`,
-                          option.evidence,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                      <p>{option.notes}</p>
-                      <small>
-                        Checked {option.checked_on} · <Source url={option.source_url} />
-                      </small>
-                    </article>
-                  ))}
-                </details>
-              ))}
-            </section>
-            <section>
-              <h2>Nearby places</h2>
-              {!place.nearby_places.length && <p>No nearby places listed.</p>}
-              {place.nearby_places.map((p) => (
-                <article key={p.id}>
-                  <h3>{p.name}</h3>
-                  <p>
-                    {p.access} · {p.travel_or_visit_time || "Timing unconfirmed"}{" "}
-                    <Source url={p.source_url} />
-                  </p>
-                </article>
-              ))}
-            </section>
-          </div>
+          {(place.nearby_places.length > 0 || sections.some(([key]) => place[key].length)) && (
+            <div className="facts">
+              <section>
+                <h2>Travel costs</h2>
+                <p>Rates are per listed unit. Confirm prices and availability before traveling.</p>
+                {sections.map(([key, title]) => (
+                  <details className="panel" key={key}>
+                    <summary>
+                      {title} <ChevronDown />
+                    </summary>
+                    {!place[key].length && <p>No records available.</p>}
+                    {place[key].map((option) => (
+                      <article key={option.id}>
+                        <h3>{option.route ? `${option.route} · ${option.mode}` : option.name}</h3>
+                        <strong>{priceOf(option)}</strong> · {option.charge_unit}
+                        <p>
+                          {[
+                            option.visitor_category,
+                            option.travel_time,
+                            option.minutes && `${option.minutes} min`,
+                            option.evidence,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                        <p>{option.notes}</p>
+                        <small>
+                          Checked {option.checked_on} · <Source url={option.source_url} />
+                        </small>
+                      </article>
+                    ))}
+                  </details>
+                ))}
+              </section>
+              <section>
+                <h2>Nearby places</h2>
+                {!place.nearby_places.length && <p>No nearby places listed.</p>}
+                {place.nearby_places.map((p) => (
+                  <article key={p.id}>
+                    <h3>{p.name}</h3>
+                    <p>
+                      {p.access} · {p.travel_or_visit_time || "Timing unconfirmed"}{" "}
+                      <Source url={p.source_url} />
+                    </p>
+                  </article>
+                ))}
+              </section>
+            </div>
+          )}
         </>
       )}
     </div>

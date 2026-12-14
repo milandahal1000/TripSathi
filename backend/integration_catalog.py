@@ -21,8 +21,16 @@ def test_seed_twice_preserves_local_edits():
         metadata.create_all(connection)
         seed(connection, rows)
         edit = destinations.update().where(destinations.c.id == "D01")
-        connection.execute(edit.values(description="Local correction"))
+        connection.execute(
+            edit.values(description="Local correction", status="archived")
+        )
         seed(connection, rows)
+        assert (
+            connection.scalar(
+                select(destinations.c.status).where(destinations.c.id == "D01")
+            )
+            == "archived"
+        )
         for table in metadata.sorted_tables:
             count = connection.scalar(select(func.count()).select_from(table))
             assert count == len(rows[table.name])
@@ -64,6 +72,11 @@ def test_app_role_has_only_scoped_catalog_grants():
             )
             expected = {
                 "destinations": {
+                    "name",
+                    "district",
+                    "hub",
+                    "cover",
+                    "status",
                     "description",
                     "tags",
                     "access",
@@ -80,6 +93,19 @@ def test_app_role_has_only_scoped_catalog_grants():
                 },
             }
             assert writable == expected.get(table, set())
+            insertable = set(
+                connection.scalars(
+                    text(
+                        "SELECT column_name FROM information_schema.column_privileges "
+                        "WHERE table_schema = current_schema() AND table_name = :table "
+                        "AND grantee = current_user AND privilege_type = 'INSERT'"
+                    ),
+                    {"table": table},
+                )
+            )
+            assert insertable == (
+                expected["destinations"] if table == "destinations" else set()
+            )
         assert not connection.scalar(
             text(
                 "SELECT has_table_privilege('administrators', 'INSERT,UPDATE,DELETE,TRUNCATE')"

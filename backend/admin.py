@@ -1,11 +1,11 @@
 """Authenticated catalog management. Role assignment remains a local operation."""
 
 from datetime import date, datetime
-from typing import Annotated, get_args
+from typing import Annotated, Literal, get_args
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -15,11 +15,13 @@ from pydantic import (
     model_validator,
 )
 from sqlalchemy import Connection, func, literal_column, select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from accounts import accounts, administrators, sessions
 from auth import check_request, current, is_admin
 from catalog import (
+    DESTINATION_ID,
+    PUBLIC_FIELDS,
     activities,
     destinations,
     prices,
@@ -27,6 +29,7 @@ from catalog import (
     transport,
     valid_source,
 )
+from covers import MAX_ENCODED, process_cover
 from trips import Interest
 
 router = APIRouter(prefix="/api/auth/admin", dependencies=[Depends(check_request)])
@@ -57,6 +60,16 @@ def admin_connection(request: Request):
             if not is_admin(connection, user.id):
                 raise HTTPException(403, "This account does not have admin access.")
             yield connection
+    except IntegrityError as error:
+        if error.orig.diag.constraint_name in {
+            "destination_name_ci",
+            "destinations_name_key",
+        }:
+            raise HTTPException(
+                409,
+                "That destination already exists. Check drafts and archived places too.",
+            ) from None
+        raise HTTPException(409, "Check the changes and try again.") from None
     except SQLAlchemyError:
         raise HTTPException(503, "Admin data unavailable. Please try again.") from None
 
@@ -64,9 +77,13 @@ def admin_connection(request: Request):
 AdminDB = Annotated[Connection, Depends(admin_connection, scope="function")]
 
 
-class Edit(BaseModel):
+class Versioned(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     version: str = Field(pattern=r"^[0-9]{1,10}$")
+
+
+class Sourced(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     checked_on: date
     source_url: HttpUrl
 
@@ -85,7 +102,12 @@ class Edit(BaseModel):
         return value
 
 
-class DestinationEdit(Edit):
+class DestinationWrite(Sourced):
+    name: str = Field(min_length=1, max_length=120)
+    district: str = Field(min_length=1, max_length=100)
+    hub: str = Field(min_length=1, max_length=100)
+    cover: str | None = Field(default=None, min_length=1, max_length=MAX_ENCODED)
+    publish: bool = Field(default=False, strict=True)
     description: str = Field(min_length=1, max_length=2000)
     access: str = Field(min_length=1, max_length=1000)
     tags: list[Interest] = Field(min_length=1, max_length=9)
@@ -98,10 +120,15 @@ class DestinationEdit(Edit):
         return value
 
 
+class DestinationEdit(DestinationWrite, Versioned):
+    pass
+
+
+DestinationRef = Annotated[str, Path(pattern=DESTINATION_ID)]
 Amount = Annotated[int, Field(strict=True, ge=0, le=10_000_000)]
 
 
-class PriceEdit(Edit):
+class PriceEdit(Sourced, Versioned):
     low: Amount | None
     high: Amount | None
     evidence: str
@@ -123,13 +150,25 @@ def version(table):
     return literal_column(f"{table.name}.xmin::text")
 
 
+# Transport schedules refer to the original hub by name.
+HAS_TRANSPORT = (
+    select(transport.c.id)
+    .join(prices, transport.c.id == prices.c.id)
+    .where(prices.c.destination_id == destinations.c.id)
+    .exists()
+)
+
+
 @router.get("/catalog")
 def catalog(db: AdminDB):
     places = (
         db.execute(
-            select(destinations, version(destinations).label("version")).order_by(
-                destinations.c.id
-            )
+            select(
+                *PUBLIC_FIELDS,
+                destinations.c.status,
+                HAS_TRANSPORT.label("hub_locked"),
+                version(destinations).label("version"),
+            ).order_by(func.length(destinations.c.id), destinations.c.id)
         )
         .mappings()
         .all()
@@ -163,12 +202,10 @@ def catalog(db: AdminDB):
     }
 
 
-def save(db, table, ref, data):
-    fields = data.model_dump(exclude={"version"})
-    fields["source_url"] = str(data.source_url)
+def save(db, table, ref, version_id, fields):
     changed = db.execute(
         table.update()
-        .where(table.c.id == ref, version(table) == data.version)
+        .where(table.c.id == ref, version(table) == version_id)
         .values(**fields)
         .returning(table.c.id)
     ).first()
@@ -180,20 +217,80 @@ def save(db, table, ref, data):
     return {"saved": ref}
 
 
+def destination_fields(data):
+    fields = data.model_dump(exclude={"version", "cover", "publish"})
+    fields["source_url"] = str(data.source_url)
+    # An omitted photo keeps the existing upload. Explicit null resets it.
+    if "cover" in data.model_fields_set:
+        fields["cover"] = process_cover(data.cover) if data.cover else None
+    if data.publish:
+        fields["status"] = "published"
+    return fields
+
+
+@router.post("/destinations", status_code=201)
+def create_destination(data: DestinationWrite, db: AdminDB):
+    statement = destinations.insert().values(**destination_fields(data))
+    return {"saved": db.scalar(statement.returning(destinations.c.id))}
+
+
 @router.post("/destinations/{ref}")
-def update_destination(
-    ref: Annotated[str, Path(pattern=r"^D[0-9]{2}$")],
-    data: DestinationEdit,
+def update_destination(ref: DestinationRef, data: DestinationEdit, db: AdminDB):
+    current = db.execute(
+        select(
+            destinations.c.hub, destinations.c.status, HAS_TRANSPORT.label("locked")
+        ).where(destinations.c.id == ref)
+    ).one_or_none()
+    if not current:
+        raise HTTPException(404, "Destination not found.")
+    if current.status == "archived":
+        raise HTTPException(409, "Restore this destination before editing it.")
+    if current.locked and data.hub != current.hub:
+        raise HTTPException(409, "The planning hub is linked to existing transport.")
+    return save(db, destinations, ref, data.version, destination_fields(data))
+
+
+@router.post("/destinations/{ref}/{action}")
+def change_status(
+    ref: DestinationRef,
+    action: Literal["archive", "restore", "publish"],
+    data: Versioned,
     db: AdminDB,
 ):
-    return save(db, destinations, ref, data)
+    current = db.scalar(select(destinations.c.status).where(destinations.c.id == ref))
+    if not current:
+        raise HTTPException(404, "Destination not found.")
+    transitions = {
+        ("draft", "publish"): "published",
+        ("published", "archive"): "archived",
+        ("draft", "archive"): "archived",
+        ("archived", "restore"): "draft",
+    }
+    status = transitions.get((current, action))
+    if not status:
+        raise HTTPException(
+            409, "Refresh the catalog to check this destination’s status."
+        )
+    return save(db, destinations, ref, data.version, {"status": status})
+
+
+@router.get("/destinations/{ref}/cover")
+def admin_cover(ref: DestinationRef, db: AdminDB):
+    image = db.scalar(select(destinations.c.cover).where(destinations.c.id == ref))
+    if not image:
+        raise HTTPException(404, "Cover not found")
+    return Response(
+        image, media_type="image/jpeg", headers={"Cache-Control": "no-store"}
+    )
 
 
 @router.post("/prices/{ref}")
 def update_price(
     ref: Annotated[str, Path(pattern=r"^[ATHM][0-9]{2}$")], data: PriceEdit, db: AdminDB
 ):
-    return save(db, prices, ref, data)
+    fields = data.model_dump(exclude={"version"})
+    fields["source_url"] = str(data.source_url)
+    return save(db, prices, ref, data.version, fields)
 
 
 class UserSearch(BaseModel):

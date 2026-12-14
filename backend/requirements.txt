@@ -12,3 +12,4 @@ tokenizers==0.22.2
 argon2-cffi==25.1.0
 email-validator==2.4.0
 google-auth[requests]==2.63.5
+pillow==13.0.0

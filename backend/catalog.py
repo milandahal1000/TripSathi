@@ -6,8 +6,11 @@ from sqlalchemy import (
     CheckConstraint,
     Column,
     Date,
+    FetchedValue,
     ForeignKey,
+    Index,
     Integer,
+    LargeBinary,
     MetaData,
     Table,
     Text,
@@ -16,7 +19,10 @@ from sqlalchemy import (
     select,
 )
 
+from itinerary import GAPS, ROUTES
+
 metadata = MetaData()
+DESTINATION_ID = r"^D[0-9]{2,9}$"
 
 
 def valid_source(source):
@@ -43,7 +49,7 @@ def source_columns():
 destinations = Table(
     "destinations",
     metadata,
-    Column("id", Text, primary_key=True),
+    Column("id", Text, primary_key=True, server_default=FetchedValue()),
     Column("name", Text, nullable=False, unique=True),
     Column("district", Text, nullable=False),
     Column("hub", Text, nullable=False),
@@ -51,7 +57,34 @@ destinations = Table(
     Column("description", Text, nullable=False),
     Column("access", Text, nullable=False),
     *source_columns(),
+    Column("status", Text, nullable=False, server_default="draft"),
+    Column("cover", LargeBinary),
+    CheckConstraint(
+        "status IN ('draft', 'published', 'archived')", name="destination_status"
+    ),
 )
+Index("destination_name_ci", func.lower(func.btrim(destinations.c.name)), unique=True)
+
+# Keep images out of catalog JSON. Only the cover endpoints fetch the bytes.
+PUBLIC_FIELDS = (
+    destinations.c.id,
+    destinations.c.name,
+    destinations.c.district,
+    destinations.c.hub,
+    destinations.c.tags,
+    destinations.c.description,
+    destinations.c.access,
+    destinations.c.source_url,
+    destinations.c.checked_on,
+    destinations.c.cover.is_not(None).label("has_cover"),
+    destinations.c.id.in_(ROUTES).label("planning_available"),
+)
+PUBLISHED = destinations.c.status == "published"
+
+
+def published_destinations():
+    return select(*PUBLIC_FIELDS).where(PUBLISHED)
+
 
 nearby_places = Table(
     "nearby_places",
@@ -144,7 +177,7 @@ nearby_links = Table(
 def destination_details(connection, destination_id):
     details = (
         connection.execute(
-            destinations.select().where(destinations.c.id == destination_id)
+            published_destinations().where(destinations.c.id == destination_id)
         )
         .mappings()
         .one_or_none()
@@ -153,6 +186,7 @@ def destination_details(connection, destination_id):
         return None
 
     result = dict(details)
+    result["planning_note"] = GAPS.get(destination_id)
     result["nearby_places"] = nearby_for(connection, destination_id)
     options = planning_options(connection, [destination_id])[destination_id]
     for table in (activities, transport, stays_and_meals):
@@ -170,9 +204,7 @@ def nearby_for(connection, destination_id):
         .group_by(nearby_places.c.id)
         .order_by(nearby_places.c.id)
     ).mappings()
-    return [
-        {**place, "related_ids": sorted(place["related_ids"])} for place in places
-    ]
+    return [{**place, "related_ids": sorted(place["related_ids"])} for place in places]
 
 
 def planning_options(connection, ids):

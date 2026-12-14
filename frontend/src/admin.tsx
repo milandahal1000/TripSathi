@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Archive,
+  ArchiveRestore,
   Banknote,
   CircleHelp,
   MapPin,
   Pencil,
+  Plus,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -14,7 +17,8 @@ import type { Access } from "./Account";
 import { Layout } from "./Layout";
 import { label, postAuth, useCatalog } from "./api";
 import { Photo } from "./Destinations";
-import { AdminEditor, type Catalog, type Place, type Rate, type Member } from "./AdminEditor";
+import { DestinationEditor, type DestinationAction } from "./DestinationEditor";
+import { AdminEditor, type Catalog, type Rate, type Member } from "./AdminEditor";
 import "./admin.css";
 
 const tabs = [
@@ -130,7 +134,8 @@ function Dashboard() {
   const [tab, setTab] = useState<Tab>("Destinations");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
-  const [editing, setEditing] = useState<Place | Rate | Member>();
+  const [editing, setEditing] = useState<Rate | Member>();
+  const [destination, setDestination] = useState<DestinationAction>();
   const [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
   function change(next: Tab, destination = "") {
@@ -160,8 +165,10 @@ function Dashboard() {
   const quotes = data.prices.filter((price) => price.low === null);
   const counts = [data.destinations.length, data.prices.length, quotes.length, data.users];
   const search = query.toLowerCase().trim();
-  const places = data.destinations.filter((place) =>
-    [place.id, place.name, place.district, ...place.tags].join(" ").toLowerCase().includes(search),
+  const places = data.destinations.filter(
+    (place) =>
+      (!filter || place.status === filter) &&
+      [place.id, place.name, place.district, ...place.tags].join(" ").toLowerCase().includes(search),
   );
   const showRates = tab === "Prices" || tab === "Quotes needed";
   const rates = (tab === "Prices" ? data.prices : quotes).filter(
@@ -214,6 +221,23 @@ function Dashboard() {
       <section className="panel admin-list" aria-label={tab}>
         <div className="admin-tools">
           <h2>{tab}</h2>
+          {tab === "Destinations" && (
+            <>
+              <button className="primary add-place" onClick={() => setDestination({ action: "create" })}>
+                <Plus /> Add destination
+              </button>
+              <select
+                aria-label="Filter by status"
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+              >
+                <option value="">All statuses</option>
+                <option value="published">Published</option>
+                <option value="draft">Drafts</option>
+                <option value="archived">Archived</option>
+              </select>
+            </>
+          )}
           {showRates && (
             <select
               aria-label="Filter by destination"
@@ -271,10 +295,12 @@ function Dashboard() {
         ) : (
           places.map((place) => {
             const missing = quotes.filter((rate) => rate.destination_id === place.id).length;
+            const hasPrices = data.prices.some((rate) => rate.destination_id === place.id);
+            const archived = place.status === "archived";
             return (
               <div className="admin-row place-row" key={place.id}>
                 <div className="admin-title">
-                  <Photo id={place.id} />
+                  <Photo id={place.id} uploaded={place.has_cover} version={place.version} />
                   <div>
                     <strong>{place.name}</strong>
                     <p>
@@ -282,26 +308,65 @@ function Dashboard() {
                     </p>
                   </div>
                 </div>
-                <div className="tags">
-                  {place.tags.map((tag) => (
-                    <span key={tag}>{label(tag)}</span>
-                  ))}
+                <div className="place-state">
+                  <span className={"listing-status " + place.status}>{label(place.status)}</span>
+                  <p>
+                    {archived
+                      ? "Hidden from travelers"
+                      : place.planning_available
+                        ? "Trip planning available"
+                        : "Listing only"}
+                  </p>
                 </div>
-                <button
-                  className="link price-link"
-                  onClick={() => change(missing ? "Quotes needed" : "Prices", place.id)}
-                >
-                  {missing
-                    ? missing + (missing === 1 ? " quote needed" : " quotes needed")
-                    : "View prices"}
-                </button>
-                <button
-                  className="secondary"
-                  aria-label={"Edit " + place.name}
-                  onClick={() => setEditing(place)}
-                >
-                  <Pencil /> Edit
-                </button>
+                {hasPrices ? (
+                  <button
+                    className="link price-link"
+                    onClick={() => change(missing ? "Quotes needed" : "Prices", place.id)}
+                  >
+                    {missing
+                      ? missing + (missing === 1 ? " quote needed" : " quotes needed")
+                      : "View prices"}
+                  </button>
+                ) : (
+                  <p className="no-prices">No prices yet</p>
+                )}
+                <div className="actions place-actions">
+                  {archived ? (
+                    <button
+                      className="secondary"
+                      aria-label={"Restore " + place.name}
+                      onClick={() => setDestination({ action: "restore", place })}
+                    >
+                      <ArchiveRestore /> Restore
+                    </button>
+                  ) : (
+                    <>
+                      {place.status === "draft" && (
+                        <button
+                          className="primary"
+                          aria-label={"Publish " + place.name}
+                          onClick={() => setDestination({ action: "publish", place })}
+                        >
+                          Publish
+                        </button>
+                      )}
+                      <button
+                        className="secondary"
+                        aria-label={"Edit " + place.name}
+                        onClick={() => setDestination({ action: "edit", place })}
+                      >
+                        <Pencil /> Edit
+                      </button>
+                      <button
+                        className="link archive-place"
+                        aria-label={"Archive " + place.name}
+                        onClick={() => setDestination({ action: "archive", place })}
+                      >
+                        <Archive /> Archive
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             );
           })
@@ -315,6 +380,19 @@ function Dashboard() {
           </p>
         )}
       </section>
+      {destination && (
+        <DestinationEditor
+          selection={destination}
+          interests={data.interests}
+          close={() => setDestination(undefined)}
+          saved={(message) => {
+            setDestination(undefined);
+            setFilter("");
+            setQuery("");
+            reload(message);
+          }}
+        />
+      )}
       {editing && (
         <AdminEditor
           item={editing}

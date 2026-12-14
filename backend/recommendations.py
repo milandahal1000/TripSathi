@@ -1,10 +1,10 @@
 from sqlalchemy import select
 
-from catalog import activities, destinations, prices
+from catalog import activities, destinations, prices, published_destinations
 
 
 def catalog_profiles(connection, available_ids=None):
-    query = select(destinations).order_by(destinations.c.id)
+    query = published_destinations().order_by(destinations.c.id)
     if available_ids is not None:
         query = query.where(destinations.c.id.in_(available_ids))
     profiles = {

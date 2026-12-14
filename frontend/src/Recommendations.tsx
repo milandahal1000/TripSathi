@@ -59,16 +59,18 @@ export function Recommendations({ result, rankings, places, choose, pending, err
         ) : (
           matches.slice(0, 3).map((match, i) => {
             const estimate = result.estimates?.[match.id];
-            const district = places?.find((p) => p.id === match.id)?.district;
+            const destination = places?.find((p) => p.id === match.id);
             return (
               <article key={match.id} className="pick panel">
-                <Photo id={match.id} />
+                <Photo id={match.id} uploaded={destination?.has_cover} />
                 <div className="pick-body">
                   <div className="pick-top">
                     <span className="rank">
                       #{i + 1} {i === 0 && match.overlap ? "Best match" : "Match"}
                     </span>
-                    {district && <span className="district">{district} district · Nepal</span>}
+                    {destination && (
+                      <span className="district">{destination.district} district · Nepal</span>
+                    )}
                     {estimate && <BudgetBadge estimate={estimate} />}
                   </div>
                   <h2>

@@ -7,6 +7,7 @@ import "./revisions.css";
 
 type Props = {
   result: Result;
+  uploaded?: boolean;
   plan: Plan;
   places: Nearby[];
   apply: (choice: Choice) => void;
@@ -28,7 +29,7 @@ function priceChange({ delta, missing }: Choice) {
   return "+" + amount(delta) + (missing.length ? " in known costs" : "");
 }
 
-export function Revisions({ result, plan, places, apply, pending, error }: Props) {
+export function Revisions({ result, uploaded, plan, places, apply, pending, error }: Props) {
   const [placeId, setPlaceId] = useState(places[0].id);
   const [ticket, setTicket] = useState("");
   const [action, setAction] = useState<StopEdit["action"]>();
@@ -53,7 +54,7 @@ export function Revisions({ result, plan, places, apply, pending, error }: Props
       <div className="revision-grid">
         <div className="review">
           <div className="panel place-choice">
-            <Photo id={result.destination_id!} />
+            <Photo id={result.destination_id!} uploaded={uploaded} />
             <div>
               <label>
                 Nearby stop

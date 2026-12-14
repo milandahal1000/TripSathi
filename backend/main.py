@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from auth import PASSWORD_HINT
 from auth import router as auth_router
 from catalog import destination_details, destinations, nearby_for, planning_options
 from database import database_engine
@@ -86,8 +87,10 @@ async def validation_error(request: Request, exc: RequestValidationError):
     messages = {
         "email": "Enter a valid email address.",
         "name": "Enter a name up to 80 characters.",
-        "password": "Use a password of 12–128 characters.",
-        "new_password": "Use a new password of 12–128 characters.",
+        "password": PASSWORD_HINT
+        if request.url.path.endswith("/register")
+        else "Enter your password.",
+        "new_password": PASSWORD_HINT,
         "current_password": "Enter your current password.",
         "confirm": "Confirm that you want to delete your account.",
         "credential": "Please retry Google sign-in.",

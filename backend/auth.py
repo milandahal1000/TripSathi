@@ -10,6 +10,7 @@ from hashlib import sha256
 from threading import Lock
 from time import monotonic, time
 from typing import Annotated, Literal
+from unicodedata import category
 from uuid import uuid4
 
 from argon2 import PasswordHasher
@@ -40,9 +41,18 @@ def normalize_email(email):
     return validate_email(email.strip(), check_deliverability=False).normalized.lower()
 
 
+PASSWORD_HINT = (
+    "Use 8–128 characters with an uppercase letter, a lowercase letter, "
+    "a number and a special character."
+)
+
+
 def password_content(value):
-    if not value.get_secret_value().strip():
-        raise ValueError("Enter a password.")
+    categories = {category(char) for char in value.get_secret_value()}
+    if not {"Lu", "Ll", "Nd"} <= categories or not any(
+        group.startswith(("P", "S")) for group in categories
+    ):
+        raise ValueError(PASSWORD_HINT)
     return value
 
 
@@ -50,7 +60,7 @@ Name = Annotated[str, Field(max_length=80, pattern=r"\S")]
 Email = Annotated[str, Field(max_length=254), AfterValidator(normalize_email)]
 Password = Annotated[SecretStr, Field(min_length=1, max_length=128)]
 NewPassword = Annotated[
-    SecretStr, Field(min_length=12, max_length=128), AfterValidator(password_content)
+    SecretStr, Field(min_length=8, max_length=128), AfterValidator(password_content)
 ]
 Credential = Annotated[SecretStr, Field(min_length=1, max_length=8192)]
 

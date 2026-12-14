@@ -34,11 +34,27 @@ def test_seed_twice_preserves_local_edits():
         )
 
 
-def test_live_catalog():
+def test_app_role_can_only_read_catalog():
     with engine.connect() as connection:
-        assert not connection.scalar(
-            text("SELECT has_table_privilege('prices', 'UPDATE')")
-        )
+        role = connection.execute(
+            text(
+                "SELECT current_user, rolsuper, rolcreatedb, rolcreaterole, "
+                "has_schema_privilege('public', 'CREATE') FROM pg_roles WHERE rolname = current_user"
+            )
+        ).one()
+        assert tuple(role) == ("tripsathi", False, False, False, False)
+        for table in metadata.tables:
+            grants = connection.execute(
+                text(
+                    "SELECT has_table_privilege(:table, 'SELECT'), "
+                    "has_table_privilege(:table, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')"
+                ),
+                {"table": table},
+            ).one()
+            assert tuple(grants) == (True, False), table
+
+
+def test_live_catalog():
     client = TestClient(app)
     response = client.get("/api/destinations")
     assert response.status_code == 200

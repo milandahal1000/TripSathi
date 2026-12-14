@@ -89,9 +89,13 @@ export function Gallery({ places, home = false }: { places: Destination[]; home?
 }
 
 export function Source({ url }: { url: string }) {
-  if (!URL.canParse(url) || !["https:", "http:"].includes(new URL(url).protocol)) return null;
+  if (!/^https?:\/\/[^/?#]/i.test(url) || /[\s\\\x00-\x1f\x7f]/.test(url) || !URL.canParse(url)) {
+    return null;
+  }
+  const source = new URL(url);
+  if (source.username || source.password || source.port === "0") return null;
   return (
-    <a className="link" href={url} target="_blank" rel="noopener noreferrer">
+    <a className="link" href={source.href} target="_blank" rel="noopener noreferrer">
       Source <ArrowUpRight />
     </a>
   );

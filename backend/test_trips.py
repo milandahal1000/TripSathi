@@ -60,3 +60,36 @@ def test_route_missing_and_outage():
         response = client.post(endpoint, json=request_data)
         assert response.status_code == 503
         assert "internal" not in response.text
+
+
+@pytest.mark.parametrize("path", [endpoint, "/api/recommendations", "/api/itineraries"])
+def test_malformed_and_untrusted_fields_rejected_before_database(path, caplog):
+    payload = {**request_data}
+    if path == "/api/itineraries":
+        payload["destination_id"] = "D02"
+    with patch.object(engine, "connect") as connect:
+        response = client.post(
+            path,
+            content=b'{"preferences":"private preference",',
+            headers={"Content-Type": "application/json"},
+        )
+        assert response.status_code == 422 and "private preference" not in response.text
+        for field in ("estimates", "total_npr", "start_time", "start_date", "plan"):
+            response = client.post(path, json={**payload, field: "private preference"})
+            assert response.status_code == 422
+            assert "private preference" not in response.text
+        connect.assert_not_called()
+    assert "private preference" not in caplog.text
+
+
+def test_no_cross_origin_read_access():
+    response = client.options(
+        "/api/itineraries",
+        headers={
+            "Origin": "https://other.example",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert "access-control-allow-origin" not in response.headers
+    assert "access-control-allow-credentials" not in response.headers

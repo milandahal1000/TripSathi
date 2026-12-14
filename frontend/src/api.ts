@@ -226,3 +226,11 @@ export type Plan = {
   car: boolean;
   can_switch: boolean;
 };
+
+export function postAuth<T>(path: string, body: object = {}) {
+  return api<T>("auth/" + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-TripSathi": "1" },
+    body: JSON.stringify(body),
+  });
+}

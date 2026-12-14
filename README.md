@@ -76,6 +76,16 @@ You can plan as a guest. Signing in leaves your current trip on screen. Plans st
 3. Use the name or initial in the header to check your email or **Sign out**. Choose **Sign in** to return with the same email and password.
 4. With Google enabled, choose **Continue with Google** from either form. Your first successful Google sign-in creates an account. If you already registered that email with a password, sign in with your password first. Open your account and choose **Continue with Google** using the same email to connect it.
 
+### Manage your profile
+
+Select your name or initial in the header to open **Your account**.
+
+- **Edit profile** changes your name or TripSathi email. If you change your email, use the new one for email sign-in. Your connected Google account stays the same.
+- **Change password** asks for your current password and a new password of 12–128 characters. If you joined with Google, **Set password** adds email sign-in to your TripSathi account.
+- **Delete account** opens a confirmation screen. Choose **Cancel** to keep your account. **Delete my account** permanently removes your TripSathi profile, login methods and all sessions. Your Google account stays active.
+
+Changing the email or password and deleting the account require the current TripSathi password. Google-only users confirm with their connected Google account instead. After an email or password change, the current browser receives a new session and all other sessions end.
+
 ### Enable Google sign-in
 
 Create or reuse a [Google Identity Services web client](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid). Set the authorized JavaScript origins to include `http://localhost` and `http://localhost:5173`. Put these settings in the root `.env` and restart FastAPI.
@@ -89,7 +99,7 @@ Use the **web client ID** only. This popup flow needs no Google client secret or
 
 ### Upgrade an existing checkout
 
-With PostgreSQL running, install the additional dependencies and apply migration `0002` before restarting FastAPI. New checkouts already do this in [Quick start](#quick-start).
+With PostgreSQL running, install the additional dependencies and apply migrations through `0003` before restarting FastAPI. New checkouts already do this in [Quick start](#quick-start).
 
 ```sh
 cd backend
@@ -290,7 +300,7 @@ npm run build
 cd ..
 ```
 
-The account integration tests roll back their PostgreSQL changes. They exercise registration, returning users, linking, session expiry and logout. A temporary signing key stands in for Google’s public-key service so the verifier runs without a personal Google account.
+The account integration tests roll back their PostgreSQL changes. They exercise registration, returning users, linking, session expiry, profile edits, password changes, account deletion and logout. They also verify that another user’s account and sessions stay intact. A temporary signing key stands in for Google’s public-key service so the verifier runs without a personal Google account.
 
 The health tests use in-memory SQLite and simulate a connection failure. Catalog integration tests require the local migrated and seeded database. They exercise repeat imports in a temporary schema and read the live catalog through FastAPI. The planner tests cover capacity, budget boundaries, missing charges, conflicting starts, client-supplied totals and daily cost reconciliation. The live model check compares recommendation estimates with direct itinerary requests for all 60 profile and destination pairs.
 
@@ -323,5 +333,5 @@ A clean copy passed dependency installation, both API tests and the production b
 | 4 | Itineraries and party costs | Solo and group plans account for capacity and flag missing charges | Complete |
 | 5 | Nearby stops and budget fallback | Charikot offers both revision choices and cheaper options precede alternative destinations | Complete |
 | 6 | Testing, security and evaluation | Checks and defense cases pass and measured Precision@3 and nDCG@3 are recorded | Complete |
-| Accounts | Email registration and Google sign-in | A traveler can register, sign in again, refresh and sign out | Complete |
+| Accounts | Email and Google sign-in and profile settings | A traveler can register, sign in, edit their profile, change their password, sign out and delete their account | Complete |
 | 7 | Defense preparation | The documented walkthrough works after a clean restart with prepared data and model | Pending |

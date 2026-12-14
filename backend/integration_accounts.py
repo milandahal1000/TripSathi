@@ -53,7 +53,12 @@ def traveler():
 def test_registration_login_and_logout(client, store, traveler, caplog):
     response = client.post("/api/auth/register", json=traveler)
     assert response.status_code == 201
-    user = {"name": traveler["name"], "email": traveler["email"], "google": False}
+    user = {
+        "name": traveler["name"],
+        "email": traveler["email"],
+        "google": False,
+        "has_password": True,
+    }
     assert response.json() == user
     cookie = response.headers["set-cookie"]
     assert all(
@@ -168,6 +173,7 @@ def test_google_register_and_return(client, signed_credential, traveler):
         "name": traveler["name"],
         "email": traveler["email"],
         "google": True,
+        "has_password": False,
     }
     assert client.post("/api/auth/logout").is_success
     assert google(email="changed@example.com").json() == user
@@ -226,4 +232,165 @@ def test_expired_session_does_not_restore_user(client, store, traveler):
     )
     client.cookies.clear()
     client.cookies.set(auth.SESSION, token)
+    assert client.get("/api/auth/session").json()["user"] is None
+
+
+def second_browser():
+    return TestClient(
+        app, base_url="https://tripsathi.example", headers={"X-TripSathi": "1"}
+    )
+
+
+def test_profile_changes_require_owner_and_preserve_other_accounts(client, traveler):
+    other = second_browser()
+    other_email = f"{uuid4()}@example.com"
+    assert other.post(
+        "/api/auth/register", json={**traveler, "email": other_email}
+    ).is_success
+    data = {"name": "New name", "email": traveler["email"]}
+    assert client.post("/api/auth/profile", json=data).status_code == 401
+    assert client.post("/api/auth/register", json=traveler).is_success
+    assert (
+        client.post("/api/auth/profile", json={**data, "id": str(uuid4())}).status_code
+        == 422
+    )
+    assert (
+        client.post("/api/auth/profile", json={**data, "name": "   "}).status_code
+        == 422
+    )
+    assert client.post("/api/auth/profile", json=data).json()["name"] == "New name"
+    data.update(email=other_email)
+    assert client.post("/api/auth/profile", json=data).status_code == 403
+    data.update(current_password=traveler["password"])
+    assert client.post("/api/auth/profile", json=data).status_code == 409
+    assert other.get("/api/auth/session").json()["user"]["name"] == traveler["name"]
+    login = {"email": traveler["email"], "password": traveler["password"]}
+    peer = second_browser()
+    assert peer.post("/api/auth/login", json=login).is_success
+    data.update(email=f"{uuid4()}@EXAMPLE.COM")
+    updated = client.post("/api/auth/profile", json=data).json()
+    assert updated["email"] == data["email"].lower()
+    assert peer.get("/api/auth/session").json()["user"] is None
+    assert client.get("/api/auth/session").json()["user"] == updated
+    assert peer.post("/api/auth/login", json=login).status_code == 401
+    assert (
+        peer.post("/api/auth/login", json={**login, "email": data["email"]}).json()
+        == updated
+    )
+
+
+def test_password_replaces_sessions_and_credentials(client, traveler, caplog):
+    peer = second_browser()
+    login = {"email": traveler["email"], "password": traveler["password"]}
+    change = {"current_password": traveler["password"], "new_password": str(uuid4())}
+    assert client.post("/api/auth/password", json=change).status_code == 401
+    assert client.post("/api/auth/register", json=traveler).is_success
+    assert peer.post("/api/auth/login", json=login).is_success
+    initial = client.cookies[auth.SESSION]
+    for invalid, status in [
+        ({"current_password": "incorrect"}, 403),
+        ({"new_password": "short"}, 422),
+        ({"new_password": traveler["password"]}, 422),
+        ({"new_password": " " * 16}, 422),
+    ]:
+        rejected = client.post("/api/auth/password", json={**change, **invalid})
+        assert rejected.status_code == status
+        assert change["current_password"] not in rejected.text
+    assert peer.get("/api/auth/session").json()["user"]
+    result = client.post("/api/auth/password", json=change)
+    assert result.is_success
+    assert all(secret not in result.text + caplog.text for secret in change.values())
+    assert client.cookies[auth.SESSION] != initial
+    assert peer.get("/api/auth/session").json()["user"] is None
+    assert peer.post("/api/auth/login", json=login).status_code == 401
+    assert peer.post(
+        "/api/auth/login", json={**login, "password": change["new_password"]}
+    ).is_success
+
+
+def test_delete_is_confirmed_and_cascades_only_for_owner(client, store, traveler):
+    peer = second_browser()
+    another = second_browser()
+    data = {"current_password": traveler["password"], "confirm": "delete"}
+    assert client.post("/api/auth/delete", json=data).status_code == 401
+    assert client.post("/api/auth/register", json=traveler).is_success
+    login = {"email": traveler["email"], "password": traveler["password"]}
+    assert peer.post("/api/auth/login", json=login).is_success
+    other_email = f"{uuid4()}@example.com"
+    assert another.post(
+        "/api/auth/register", json={**traveler, "email": other_email}
+    ).is_success
+    owner = store.scalar(
+        select(accounts.c.id).where(accounts.c.email == traveler["email"])
+    )
+    assert (
+        client.post(
+            "/api/auth/delete", json={"current_password": traveler["password"]}
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/auth/delete", json={**data, "current_password": "wrong"}
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post("/api/auth/delete", json={**data, "email": other_email}).status_code
+        == 422
+    )
+    assert client.post("/api/auth/delete", json=data).json() == {"deleted": True}
+    assert auth.SESSION not in client.cookies
+    assert peer.get("/api/auth/session").json()["user"] is None
+    assert peer.post("/api/auth/login", json=login).status_code == 401
+    assert store.scalar(select(accounts.c.id).where(accounts.c.id == owner)) is None
+    assert (
+        store.scalar(select(sessions.c.digest).where(sessions.c.account_id == owner))
+        is None
+    )
+    assert another.get("/api/auth/session").json()["user"]["email"] == other_email
+
+
+def test_google_owner_can_edit_and_set_password(client, signed_credential, traveler):
+    proof = {"credential": signed_credential()}
+    assert client.post("/api/auth/google", json=proof).is_success
+    profile = {"name": "Updated", "email": f"{uuid4()}@example.com"}
+    assert client.post("/api/auth/profile", json=profile).status_code == 403
+    assert (
+        client.post("/api/auth/profile", json={**profile, **proof}).json()["email"]
+        == profile["email"]
+    )
+    password = {"new_password": traveler["password"]}
+    assert (
+        client.post(
+            "/api/auth/password",
+            json={**password, "credential": signed_credential(sub="other")},
+        ).status_code
+        == 403
+    )
+    assert client.post("/api/auth/password", json={**password, **proof}).json()[
+        "has_password"
+    ]
+    assert client.post("/api/auth/logout").is_success
+    login = {"email": profile["email"], "password": traveler["password"]}
+    assert client.post("/api/auth/login", json=login).json()["google"]
+    assert client.post("/api/auth/logout").is_success
+    assert client.post("/api/auth/google", json=proof).json()["name"] == "Updated"
+
+
+def test_google_deletion_requires_recent_matching_identity(client, signed_credential):
+    token = signed_credential()
+    assert client.post("/api/auth/google", json={"credential": token}).is_success
+    for invalid in (
+        signed_credential(sub="different"),
+        signed_credential(iat=int(time.time()) - 600),
+    ):
+        response = client.post(
+            "/api/auth/delete", json={"credential": invalid, "confirm": "delete"}
+        )
+        assert response.status_code == 403
+    assert client.post(
+        "/api/auth/delete",
+        json={"credential": signed_credential(), "confirm": "delete"},
+    ).is_success
     assert client.get("/api/auth/session").json()["user"] is None

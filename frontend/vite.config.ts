@@ -7,6 +7,11 @@ export default defineConfig(({ mode }) => ({
     host: "127.0.0.1",
     strictPort: true,
     cors: false,
-    proxy: { "/api": loadEnv(mode, ".", "TRIPSATHI_").TRIPSATHI_API || "http://127.0.0.1:8000" },
+    proxy: {
+      "/api": {
+        target: loadEnv(mode, ".", "TRIPSATHI_").TRIPSATHI_API || "http://127.0.0.1:8000",
+        changeOrigin: false,
+      },
+    },
   },
 }));

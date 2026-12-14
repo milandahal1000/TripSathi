@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from auth import router as auth_router
 from catalog import destination_details, destinations, nearby_for, planning_options
 from database import database_engine
 from itinerary import ENTRY, build_plan
@@ -41,6 +42,8 @@ async def lifespan(app):
 
 
 app = FastAPI(title="TripSathi", lifespan=lifespan)
+app.state.engine = engine
+app.include_router(auth_router)
 
 
 @app.get("/api/health")
@@ -81,6 +84,10 @@ def get_destination(destination_id: str = Path(pattern=r"^D[0-9]{2}$")) -> dict:
 async def validation_error(request: Request, exc: RequestValidationError):
     # FastAPI's default errors include the submitted preference text.
     messages = {
+        "email": "Enter a valid email address.",
+        "name": "Enter a name up to 80 characters.",
+        "password": "Use a password of 12–128 characters.",
+        "credential": "Please retry Google sign-in.",
         "origin": "Enter a starting city.",
         "days": "Choose a trip length of 1–30 whole days.",
         "party_size": "Enter 1–20 travelers.",

@@ -4,19 +4,25 @@ import { api, label, postAuth } from "./api";
 import { GoogleButton } from "./GoogleButton";
 import { accountRole, Profile, type User, type Session } from "./Profile";
 import { newPasswordRules, passwordHint } from "./password";
+import type { AfterLogin, SignIn } from "./TripAccount";
 import "./account.css";
 
 type Mode = "login" | "register" | "account" | "deleted";
 
 export type Access = ReturnType<typeof accountRole> | "error";
 
-export function Account({ onAccess, onUser, login }: {
+export function Account({
+  onAccess,
+  onUser,
+  login,
+}: {
   onAccess?: (role: Access) => void;
   onUser: (email: string | null) => void;
-  login: Ref<() => void>;
+  login: Ref<SignIn>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [session, setSession] = useState<Session>();
+  const [afterLogin, setAfterLogin] = useState<AfterLogin>();
   const revision = useRef(0);
   const [mode, setMode] = useState<Mode | null>(null);
   const [busy, setBusy] = useState(false);
@@ -64,10 +70,14 @@ export function Account({ onAccess, onUser, login }: {
   function show(next: Mode | null) {
     setError("");
     setVisible(false);
+    if (!next) setAfterLogin(undefined);
     setMode(next);
   }
 
-  useImperativeHandle(login, () => () => show("login"));
+  useImperativeHandle(login, () => (after) => {
+    setAfterLogin(() => after);
+    show("login");
+  });
 
   useEffect(() => {
     if (mode) dialog.current?.showModal();
@@ -90,6 +100,7 @@ export function Account({ onAccess, onUser, login }: {
       }));
       onUser(next?.email ?? null);
       onAccess?.(accountRole(next));
+      if (next && (mode === "login" || mode === "register")) afterLogin?.(next.email);
       if (path === "delete") show("deleted");
       else if (mode !== "account" || !next) show(null);
       return true;
@@ -191,6 +202,9 @@ export function Account({ onAccess, onUser, login }: {
               ) : (
                 <>
                   <h2 id="account-title">{title}</h2>
+                  {afterLogin && (
+                    <p className="account-identity">Your plan will be saved after sign-in.</p>
+                  )}
                   {google && (
                     <>
                       {google}

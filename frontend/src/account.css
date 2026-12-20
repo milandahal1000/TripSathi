@@ -80,10 +80,14 @@
 .profile-actions .destructive { background: #982f22; border-color: #982f22; }
 .profile-actions .destructive:hover { background: #722217; }
 .profile-actions .primary:disabled { cursor: not-allowed; }
-.saved-trip { padding: 16px 16px 4px; }
-.saved-trip h3 { margin: 4px 0; color: var(--green); }
-.saved-trip .actions { justify-content: space-between; margin-top: 10px; border-top: 1px solid var(--line); }
-.saved-trip .link { min-height: 44px; padding: 0; }
-.saved-trip button.link { color: #922c20; }
-.empty-trips { display: grid; justify-items: center; text-align: center; gap: 10px; background: var(--sand); padding: 24px; border-radius: 14px; }
-.empty-trips svg { font-size: 24px; color: var(--green); }
+nav .saved-nav { display: flex; align-items: center; gap: 6px; }
+@media (max-width: 900px) {
+  nav .saved-nav { padding-inline: 8px; min-height: 44px; }
+  .saved-nav span { display: none; }
+}
+@media (max-width: 420px) {
+  header:has(.saved-nav) .brand span { display: none; }
+}
+@media (max-width: 350px) {
+  nav:has(.saved-nav) a { padding-inline: 3px; }
+}

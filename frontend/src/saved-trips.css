@@ -1,0 +1,13 @@
+.saved-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap: 22px; }
+.saved-trip { overflow: hidden; display: flex; flex-direction: column; }
+.saved-trip .photo { height: 166px; }
+.saved-trip > div { padding: 18px; }
+.saved-trip small { color: var(--muted); }
+.saved-trip h2 { margin: 4px 0; overflow-wrap: anywhere; }
+.saved-trip strong { display: block; margin-top: 12px; color: var(--green); }
+.saved-trip .actions { padding: 4px 0; margin: auto 18px 0; justify-content: space-between; border-top: 1px solid var(--line); }
+.saved-trip .link { min-height: 44px; padding: 0; }
+.saved-trip button.link { color: #922c20; }
+.empty-trips { display: grid; justify-items: center; text-align: center; gap: 12px; padding: 56px 20px; }
+.empty-trips > svg { width: 56px; height: 56px; padding: 14px; border-radius: 50%; color: var(--green); background: var(--mint); }
+.empty-trips .primary { margin-top: 8px; }

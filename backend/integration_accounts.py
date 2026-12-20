@@ -488,3 +488,36 @@ def test_saved_trip_is_private_and_survives_sign_out(client, traveler, store):
     assert not store.scalar(
         select(saved_trips.c.version).where(saved_trips.c.account_id == owner_id)
     )
+
+
+def test_saved_versions_keep_original_catalog_details(client, traveler, store):
+    from catalog import destinations
+
+    trip = {
+        "origin": "Kathmandu",
+        "days": 3,
+        "party_size": 2,
+        "budget_npr": 60000,
+        "interests": ["nature"],
+        "destination_id": "D02",
+    }
+    assert client.post("/api/auth/register", json=traveler).is_success
+    url = "/api/auth/trips"
+    original = client.post("/api/itineraries", json=trip).json()
+    path = url + "/" + original["version"]
+    assert client.post(path, json=trip).is_success
+    revised = {**trip, "early_buses": True}
+    version = client.post("/api/itineraries", json=revised).json()["version"]
+    assert client.post(url + "/" + version, json=revised).is_success
+    listing = client.get(url).json()
+    assert len(listing) == 2
+    assert all(row["destination_id"] == "D02" for row in listing)
+    store.execute(
+        destinations.update()
+        .where(destinations.c.id == "D02")
+        .values(name="Updated destination")
+    )
+    assert client.post(path, json=trip).status_code == 409
+    assert client.get(path).json()["destination"] == original["destination"]
+    assert client.delete(path).is_success
+    assert client.get(url + "/" + version).is_success

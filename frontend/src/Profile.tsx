@@ -9,7 +9,6 @@ import {
   Trash2,
   UserRoundPen,
 } from "lucide-react";
-import { SavedTrips } from "./SavedTrips";
 import { GoogleButton } from "./GoogleButton";
 import { label } from "./api";
 import { newPasswordRules, passwordHint } from "./password";
@@ -30,7 +29,7 @@ export function accountRole(user: User | null) {
 }
 
 export type Session = { user: User | null; google_enabled: boolean; google_origin: string };
-type View = "saved" | "account" | "profile" | "password" | "delete";
+type View = "account" | "profile" | "password" | "delete";
 
 type Props = {
   close: () => void;
@@ -50,7 +49,6 @@ export function Profile({ close, user, session, busy, setError, submit }: Props)
   const passwordAction = user.has_password ? "Change password" : "Set password";
   const titles = {
     account: "Your account",
-    saved: "Saved trips",
     profile: "Edit profile",
     password: passwordAction,
     delete: "Delete account?",
@@ -98,9 +96,7 @@ export function Profile({ close, user, session, busy, setError, submit }: Props)
       <h2 id="account-title" tabIndex={-1} ref={heading}>
         {titles[view]}
       </h2>
-      {view === "saved" ? (
-        <SavedTrips key={user.email} back={() => open("account")} close={close} />
-      ) : view === "account" ? (
+      {view === "account" ? (
         <>
           {notice && (
             <p className="profile-notice" role="status">
@@ -123,7 +119,13 @@ export function Profile({ close, user, session, busy, setError, submit }: Props)
             </a>
           )}
           <div className="profile-options">
-            <button disabled={busy} onClick={() => open("saved")}>
+            <button
+              disabled={busy}
+              onClick={() => {
+                close();
+                location.href = "/#saved";
+              }}
+            >
               <Bookmark /> Saved trips <ChevronRight />
             </button>
             <button disabled={busy} onClick={() => open("profile")}>

@@ -57,7 +57,7 @@ def snapshot(checked, plan):
 
 def owner(request: Request):
     with database(request) as connection:
-        account = current(connection, request)
+        account = current(connection, request, lock=request.method != "GET")
         if not account:
             raise HTTPException(401, "Sign in to see your saved trips.")
         yield connection, account.id
@@ -94,6 +94,7 @@ def list_trips(db: Owner):
         select(
             trips.version,
             trips.saved_at,
+            data["destination_id"].as_string().label("destination_id"),
             data["destination"].as_string().label("destination"),
             data["days"].as_integer().label("days"),
             data["party_size"].as_integer().label("party_size"),

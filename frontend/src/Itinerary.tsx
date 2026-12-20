@@ -327,9 +327,7 @@ function Savings({
                     <strong>{place.name}</strong>
                     <p>{amount(place.summary)}</p>
                     <small>
-                      {place.shared.length
-                        ? place.shared.map(label).join(" · ")
-                        : "No shared interests"}
+                      {place.shared.length ? place.shared.map(label).join(" · ") : "No shared interests"}
                     </small>
                   </div>
                   <button className="secondary" disabled={pending} onClick={() => alternative(place)}>
@@ -384,7 +382,7 @@ export function Itinerary({
             <SaveTrip key={result.version} result={result} trip={trip} pending={pending} />
           )}
           {Boolean(plan.nearby?.length) && (
-            <a className="primary" href="#nearby">
+            <a className="secondary" href="#nearby">
               <MapPinPlus /> Nearby stops
             </a>
           )}
@@ -451,11 +449,7 @@ export function Itinerary({
               </div>
             )}
             {result.early_buses && (
-              <button
-                className="link"
-                disabled={pending}
-                onClick={() => revise({ early_buses: false })}
-              >
+              <button className="link" disabled={pending} onClick={() => revise({ early_buses: false })}>
                 Use the original buses
               </button>
             )}
@@ -500,7 +494,6 @@ export function Itinerary({
   );
 }
 
-
 function Schedule({ plan }: { plan: Plan }) {
   return (
     <>
@@ -534,8 +527,7 @@ function SaveTrip({ result, trip, pending }: Pick<Props, "result" | "trip" | "pe
   const [failure, setFailure] = useState("");
   const key = email + "/" + result.version;
 
-  async function save() {
-    if (!email) return signIn();
+  async function save(owner: string) {
     setSaving(true);
     setFailure("");
     try {
@@ -547,11 +539,11 @@ function SaveTrip({ result, trip, pending }: Pick<Props, "result" | "trip" | "pe
         interests: trip.interests,
         destination_id: result.destination_id,
         entry_id: result.entry_id,
-        outbound: result.plan?.car ? "private_car" : "default",
+        outbound: result.outbound,
         early_buses: result.early_buses,
         stops: result.stops,
       });
-      markSaved(key);
+      markSaved(owner + "/" + result.version);
     } catch (e) {
       setFailure((e as Error).message);
     } finally {
@@ -561,14 +553,25 @@ function SaveTrip({ result, trip, pending }: Pick<Props, "result" | "trip" | "pe
 
   return saved === key ? (
     <span role="status" className="trip-saved">
-      <BookmarkCheck /> Saved to your profile
+      <BookmarkCheck /> Saved{" "}
+      <a href="#saved" className="link">
+        View saved trips
+      </a>
     </span>
   ) : (
     <>
-      <button className="secondary" disabled={pending || saving || email === undefined} onClick={save}>
-        <Bookmark /> {saving ? "Saving…" : email ? "Save trip" : "Sign in to save"}
+      <button
+        className="primary"
+        disabled={pending || saving || email === undefined}
+        onClick={() => (email ? save(email) : signIn(save))}
+      >
+        <Bookmark /> {saving ? "Saving…" : "Save plan"}
       </button>
-      {failure && <p className="risk" role="alert">{failure}</p>}
+      {failure && (
+        <p className="risk" role="alert">
+          {failure}
+        </p>
+      )}
     </>
   );
 }
@@ -576,36 +579,66 @@ function SaveTrip({ result, trip, pending }: Pick<Props, "result" | "trip" | "pe
 export function SavedItinerary({ version }: { version: string }) {
   const { email, signIn } = useContext(TripAccount);
   if (!/^[a-f0-9]{64}$/.test(version)) return <p className="wrap page">Invalid saved trip link.</p>;
-  if (email === undefined) return <p className="wrap page" role="status">Checking your account…</p>;
-  if (!email) return (
-    <div className="wrap page">
-      <button className="primary" onClick={signIn}>Sign in to view your saved trip</button>
-    </div>
-  );
+  if (email === undefined)
+    return (
+      <p className="wrap page" role="status">
+        Checking your account…
+      </p>
+    );
+  if (!email)
+    return (
+      <div className="wrap page">
+        <button className="primary" onClick={() => signIn()}>
+          Sign in to view your saved trip
+        </button>
+      </div>
+    );
   return <TripSnapshot key={email + version} version={version} />;
 }
 
 function TripSnapshot({ version }: { version: string }) {
-  const { data, error, retry } = useCatalog<Result & { saved_at: string; plan: Plan }>("auth/trips/" + version);
-  if (error) return (
-    <div className="wrap page">
-      <p role="alert">{error}</p>
-      <button className="link" onClick={retry}>Try again</button>
-    </div>
+  const { data, error, retry } = useCatalog<Result & { saved_at: string; plan: Plan }>(
+    "auth/trips/" + version,
   );
-  if (!data) return <p className="wrap page" role="status">Loading saved trip…</p>;
+  if (error)
+    return (
+      <div className="wrap page">
+        <p role="alert">{error}</p>
+        <div className="actions">
+          <button className="link" onClick={retry}>
+            Try again
+          </button>
+          <a className="link" href="#saved">
+            Back to saved trips
+          </a>
+        </div>
+      </div>
+    );
+  if (!data)
+    return (
+      <p className="wrap page" role="status">
+        Loading saved trip…
+      </p>
+    );
   return (
     <div className="wrap page itinerary">
       <div className="section-head">
         <div>
           <div className="meta">
-            <span className="eyebrow"><BookmarkCheck /> Saved {new Date(data.saved_at).toLocaleDateString()}</span>
-            {data.days} {data.days === 1 ? "day" : "days"} · {data.party_size} {data.party_size === 1 ? "traveler" : "travelers"}
+            <span className="eyebrow">
+              <BookmarkCheck /> Saved {new Date(data.saved_at).toLocaleDateString()}
+            </span>
+            {data.days} {data.days === 1 ? "day" : "days"} · {data.party_size}{" "}
+            {data.party_size === 1 ? "traveler" : "travelers"}
           </div>
-          <h1>{data.origin} to {data.destination?.split(" · ")[0]} itinerary</h1>
+          <h1>
+            {data.origin} to {data.destination?.split(" · ")[0]} itinerary
+          </h1>
           <p>Prices and times reflect the day you saved this trip. Check them before traveling.</p>
         </div>
-        <a className="secondary" href="#plan">Plan another trip</a>
+        <a className="secondary" href="#saved">
+          <Bookmark /> Back to saved trips
+        </a>
       </div>
       <div className="plan-grid">
         <Breakdown plan={data.plan} result={data} />

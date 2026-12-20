@@ -50,6 +50,7 @@ def register(client):
     login = {"email": f"{uuid4()}@example.com", "password": "Aa1!" + uuid4().hex}
     result = client.post("/api/auth/register", json={"name": "Example", **login})
     assert result.status_code == 201 and not result.json()["is_admin"]
+    assert result.json()["role"] == "traveler"
     return login
 
 
@@ -65,6 +66,7 @@ def admin(db):
 
 def test_admin_access_denied_and_revoked(db):
     client = TestClient(app, headers=HEADER)
+    assert client.get("/api/auth/session").json()["role"] == "guest"
     for expected in [401, 403]:
         assert client.get(ROOT + "/catalog").status_code == expected
         assert client.post(ROOT + "/users", json={}).status_code == expected
@@ -83,11 +85,34 @@ def test_admin_access_denied_and_revoked(db):
     )
     assert set_role(db, login["email"], True)
     assert not set_role(db, login["email"], True)
-    assert client.post("/api/auth/login", json=login).is_success
+    assert client.post("/api/auth/login", json=login).json()["role"] == "admin"
+    assert client.get("/api/auth/session").json()["role"] == "admin"
     assert client.get(ROOT + "/catalog").is_success
     assert set_role(db, login["email"], False)
     assert client.get(ROOT + "/catalog").status_code == 401
+    assert client.get("/api/auth/session").json()["role"] == "guest"
     assert not client.post("/api/auth/login", json=login).json()["is_admin"]
+    assert client.get("/api/auth/session").json()["role"] == "traveler"
+
+
+def test_all_admin_routes_require_membership(db):
+    client = TestClient(app, headers=HEADER)
+    routes = [
+        (method, path)
+        for path, methods in app.openapi()["paths"].items()
+        if path.startswith(ROOT + "/")
+        for method in methods
+    ]
+    assert routes
+    for status in (401, 403):
+        # Authorization must run before input validation or resource lookup.
+        for method, path in routes:
+            assert client.request(method, path, json={}).status_code == status, path
+        if status == 401:
+            login = register(client)
+    payload = {"name": "Test", "email": login["email"], "role": "admin"}
+    assert client.post("/api/auth/profile", json=payload).status_code == 422
+    assert client.get("/api/auth/session").json()["role"] == "traveler"
 
 
 def test_catalog_updates_and_stale_writes(admin, db):

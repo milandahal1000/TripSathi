@@ -133,7 +133,19 @@ Email registration has no inbox verification or password recovery yet. Before a 
 
 ## Admin panel
 
-Open [Admin panel](http://localhost:5173/admin) or select **Your account → Admin panel** after signing in as an administrator. Guests see a sign-in link. Traveler accounts have no admin access.
+Your role appears in the navigation bar and, after sign-in, in your profile.
+Open [the hosted admin panel](https://tripsathi-woad.vercel.app/admin) or
+[the local panel](http://localhost:5173/admin) with an Admin account.
+
+| Role | Access |
+| --- | --- |
+| Guest | Browse destinations, plan a trip and export a PDF. Sign in or register for an account. |
+| Traveler | All guest planning tools plus management of your own profile and sign-in methods. |
+| Admin | All traveler tools plus catalog and price editing, user lookup and traveler session revocation. |
+
+Email and Google registration both create travelers. The API determines the
+role from the session and database. Guests receive HTTP 401 on admin requests
+and travelers receive HTTP 403. Only the offline command can change membership.
 
 ### Grant or revoke access locally
 

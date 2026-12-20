@@ -62,6 +62,7 @@ def test_registration_login_and_logout(client, store, traveler, caplog):
         "email": traveler["email"],
         "google": False,
         "has_password": True,
+        "role": "traveler",
         "is_admin": False,
     }
     assert response.json() == user
@@ -79,6 +80,7 @@ def test_registration_login_and_logout(client, store, traveler, caplog):
         select(sessions.c.digest).where(sessions.c.account_id == saved.id)
     ) == auth.digest(secret)
     state = client.get("/api/auth/session")
+    assert state.json()["role"] == "traveler"
     assert state.json()["user"] == user and state.headers["cache-control"] == "no-store"
     assert (
         client.post(
@@ -179,6 +181,7 @@ def test_google_register_and_return(client, signed_credential, traveler):
         "email": traveler["email"],
         "google": True,
         "has_password": False,
+        "role": "traveler",
         "is_admin": False,
     }
     assert client.post("/api/auth/logout").is_success

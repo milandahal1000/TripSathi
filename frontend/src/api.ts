@@ -83,6 +83,9 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   }).catch(() => null);
   const data = await response?.json().catch(() => null);
+  if (path.startsWith("auth/admin/") && (response?.status === 401 || response?.status === 403)) {
+    window.dispatchEvent(new Event("tripsathi:access-denied"));
+  }
   if (!response?.ok || !data) {
     throw new Error(
       typeof data?.detail === "string"

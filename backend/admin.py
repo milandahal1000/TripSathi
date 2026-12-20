@@ -32,7 +32,6 @@ from catalog import (
 from covers import MAX_ENCODED, process_cover
 from trips import Interest
 
-router = APIRouter(prefix="/api/auth/admin", dependencies=[Depends(check_request)])
 EVIDENCE = (
     "Quote needed",
     "Official fare",
@@ -74,7 +73,13 @@ def admin_connection(request: Request):
         raise HTTPException(503, "Admin data unavailable. Please try again.") from None
 
 
-AdminDB = Annotated[Connection, Depends(admin_connection, scope="function")]
+# Protect the entire router, including routes that don't take a DB argument.
+# FastAPI shares the checked connection with handlers during this request.
+require_admin = Depends(admin_connection, scope="function")
+router = APIRouter(
+    prefix="/api/auth/admin", dependencies=[Depends(check_request), require_admin]
+)
+AdminDB = Annotated[Connection, require_admin]
 
 
 class Versioned(BaseModel):

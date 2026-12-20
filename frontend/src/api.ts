@@ -74,9 +74,12 @@ export type Result = {
   warning: string | null;
 };
 
+// The free hosted API can take about a minute to wake after inactivity.
+export const apiTimeout = import.meta.env.PROD ? 90000 : 10000;
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch("/api/" + path, {
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(apiTimeout),
     ...init,
   }).catch(() => null);
   const data = await response?.json().catch(() => null);

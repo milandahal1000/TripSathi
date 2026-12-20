@@ -1,5 +1,9 @@
 # TripSathi
 
+[Open TripSathi](https://tripsathi-woad.vercel.app) · [Check service status](https://tripsathi-woad.vercel.app/status)
+
+The free API can take about a minute to start after a period of inactivity.
+
 TripSathi helps travelers explore Nepal and plan trips from Kathmandu. The initial catalog includes ten destinations. Choose a destination directly or enter your interests and an optional English note to get up to three recommendations. Compare AI matches with shared interests, explore local activities and check source-linked prices.
 
 [Register or sign in](#traveler-accounts) by email or with Google. Guest planning remains available. See the [admin panel](#admin-panel) for catalog and user management.
@@ -82,6 +86,11 @@ for the limited `tripsathi` login and set `PUBLIC_ORIGIN` to the exact HTTPS fro
 origin. Keep the owner URL off the service. Proxy `/api/*` through the frontend
 so browser sessions stay on the same origin. Verify `/api/health` through that proxy.
 Local Docker still uses the two password settings when both URLs are absent.
+
+Deploy `frontend/` as the Vercel project root. Its `vercel.json` sends API calls
+to Render and serves the React app at `/admin` and `/status`. If the backend
+hostname changes, update the proxy destination before deploying. If the public
+frontend origin changes, update `PUBLIC_ORIGIN` on Render too.
 
 ## Traveler accounts
 

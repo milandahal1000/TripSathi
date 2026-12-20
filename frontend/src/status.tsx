@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Layout } from "./Layout";
+import { apiTimeout } from "./api";
 
 const states = {
   checking: {
@@ -31,7 +32,7 @@ function App() {
   async function check() {
     setStatus("checking");
     try {
-      const response = await fetch("/api/health", { signal: AbortSignal.timeout(6000) });
+      const response = await fetch("/api/health", { signal: AbortSignal.timeout(apiTimeout) });
       const data = await response.json();
       if (data.api === "ok" && response.ok && data.database === "ok") {
         setStatus("ready");

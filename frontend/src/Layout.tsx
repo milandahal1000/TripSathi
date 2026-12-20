@@ -1,9 +1,11 @@
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Mountain, X } from "lucide-react";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/instrument-serif/latin-400.css";
 import "./style.css";
 import { Account, type Access } from "./Account";
+
+import { TripAccount } from "./TripAccount";
 
 export function Layout({
   planning,
@@ -14,9 +16,12 @@ export function Layout({
   children: ReactNode;
   onAccess?: (role: Access) => void;
 }) {
+  const [email, setEmail] = useState<string | null>();
+  const [saved, markSaved] = useState<string>();
+  const login = useRef<() => void>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   return (
-    <>
+    <TripAccount value={{ email, signIn: () => login.current?.(), saved, markSaved }}>
       <header>
         <div className="wrap bar">
           <a className="brand" href="/#home">
@@ -32,7 +37,7 @@ export function Layout({
             <a href="/#plan" aria-current={planning ? "page" : undefined}>
               Plan a Trip
             </a>
-            <Account onAccess={onAccess} />
+            <Account onAccess={onAccess} onUser={setEmail} login={login} />
           </nav>
         </div>
       </header>
@@ -66,11 +71,11 @@ export function Layout({
             or choose a destination directly.
           </li>
           <li>
-            Review your daily schedule and group estimate. Print a copy or save a PDF. Confirm times and
+            Review your schedule and costs. Sign in to save a trip to your profile, or print a PDF. Confirm times and
             costs before traveling.
           </li>
         </ol>
       </dialog>
-    </>
+    </TripAccount>
   );
 }

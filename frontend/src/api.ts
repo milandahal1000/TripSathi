@@ -58,6 +58,7 @@ export type Trip = {
 };
 
 export type Result = {
+  version?: string;
   origin: string;
   days: number;
   party_size: number;

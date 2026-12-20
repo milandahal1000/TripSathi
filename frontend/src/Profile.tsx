@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import {
+  Bookmark,
   CheckCircle2,
   ChevronRight,
   KeyRound,
@@ -8,6 +9,7 @@ import {
   Trash2,
   UserRoundPen,
 } from "lucide-react";
+import { SavedTrips } from "./SavedTrips";
 import { GoogleButton } from "./GoogleButton";
 import { newPasswordRules, passwordHint } from "./password";
 
@@ -19,9 +21,10 @@ export type User = {
   is_admin: boolean;
 };
 export type Session = { user: User | null; google_enabled: boolean; google_origin: string };
-type View = "account" | "profile" | "password" | "delete";
+type View = "saved" | "account" | "profile" | "password" | "delete";
 
 type Props = {
+  close: () => void;
   user: User;
   session: Session;
   busy: boolean;
@@ -29,7 +32,7 @@ type Props = {
   submit: (path: string, values?: object) => Promise<boolean>;
 };
 
-export function Profile({ user, session, busy, setError, submit }: Props) {
+export function Profile({ close, user, session, busy, setError, submit }: Props) {
   const [view, setView] = useState<View>("account");
   const [email, setEmail] = useState(user.email);
   const [credential, setCredential] = useState("");
@@ -38,6 +41,7 @@ export function Profile({ user, session, busy, setError, submit }: Props) {
   const passwordAction = user.has_password ? "Change password" : "Set password";
   const titles = {
     account: "Your account",
+    saved: "Saved trips",
     profile: "Edit profile",
     password: passwordAction,
     delete: "Delete account?",
@@ -85,7 +89,9 @@ export function Profile({ user, session, busy, setError, submit }: Props) {
       <h2 id="account-title" tabIndex={-1} ref={heading}>
         {titles[view]}
       </h2>
-      {view === "account" ? (
+      {view === "saved" ? (
+        <SavedTrips key={user.email} back={() => open("account")} close={close} />
+      ) : view === "account" ? (
         <>
           {notice && (
             <p className="profile-notice" role="status">
@@ -107,6 +113,9 @@ export function Profile({ user, session, busy, setError, submit }: Props) {
             </a>
           )}
           <div className="profile-options">
+            <button disabled={busy} onClick={() => open("saved")}>
+              <Bookmark /> Saved trips <ChevronRight />
+            </button>
             <button disabled={busy} onClick={() => open("profile")}>
               <UserRoundPen /> Edit profile <ChevronRight />
             </button>
@@ -168,7 +177,7 @@ export function Profile({ user, session, busy, setError, submit }: Props) {
             <div className="delete-warning">
               <p>
                 Delete the TripSathi account for <strong>{user.email}</strong> and sign out on every
-                device? This can’t be undone.
+                device? Your saved trips will also be deleted. This can’t be undone.
               </p>
               {user.google && <p>Your Google account will stay active.</p>}
             </div>

@@ -6,7 +6,7 @@ import { Layout } from "./Layout";
 import { DestinationPage, Gallery, Loading } from "./Destinations";
 import { Recommendations } from "./Recommendations";
 import { TripForm } from "./TripForm";
-import { Itinerary } from "./Itinerary";
+import { Itinerary, SavedItinerary } from "./Itinerary";
 import { Revisions } from "./Revisions";
 
 const initial: Trip = {
@@ -131,7 +131,9 @@ function Planner() {
   return (
     <Layout planning={page === "#plan" || page === "#itinerary" || page === "#nearby"}>
       <main ref={main} tabIndex={-1}>
-        {browsing && detailId && !/^D[0-9]{2,9}$/.test(detailId) ? (
+        {page.startsWith("#saved/") ? (
+          <SavedItinerary version={page.slice(7)} />
+        ) : browsing && detailId && !/^D[0-9]{2,9}$/.test(detailId) ? (
           <div className="wrap page">
             <p role="alert">Invalid destination link.</p>
             <a className="link" href="#destinations">

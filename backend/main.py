@@ -15,15 +15,16 @@ from catalog import (
     PUBLISHED,
     destination_details,
     destinations,
-    nearby_for,
     planning_options,
     published_destinations,
 )
 from database import database_engine
-from itinerary import ENTRY, build_plan
+from itinerary import build_plan
 from minilm import MiniLM
 from recommendations import catalog_profiles, destination_text, rank
-from revisions import budget_help, revised_plan
+from revisions import budget_help
+from saved_trips import build_itinerary, snapshot
+from saved_trips import router as saved_trips_router
 from trips import ItineraryRequest, TripRequest, validate_trip
 
 engine = database_engine()
@@ -54,6 +55,7 @@ async def lifespan(app):
 app = FastAPI(title="TripSathi", lifespan=lifespan)
 app.state.engine = engine
 app.include_router(auth_router)
+app.include_router(saved_trips_router)
 app.include_router(admin_router)
 
 
@@ -192,26 +194,9 @@ def recommend(trip: TripRequest) -> dict:
 
 @app.post("/api/itineraries")
 def itinerary(trip: ItineraryRequest) -> dict:
-    if trip.entry_id and (
-        trip.destination_id not in ENTRY
-        or trip.entry_id not in ENTRY[trip.destination_id][1]
-    ):
-        raise HTTPException(
-            422, "This admission rate does not apply to this destination."
-        )
-    car = trip.outbound == "private_car"
-    if (car or trip.early_buses) and trip.destination_id != "D02":
-        raise HTTPException(
-            422, "These transport options are only available for Sauraha."
-        )
-    if car and trip.early_buses:
-        raise HTTPException(422, "Choose either the car or the early buses.")
     try:
         with engine.connect() as connection:
-            checked = validate_trip(connection, trip)
-            options = planning_options(connection, [trip.destination_id])
-            places = nearby_for(connection, trip.destination_id)
-            plan = revised_plan(trip, options[trip.destination_id], places)
+            checked, options, plan = build_itinerary(connection, trip)
             others = []
             if (plan["summary"]["high"] or 0) > trip.budget_npr:
                 others = (
@@ -227,4 +212,5 @@ def itinerary(trip: ItineraryRequest) -> dict:
     except SQLAlchemyError:
         raise HTTPException(503, "Catalog unavailable") from None
     plan["budget_help"] = budget_help(trip, plan, options, others)
-    return {**checked, "plan": plan}
+    version, _ = snapshot(checked, plan)
+    return {**checked, "plan": plan, "version": version}

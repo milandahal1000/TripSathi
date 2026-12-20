@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useImperativeHandle, type Ref, useRef, useState, type FormEvent } from "react";
 import { ChevronDown, Eye, EyeOff, UserRound, X } from "lucide-react";
 import { api, postAuth } from "./api";
 import { GoogleButton } from "./GoogleButton";
@@ -14,7 +14,11 @@ function access(user: User | null): Access {
   return user ? (user.is_admin ? "admin" : "traveler") : "guest";
 }
 
-export function Account({ onAccess }: { onAccess?: (role: Access) => void }) {
+export function Account({ onAccess, onUser, login }: {
+  onAccess?: (role: Access) => void;
+  onUser: (email: string | null) => void;
+  login: Ref<() => void>;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [session, setSession] = useState<Session>({
     user: null,
@@ -37,10 +41,12 @@ export function Account({ onAccess }: { onAccess?: (role: Access) => void }) {
         .then((data) => {
           if (revision.current !== sequence) return;
           setSession(data);
+          onUser(data.user?.email ?? null);
           onAccess?.(access(data.user));
         })
         .catch(() => {
           if (revision.current !== sequence) return;
+          onUser(null);
           onAccess?.("error");
           setError("Can’t reach accounts right now. Please try again.");
         });
@@ -58,13 +64,15 @@ export function Account({ onAccess }: { onAccess?: (role: Access) => void }) {
       revision.current++;
       document.removeEventListener("visibilitychange", restore);
     };
-  }, [onAccess]);
+  }, [onAccess, onUser]);
 
   function show(next: Mode | null) {
     setError("");
     setVisible(false);
     setMode(next);
   }
+
+  useImperativeHandle(login, () => () => show("login"));
 
   useEffect(() => {
     if (mode) dialog.current?.showModal();
@@ -81,6 +89,7 @@ export function Account({ onAccess }: { onAccess?: (role: Access) => void }) {
       else next = await postAuth<User>(path, values);
       revision.current++;
       setSession((previous) => ({ ...previous, user: next }));
+      onUser(next?.email ?? null);
       onAccess?.(access(next));
       if (path === "delete") show("deleted");
       else if (mode !== "account" || !next) show(null);
@@ -156,6 +165,7 @@ export function Account({ onAccess }: { onAccess?: (role: Access) => void }) {
             <div className="account-body" aria-busy={busy}>
               {user ? (
                 <Profile
+                  close={() => show(null)}
                   user={user}
                   session={session}
                   busy={busy}

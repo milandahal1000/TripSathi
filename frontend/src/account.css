@@ -1,11 +1,13 @@
-.account-trigger, .account-trigger span, .account-cover button, .password-field button {
+.account-trigger, .account-avatar, .account-cover button, .password-field button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 .account-trigger { min-height: 44px; gap: 6px; color: var(--green); margin-inline: 8px; }
 .account-trigger:hover { text-decoration: underline; text-underline-offset: 3px; }
-.account-trigger span { background: var(--green); color: white; width: 34px; height: 34px; border-radius: 50%; }
+.account-avatar { background: var(--green); color: white; width: 34px; height: 34px; border-radius: 50%; }
+.account-label { display: grid; line-height: 17px; text-align: left; }
+.account-label small { color: var(--muted); font-size: 12px; font-weight: 500; }
 .account-trigger b { max-width: 110px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .account { padding: 0; width: 440px; max-width: calc(100% - 24px); max-height: calc(100dvh - 32px); overscroll-behavior: contain; }
 .account::backdrop { background: #0e251db3; backdrop-filter: blur(3px); }
@@ -29,13 +31,16 @@
 .google-button > div { line-height: normal; }
 .account-body[aria-busy=true] .google-button { pointer-events: none; opacity: .6; }
 @media (max-width: 767px) {
-  nav .join, .account-trigger b, .account-trigger span + b + svg { display: none; }
+  nav .join, .account-trigger b, .account-label + svg { display: none; }
   .account-trigger { margin: 0; gap: 3px; }
+  .account-avatar { width: 26px; height: 26px; }
+  .account-avatar + .account-label small { color: var(--green); font-weight: 700; }
   .account-body { padding: 20px; gap: 14px; }
   .account-cover { height: 78px; }
 }
 @media (max-width: 430px) {
   .account-trigger svg { display: none; }
+  .account-avatar { display: none; }
   .brand { font-size: 23px; }
 }
 @media (max-width: 360px) {
@@ -57,6 +62,7 @@
 }
 .profile-summary strong { font-size: 16px; }
 .profile-summary small { color: var(--green); font-size: 13px; }
+.profile-role { display: inline-block; padding: 1px 8px; margin-left: 8px; border-radius: 99px; background: var(--mint); font-weight: 700; }
 .profile-options button { width: 100%; min-height: 52px; font-weight: 600; }
 .profile-options button + button { border-top: 1px solid var(--line); }
 .profile-options svg { color: var(--green); }

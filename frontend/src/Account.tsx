@@ -1,18 +1,14 @@
 import { useEffect, useImperativeHandle, type Ref, useRef, useState, type FormEvent } from "react";
 import { ChevronDown, Eye, EyeOff, UserRound, X } from "lucide-react";
-import { api, postAuth } from "./api";
+import { api, label, postAuth } from "./api";
 import { GoogleButton } from "./GoogleButton";
-import { Profile, type User, type Session } from "./Profile";
+import { accountRole, Profile, type User, type Session } from "./Profile";
 import { newPasswordRules, passwordHint } from "./password";
 import "./account.css";
 
 type Mode = "login" | "register" | "account" | "deleted";
 
-export type Access = "admin" | "traveler" | "guest" | "error";
-
-function access(user: User | null): Access {
-  return user ? (user.is_admin ? "admin" : "traveler") : "guest";
-}
+export type Access = ReturnType<typeof accountRole> | "error";
 
 export function Account({ onAccess, onUser, login }: {
   onAccess?: (role: Access) => void;
@@ -20,17 +16,13 @@ export function Account({ onAccess, onUser, login }: {
   login: Ref<() => void>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [session, setSession] = useState<Session>({
-    user: null,
-    google_enabled: false,
-    google_origin: "",
-  });
+  const [session, setSession] = useState<Session>();
   const revision = useRef(0);
   const [mode, setMode] = useState<Mode | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [visible, setVisible] = useState(false);
-  const user = session.user;
+  const user = session?.user;
   const register = mode === "register";
   const title = register ? "Create an account" : "Sign in to TripSathi";
 
@@ -42,10 +34,11 @@ export function Account({ onAccess, onUser, login }: {
           if (revision.current !== sequence) return;
           setSession(data);
           onUser(data.user?.email ?? null);
-          onAccess?.(access(data.user));
+          onAccess?.(accountRole(data.user));
         })
         .catch(() => {
           if (revision.current !== sequence) return;
+          setSession(undefined);
           onUser(null);
           onAccess?.("error");
           setError("Can’t reach accounts right now. Please try again.");
@@ -60,9 +53,11 @@ export function Account({ onAccess, onUser, login }: {
       if (document.visibilityState === "visible") refresh();
     }
     document.addEventListener("visibilitychange", restore);
+    window.addEventListener("tripsathi:access-denied", refresh);
     return () => {
       revision.current++;
       document.removeEventListener("visibilitychange", restore);
+      window.removeEventListener("tripsathi:access-denied", refresh);
     };
   }, [onAccess, onUser]);
 
@@ -88,9 +83,13 @@ export function Account({ onAccess, onUser, login }: {
       if (path === "logout" || path === "delete") await postAuth(path, values);
       else next = await postAuth<User>(path, values);
       revision.current++;
-      setSession((previous) => ({ ...previous, user: next }));
+      setSession((previous) => ({
+        google_enabled: previous?.google_enabled ?? false,
+        google_origin: previous?.google_origin ?? "",
+        user: next,
+      }));
       onUser(next?.email ?? null);
-      onAccess?.(access(next));
+      onAccess?.(accountRole(next));
       if (path === "delete") show("deleted");
       else if (mode !== "account" || !next) show(null);
       return true;
@@ -117,7 +116,7 @@ export function Account({ onAccess, onUser, login }: {
     });
   }
 
-  const google = session.google_enabled && !user && (
+  const google = session?.google_enabled && !user && (
     <GoogleButton
       origin={session.google_origin}
       onCredential={(credential) => void authenticate("google", { credential })}
@@ -129,17 +128,24 @@ export function Account({ onAccess, onUser, login }: {
       {user ? (
         <button
           className="account-trigger"
-          aria-label={"Your account, " + user.name}
+          aria-label={`Your account, ${user.name}, ${label(accountRole(user))}`}
           onClick={() => show("account")}
         >
-          <span>{user.name.charAt(0).toUpperCase()}</span>
-          <b>{user.name.split(/\s/)[0]}</b>
+          <span className="account-avatar">{user.name.charAt(0).toUpperCase()}</span>
+          <span className="account-label">
+            <b>{user.name.split(/\s/)[0]}</b>
+            <small>{label(accountRole(user))}</small>
+          </span>
           <ChevronDown />
         </button>
       ) : (
         <>
-          <button className="account-trigger" onClick={() => show("login")}>
-            <UserRound /> Sign in
+          <button className="account-trigger" aria-label="Sign in" onClick={() => show("login")}>
+            <UserRound />
+            <span className="account-label">
+              Sign in
+              {session && <small>Guest</small>}
+            </span>
           </button>
           <button className="primary join" onClick={() => show("register")}>
             Register
@@ -163,7 +169,7 @@ export function Account({ onAccess, onUser, login }: {
               </button>
             </div>
             <div className="account-body" aria-busy={busy}>
-              {user ? (
+              {session && user ? (
                 <Profile
                   close={() => show(null)}
                   user={user}

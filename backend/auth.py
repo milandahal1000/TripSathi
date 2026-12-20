@@ -191,12 +191,14 @@ def is_admin(connection, account_id):
 
 
 def public(connection, account):
+    admin = is_admin(connection, account.id)
     return {
         "name": account.name,
         "email": account.email,
         "google": bool(account.google_sub),
         "has_password": bool(account.password_hash),
-        "is_admin": is_admin(connection, account.id),
+        "role": "admin" if admin else "traveler",
+        "is_admin": admin,
     }
 
 
@@ -226,6 +228,7 @@ def session(request: Request):
         user = public(connection, account) if account else None
     return {
         "user": user,
+        "role": user["role"] if user else "guest",
         "google_enabled": bool(GOOGLE_ID),
         "google_origin": GOOGLE_ORIGIN,
     }

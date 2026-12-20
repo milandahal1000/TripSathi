@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { SavedTrips } from "./SavedTrips";
 import { GoogleButton } from "./GoogleButton";
+import { label } from "./api";
 import { newPasswordRules, passwordHint } from "./password";
 
 export type User = {
@@ -18,8 +19,16 @@ export type User = {
   email: string;
   google: boolean;
   has_password: boolean;
+  role?: "admin" | "traveler";
   is_admin: boolean;
 };
+
+// The frontend can deploy before the API starts returning named roles.
+export function accountRole(user: User | null) {
+  if (!user) return "guest";
+  return user.role ?? (user.is_admin ? "admin" : "traveler");
+}
+
 export type Session = { user: User | null; google_enabled: boolean; google_origin: string };
 type View = "saved" | "account" | "profile" | "password" | "delete";
 
@@ -103,11 +112,12 @@ export function Profile({ close, user, session, busy, setError, submit }: Props)
             <span aria-hidden="true">{user.name.charAt(0).toUpperCase()}</span>
             <div>
               <strong>{user.name}</strong>
+              <small className="profile-role">{label(accountRole(user))}</small>
               <p>{user.email}</p>
               {user.google && <small>Google is connected.</small>}
             </div>
           </div>
-          {user.is_admin && !location.pathname.startsWith("/admin") && (
+          {accountRole(user) === "admin" && !location.pathname.startsWith("/admin") && (
             <a className="secondary" href="/admin" target="_blank" rel="noopener">
               <ShieldCheck /> Admin panel
             </a>

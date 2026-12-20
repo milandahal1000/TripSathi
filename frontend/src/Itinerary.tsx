@@ -9,6 +9,7 @@ import {
   ChevronDown,
   Footprints,
   Printer,
+  Trash2,
   Coffee,
   Utensils,
   MapPin,
@@ -261,6 +262,59 @@ type Props = {
   reset: () => void;
 };
 
+function AddedStops({
+  plan,
+  result,
+  pending,
+  revise,
+}: Pick<Props, "plan" | "result" | "pending" | "revise">) {
+  if (!plan.changes?.length) return null;
+  return (
+    <section className="added-stops panel" aria-label="Added stops">
+      <h2>Added stops</h2>
+      {plan.changes.map(({ place_id, day }) => {
+        const place = plan.nearby?.find((p) => p.id === place_id);
+        const stop = result.stops?.find((s) => s.place_id === place_id);
+        if (!place || !stop) return null;
+        const { without } = place;
+        return (
+          <div className="added-stop" key={place_id}>
+            <div>
+              <strong>
+                Day {day} · {place.name}
+              </strong>
+              {without && (
+                <p>
+                  Without this stop · {without.days} {without.days === 1 ? "day" : "days"} ·{" "}
+                  {without.summary.status === "incomplete" && "Known costs "}
+                  {amount(without.summary)}
+                </p>
+              )}
+              {stop.action === "replace" && <p>Removing it restores the original visit.</p>}
+              {without && without.days > result.days && (
+                <p className="risk">Keeping your other stops will require an extra day.</p>
+              )}
+            </div>
+            <button
+              className="secondary"
+              disabled={pending}
+              aria-label={"Remove " + place.name}
+              onClick={() =>
+                revise({
+                  days: without?.days ?? result.days - Number(stop.action === "extend"),
+                  stops: without?.stops ?? result.stops?.filter((s) => s.place_id !== place_id),
+                })
+              }
+            >
+              <Trash2 /> Remove
+            </button>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 function Savings({
   plan,
   result,
@@ -360,8 +414,6 @@ export function Itinerary({
 }: Props) {
   const estimate = plan.summary;
   const blocked = estimate.status === "unavailable";
-  const latest = plan.changes?.at(-1);
-  const lastStop = result.stops?.at(-1);
   return (
     <div className="wrap page itinerary">
       <div className="section-head">
@@ -411,27 +463,7 @@ export function Itinerary({
                 {error}
               </p>
             )}
-            {latest && lastStop && (
-              <div className="changed cost-row">
-                <span role="status">
-                  Day {latest.day} · Added {plan.nearby?.find((p) => p.id === latest.place_id)?.name}
-                  {lastStop.action === "extend" && " with an extra day"}
-                  {lastStop.action === "replace" && " in place of the original visit"}.
-                </span>
-                <button
-                  className="link"
-                  disabled={pending}
-                  onClick={() =>
-                    revise({
-                      stops: result.stops?.slice(0, -1),
-                      days: result.days - (lastStop.action === "extend" ? 1 : 0),
-                    })
-                  }
-                >
-                  Undo last stop
-                </button>
-              </div>
-            )}
+            <AddedStops plan={plan} result={result} pending={pending} revise={revise} />
             <Savings
               plan={plan}
               result={result}

@@ -128,8 +128,8 @@ def preview(trip, options, current, place):
     return row
 
 
-def revised_plan(trip, options, places):
-    # Replay the exact choices the planner could offer. Posted times and totals are never inputs.
+def replay(trip, options, places, *, omit=None):
+    # Start from the original length, including when the removed outing added a day.
     original = trip.days - sum(s.action == "extend" for s in trip.stops)
     if original < 1:
         raise HTTPException(
@@ -138,6 +138,8 @@ def revised_plan(trip, options, places):
     request = trip.model_copy(update={"days": original, "stops": []})
     plan = calculate(request, options)
     for stop in trip.stops:
+        if stop.place_id == omit:
+            continue
         place = next((p for p in places if p["id"] == stop.place_id), None)
         choices = (
             preview(request, options, plan, place)["choices"]
@@ -145,6 +147,28 @@ def revised_plan(trip, options, places):
             else []
         )
         choice = next((c for c in choices if c["edit"] == stop.model_dump()), None)
+        if not choice and omit:
+            # Removing a replacement can restore a visit that was added back later.
+            if any(
+                line["id"] == PRODUCTS[stop.place_id]
+                for category in plan["charges"]
+                for line in category["lines"]
+            ):
+                continue
+            # Reuse a newly free slot or keep an extra day for a dependent visit.
+            # Never replace another activity or change a ticket automatically.
+            choice = next(
+                (
+                    c
+                    for c in choices
+                    if c["edit"]["action"] != "replace"
+                    and c["edit"]["ticket_id"] == stop.ticket_id
+                ),
+                None,
+            )
+            if not choice:
+                return None
+            stop = StopEdit(**choice["edit"])
         if not choice:
             raise HTTPException(
                 422, "This change no longer fits. Review the route and nearby stops."
@@ -153,9 +177,27 @@ def revised_plan(trip, options, places):
             update={"days": choice["days"], "stops": [*request.stops, stop]}
         )
         plan = calculate(request, options)
+    return request, plan
+
+
+def revised_plan(trip, options, places):
+    # Only preview removals after validating the exact edits the traveler submitted.
+    _, plan = replay(trip, options, places)
     if plan["days"]:
         plan["nearby"] = [preview(trip, options, plan, p) for p in places]
         plan["nearby"].sort(key=lambda p: (not p["choices"], p["id"] != "N02"))
+        added = {s.place_id for s in trip.stops}
+        for place in plan["nearby"]:
+            if place["id"] not in added:
+                continue
+            remaining = replay(trip, options, places, omit=place["id"])
+            if remaining:
+                request, revised = remaining
+                place["without"] = {
+                    "days": request.days,
+                    "stops": [s.model_dump() for s in request.stops],
+                    "summary": revised["summary"],
+                }
     return plan
 
 

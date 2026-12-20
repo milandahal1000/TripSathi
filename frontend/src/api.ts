@@ -217,6 +217,7 @@ export type Nearby = {
   reason?: string;
   tickets: { id: string; name: string; price: number | null }[];
   choices: Choice[];
+  without?: { days: number; stops: StopEdit[]; summary: Estimate };
 };
 
 export type Alternative = {

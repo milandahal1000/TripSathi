@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import {
+  Bookmark,
   CheckCircle2,
   ChevronRight,
   KeyRound,
@@ -31,6 +32,7 @@ export type Session = { user: User | null; google_enabled: boolean; google_origi
 type View = "account" | "profile" | "password" | "delete";
 
 type Props = {
+  close: () => void;
   user: User;
   session: Session;
   busy: boolean;
@@ -38,7 +40,7 @@ type Props = {
   submit: (path: string, values?: object) => Promise<boolean>;
 };
 
-export function Profile({ user, session, busy, setError, submit }: Props) {
+export function Profile({ close, user, session, busy, setError, submit }: Props) {
   const [view, setView] = useState<View>("account");
   const [email, setEmail] = useState(user.email);
   const [credential, setCredential] = useState("");
@@ -117,6 +119,15 @@ export function Profile({ user, session, busy, setError, submit }: Props) {
             </a>
           )}
           <div className="profile-options">
+            <button
+              disabled={busy}
+              onClick={() => {
+                close();
+                location.href = "/#saved";
+              }}
+            >
+              <Bookmark /> Saved trips <ChevronRight />
+            </button>
             <button disabled={busy} onClick={() => open("profile")}>
               <UserRoundPen /> Edit profile <ChevronRight />
             </button>
@@ -178,7 +189,7 @@ export function Profile({ user, session, busy, setError, submit }: Props) {
             <div className="delete-warning">
               <p>
                 Delete the TripSathi account for <strong>{user.email}</strong> and sign out on every
-                device? This can’t be undone.
+                device? Your saved trips will also be deleted. This can’t be undone.
               </p>
               {user.google && <p>Your Google account will stay active.</p>}
             </div>

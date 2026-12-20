@@ -88,12 +88,20 @@ Render's `PUBLIC_ORIGIN` in sync with the production URLs. Check the
 
 ## Traveler accounts
 
-You can plan as a guest. Signing in leaves your current trip on screen. Plans still live in the current tab and clear on refresh.
+You can plan as a guest. Signing in leaves your current trip on screen. Choose **Save plan** to keep an itinerary across visits.
 
 1. Open [TripSathi](http://localhost:5173/) and choose **Register**. On a phone, choose **Sign in → Create an account**.
 2. Enter your name, email and a password of 8–128 characters with at least one uppercase letter, one lowercase letter, one number and one special character. Spaces do not count as special characters. Confirm the password and select **Create account**. You are signed in immediately.
 3. Use the name or initial in the header to check your email or **Sign out**. Choose **Sign in** to return with the same email and password.
 4. With Google enabled, choose **Continue with Google** from either form. Your first successful Google sign-in creates an account. If you already registered that email with a password, sign in with your password first. Open your account and choose **Continue with Google** using the same email to connect it.
+
+### Saved trips
+
+1. Generate an itinerary and select **Save plan**. If prompted, sign in or register to finish saving it.
+2. Open [Saved trips](https://tripsathi-woad.vercel.app/#saved) from the header bookmark or **Your account → Saved trips**. Select **View trip** to reopen the day-by-day schedule and cost breakdown or print a PDF.
+3. Use **Remove** and confirm to delete one saved plan. Deleting an account also removes its saved trips.
+
+Only the owner can open a saved trip. The saved schedule and estimates stay as they were when saved. Check prices before traveling. Saving the same plan twice keeps one copy. A revised plan can be saved separately. The private preference note is excluded.
 
 ### Manage your profile
 
@@ -118,7 +126,7 @@ Use the **web client ID** only. This popup flow needs no Google client secret or
 
 ### Upgrade an existing checkout
 
-With PostgreSQL running, install the additional dependencies and apply migrations through `0005` before restarting FastAPI. New checkouts already do this in [Quick start](#quick-start).
+With PostgreSQL running, install the additional dependencies and apply migrations through `0006` before restarting FastAPI. New checkouts already do this in [Quick start](#quick-start).
 
 ```sh
 cd backend
@@ -140,7 +148,7 @@ Open [the hosted admin panel](https://tripsathi-woad.vercel.app/admin) or
 | Role | Access |
 | --- | --- |
 | Guest | Browse destinations, plan a trip and export a PDF. Sign in or register for an account. |
-| Traveler | All guest planning tools plus management of your own profile and sign-in methods. |
+| Traveler | All guest planning tools plus private saved trips, profile settings and sign-in methods. |
 | Admin | All traveler tools plus catalog and price editing, user lookup and traveler session revocation. |
 
 Email and Google registration both create travelers. The API determines the
@@ -253,7 +261,7 @@ curl --fail --show-error http://localhost:5173/api/itineraries \
 
 The response contains `plan.days`, `plan.charges` and `plan.summary`. Each step shows when to set off in Nepal time. A visit can include `leave_at` for the walk there and `back_at` for the walk back. Its `start` and `end` refer to time at the site. Timed tours show the departure time, while flexible visits show how long to spend there.
 
-The daily amounts and the category breakdown are two views of the same costs. **Print or save PDF** uses the browser's print dialog. Refreshing clears the plan.
+The daily amounts and the category breakdown are two views of the same costs. **Print or save PDF** uses the browser's print dialog. Refreshing clears an unsaved plan. Use **Save plan** before leaving the page.
 
 | Kathmandu round trip | What the seeded catalog supports |
 | --- | --- |

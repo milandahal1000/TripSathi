@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import {
   BedDouble,
+  Bookmark,
+  BookmarkCheck,
   Route,
   MapPinPlus,
   CalendarDays,
@@ -13,6 +15,8 @@ import {
 } from "lucide-react";
 import {
   label,
+  postAuth,
+  useCatalog,
   type Alternative,
   type TripChanges,
   type Amount,
@@ -22,6 +26,7 @@ import {
   type Stop,
   type Trip,
 } from "./api";
+import { TripAccount } from "./TripAccount";
 import { Source } from "./Destinations";
 import "./itinerary.css";
 
@@ -97,7 +102,7 @@ function Breakdown({
   changeEntry,
   pending,
   error,
-}: Pick<Props, "plan" | "result" | "changeEntry" | "pending" | "error">) {
+}: Pick<Props, "plan" | "result"> & Partial<Pick<Props, "changeEntry" | "pending" | "error">>) {
   const estimate = plan.summary;
   const partial = estimate.status === "incomplete";
   const [expanded, setExpanded] = useState(false);
@@ -132,7 +137,7 @@ function Breakdown({
         <p>
           Open each item to see prices for {result.party_size} {group ? "travelers" : "traveler"}.
         </p>
-        {plan.entry_options.length > 0 && (
+        {changeEntry && plan.entry_options.length > 0 && (
           <label className="admission">
             Entry fee for your group
             <select
@@ -322,9 +327,7 @@ function Savings({
                     <strong>{place.name}</strong>
                     <p>{amount(place.summary)}</p>
                     <small>
-                      {place.shared.length
-                        ? place.shared.map(label).join(" · ")
-                        : "No shared interests"}
+                      {place.shared.length ? place.shared.map(label).join(" · ") : "No shared interests"}
                     </small>
                   </div>
                   <button className="secondary" disabled={pending} onClick={() => alternative(place)}>
@@ -375,8 +378,11 @@ export function Itinerary({
           </h1>
         </div>
         <div className="actions">
+          {!blocked && result.version && (
+            <SaveTrip key={result.version} result={result} trip={trip} pending={pending} />
+          )}
           {Boolean(plan.nearby?.length) && (
-            <a className="primary" href="#nearby">
+            <a className="secondary" href="#nearby">
               <MapPinPlus /> Nearby stops
             </a>
           )}
@@ -433,26 +439,7 @@ export function Itinerary({
               revise={revise}
               alternative={alternative}
             />
-            {plan.days.map((day) => (
-              <article key={day.day} className="panel day">
-                <div className="day-head">
-                  <span className="rank">Day {day.day}</span>
-                  <h2>{day.title}</h2>
-                  {day.low !== null && (
-                    <small>
-                      {day.incomplete ? "Known costs " : "Est. "}
-                      {amount(day)}
-                    </small>
-                  )}
-                </div>
-                <ol className="steps">
-                  {day.events.map((event) => (
-                    <Step key={event.start} event={event} />
-                  ))}
-                </ol>
-              </article>
-            ))}
-            <p>Times are approximate. Check departure times and opening hours before you go.</p>
+            <Schedule plan={plan} />
             {plan.can_switch && (
               <div className="transport-choice">
                 <button className="secondary" disabled={pending} onClick={switchTransport}>
@@ -462,11 +449,7 @@ export function Itinerary({
               </div>
             )}
             {result.early_buses && (
-              <button
-                className="link"
-                disabled={pending}
-                onClick={() => revise({ early_buses: false })}
-              >
+              <button className="link" disabled={pending} onClick={() => revise({ early_buses: false })}>
                 Use the original buses
               </button>
             )}
@@ -507,6 +490,162 @@ export function Itinerary({
           </a>
         </div>
       </section>
+    </div>
+  );
+}
+
+function Schedule({ plan }: { plan: Plan }) {
+  return (
+    <>
+      {plan.days.map((day) => (
+        <article key={day.day} className="panel day">
+          <div className="day-head">
+            <span className="rank">Day {day.day}</span>
+            <h2>{day.title}</h2>
+            {day.low !== null && (
+              <small>
+                {day.incomplete ? "Known costs " : "Est. "}
+                {amount(day)}
+              </small>
+            )}
+          </div>
+          <ol className="steps">
+            {day.events.map((event) => (
+              <Step key={event.start} event={event} />
+            ))}
+          </ol>
+        </article>
+      ))}
+      <p>Times are approximate. Check departure times and opening hours before you go.</p>
+    </>
+  );
+}
+
+function SaveTrip({ result, trip, pending }: Pick<Props, "result" | "trip" | "pending">) {
+  const { email, signIn, saved, markSaved } = useContext(TripAccount);
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState("");
+  const key = email + "/" + result.version;
+
+  async function save(owner: string) {
+    setSaving(true);
+    setFailure("");
+    try {
+      await postAuth("trips/" + result.version, {
+        origin: result.origin,
+        days: result.days,
+        party_size: result.party_size,
+        budget_npr: result.budget_npr,
+        interests: trip.interests,
+        destination_id: result.destination_id,
+        entry_id: result.entry_id,
+        outbound: result.outbound,
+        early_buses: result.early_buses,
+        stops: result.stops,
+      });
+      markSaved(owner + "/" + result.version);
+    } catch (e) {
+      setFailure((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return saved === key ? (
+    <span role="status" className="trip-saved">
+      <BookmarkCheck /> Saved{" "}
+      <a href="#saved" className="link">
+        View saved trips
+      </a>
+    </span>
+  ) : (
+    <>
+      <button
+        className="primary"
+        disabled={pending || saving || email === undefined}
+        onClick={() => (email ? save(email) : signIn(save))}
+      >
+        <Bookmark /> {saving ? "Saving…" : "Save plan"}
+      </button>
+      {failure && (
+        <p className="risk" role="alert">
+          {failure}
+        </p>
+      )}
+    </>
+  );
+}
+
+export function SavedItinerary({ version }: { version: string }) {
+  const { email, signIn } = useContext(TripAccount);
+  if (!/^[a-f0-9]{64}$/.test(version)) return <p className="wrap page">Invalid saved trip link.</p>;
+  if (email === undefined)
+    return (
+      <p className="wrap page" role="status">
+        Checking your account…
+      </p>
+    );
+  if (!email)
+    return (
+      <div className="wrap page">
+        <button className="primary" onClick={() => signIn()}>
+          Sign in to view your saved trip
+        </button>
+      </div>
+    );
+  return <TripSnapshot key={email + version} version={version} />;
+}
+
+function TripSnapshot({ version }: { version: string }) {
+  const { data, error, retry } = useCatalog<Result & { saved_at: string; plan: Plan }>(
+    "auth/trips/" + version,
+  );
+  if (error)
+    return (
+      <div className="wrap page">
+        <p role="alert">{error}</p>
+        <div className="actions">
+          <button className="link" onClick={retry}>
+            Try again
+          </button>
+          <a className="link" href="#saved">
+            Back to saved trips
+          </a>
+        </div>
+      </div>
+    );
+  if (!data)
+    return (
+      <p className="wrap page" role="status">
+        Loading saved trip…
+      </p>
+    );
+  return (
+    <div className="wrap page itinerary">
+      <div className="section-head">
+        <div>
+          <div className="meta">
+            <span className="eyebrow">
+              <BookmarkCheck /> Saved {new Date(data.saved_at).toLocaleDateString()}
+            </span>
+            {data.days} {data.days === 1 ? "day" : "days"} · {data.party_size}{" "}
+            {data.party_size === 1 ? "traveler" : "travelers"}
+          </div>
+          <h1>
+            {data.origin} to {data.destination?.split(" · ")[0]} itinerary
+          </h1>
+          <p>Prices and times reflect the day you saved this trip. Check them before traveling.</p>
+        </div>
+        <a className="secondary" href="#saved">
+          <Bookmark /> Back to saved trips
+        </a>
+      </div>
+      <div className="plan-grid">
+        <Breakdown plan={data.plan} result={data} />
+        <section className="timeline" aria-label="Day-by-day itinerary">
+          <Schedule plan={data.plan} />
+        </section>
+      </div>
     </div>
   );
 }

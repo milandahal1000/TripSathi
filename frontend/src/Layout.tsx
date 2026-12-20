@@ -1,9 +1,10 @@
-import { useRef, type ReactNode } from "react";
-import { Mountain, X } from "lucide-react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import { Bookmark, Mountain, X } from "lucide-react";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/instrument-serif/latin-400.css";
 import "./style.css";
 import { Account, type Access } from "./Account";
+import { TripAccount, type SignIn } from "./TripAccount";
 
 export function Layout({
   planning,
@@ -14,9 +15,17 @@ export function Layout({
   children: ReactNode;
   onAccess?: (role: Access) => void;
 }) {
+  const viewingSaved = location.hash.startsWith("#saved");
+  const [email, setEmail] = useState<string | null>();
+  const [saved, markSaved] = useState<string>();
+  const onUser = useCallback((next: string | null) => {
+    if (!next) markSaved(undefined);
+    setEmail(next);
+  }, []);
+  const login = useRef<SignIn>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   return (
-    <>
+    <TripAccount value={{ email, signIn: (after) => login.current?.(after), saved, markSaved }}>
       <header>
         <div className="wrap bar">
           <a className="brand" href="/#home">
@@ -26,13 +35,26 @@ export function Layout({
             TripSathi
           </a>
           <nav aria-label="Primary navigation">
-            <a href="/#destinations" aria-current={planning === false ? "page" : undefined}>
+            <a
+              href="/#destinations"
+              aria-current={planning === false && !viewingSaved ? "page" : undefined}
+            >
               Explore
             </a>
             <a href="/#plan" aria-current={planning ? "page" : undefined}>
               Plan a Trip
             </a>
-            <Account onAccess={onAccess} />
+            {email && (
+              <a
+                className="saved-nav"
+                href="/#saved"
+                aria-label="Saved trips"
+                aria-current={viewingSaved ? "page" : undefined}
+              >
+                <Bookmark /> <span>Saved trips</span>
+              </a>
+            )}
+            <Account onAccess={onAccess} onUser={onUser} login={login} />
           </nav>
         </div>
       </header>
@@ -66,11 +88,11 @@ export function Layout({
             or choose a destination directly.
           </li>
           <li>
-            Review your daily schedule and group estimate. Print a copy or save a PDF. Confirm times and
-            costs before traveling.
+            Review your schedule and costs. Choose Save plan to keep the itinerary in Saved trips, or
+            print a PDF. Confirm times and costs before traveling.
           </li>
         </ol>
       </dialog>
-    </>
+    </TripAccount>
   );
 }

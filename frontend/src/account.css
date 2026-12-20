@@ -80,3 +80,14 @@
 .profile-actions .destructive { background: #982f22; border-color: #982f22; }
 .profile-actions .destructive:hover { background: #722217; }
 .profile-actions .primary:disabled { cursor: not-allowed; }
+nav .saved-nav { display: flex; align-items: center; gap: 6px; }
+@media (max-width: 900px) {
+  nav .saved-nav { padding-inline: 8px; min-height: 44px; }
+  .saved-nav span { display: none; }
+}
+@media (max-width: 420px) {
+  header:has(.saved-nav) .brand span { display: none; }
+}
+@media (max-width: 350px) {
+  nav:has(.saved-nav) a { padding-inline: 3px; }
+}

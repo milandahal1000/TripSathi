@@ -1,18 +1,28 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useImperativeHandle, type Ref, useRef, useState, type FormEvent } from "react";
 import { ChevronDown, Eye, EyeOff, UserRound, X } from "lucide-react";
 import { api, label, postAuth } from "./api";
 import { GoogleButton } from "./GoogleButton";
 import { accountRole, Profile, type User, type Session } from "./Profile";
 import { newPasswordRules, passwordHint } from "./password";
+import type { AfterLogin, SignIn } from "./TripAccount";
 import "./account.css";
 
 type Mode = "login" | "register" | "account" | "deleted";
 
 export type Access = ReturnType<typeof accountRole> | "error";
 
-export function Account({ onAccess }: { onAccess?: (role: Access) => void }) {
+export function Account({
+  onAccess,
+  onUser,
+  login,
+}: {
+  onAccess?: (role: Access) => void;
+  onUser: (email: string | null) => void;
+  login: Ref<SignIn>;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [session, setSession] = useState<Session>();
+  const [afterLogin, setAfterLogin] = useState<AfterLogin>();
   const revision = useRef(0);
   const [mode, setMode] = useState<Mode | null>(null);
   const [busy, setBusy] = useState(false);
@@ -29,11 +39,13 @@ export function Account({ onAccess }: { onAccess?: (role: Access) => void }) {
         .then((data) => {
           if (revision.current !== sequence) return;
           setSession(data);
+          onUser(data.user?.email ?? null);
           onAccess?.(accountRole(data.user));
         })
         .catch(() => {
           if (revision.current !== sequence) return;
           setSession(undefined);
+          onUser(null);
           onAccess?.("error");
           setError("Can’t reach accounts right now. Please try again.");
         });
@@ -53,13 +65,19 @@ export function Account({ onAccess }: { onAccess?: (role: Access) => void }) {
       document.removeEventListener("visibilitychange", restore);
       window.removeEventListener("tripsathi:access-denied", refresh);
     };
-  }, [onAccess]);
+  }, [onAccess, onUser]);
 
   function show(next: Mode | null) {
     setError("");
     setVisible(false);
+    if (!next) setAfterLogin(undefined);
     setMode(next);
   }
+
+  useImperativeHandle(login, () => (after) => {
+    setAfterLogin(() => after);
+    show("login");
+  });
 
   useEffect(() => {
     if (mode) dialog.current?.showModal();
@@ -80,7 +98,9 @@ export function Account({ onAccess }: { onAccess?: (role: Access) => void }) {
         google_origin: previous?.google_origin ?? "",
         user: next,
       }));
+      onUser(next?.email ?? null);
       onAccess?.(accountRole(next));
+      if (next && (mode === "login" || mode === "register")) afterLogin?.(next.email);
       if (path === "delete") show("deleted");
       else if (mode !== "account" || !next) show(null);
       return true;
@@ -162,6 +182,7 @@ export function Account({ onAccess }: { onAccess?: (role: Access) => void }) {
             <div className="account-body" aria-busy={busy}>
               {session && user ? (
                 <Profile
+                  close={() => show(null)}
                   user={user}
                   session={session}
                   busy={busy}
@@ -181,6 +202,9 @@ export function Account({ onAccess }: { onAccess?: (role: Access) => void }) {
               ) : (
                 <>
                   <h2 id="account-title">{title}</h2>
+                  {afterLogin && (
+                    <p className="account-identity">Your plan will be saved after sign-in.</p>
+                  )}
                   {google && (
                     <>
                       {google}

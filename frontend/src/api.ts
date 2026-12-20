@@ -58,6 +58,8 @@ export type Trip = {
 };
 
 export type Result = {
+  version?: string;
+  outbound?: "default" | "private_car";
   origin: string;
   days: number;
   party_size: number;
@@ -83,7 +85,10 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   }).catch(() => null);
   const data = await response?.json().catch(() => null);
-  if (path.startsWith("auth/admin/") && (response?.status === 401 || response?.status === 403)) {
+  if (
+    (path.startsWith("auth/admin/") && (response?.status === 401 || response?.status === 403)) ||
+    (path.startsWith("auth/trips") && response?.status === 401)
+  ) {
     window.dispatchEvent(new Event("tripsathi:access-denied"));
   }
   if (!response?.ok || !data) {

@@ -12,6 +12,7 @@ from sqlalchemy import (
     Uuid,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 
 metadata = MetaData()
 accounts = Table(
@@ -43,5 +44,18 @@ administrators = Table(
     metadata,
     Column(
         "account_id", ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True
+    ),
+)
+
+saved_trips = Table(
+    "saved_trips",
+    metadata,
+    Column(
+        "account_id", ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True
+    ),
+    Column("version", String(64), primary_key=True),
+    Column("itinerary", JSONB, nullable=False),
+    Column(
+        "saved_at", DateTime(timezone=True), nullable=False, server_default=func.now()
     ),
 )

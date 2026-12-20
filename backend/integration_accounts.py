@@ -424,3 +424,100 @@ def test_existing_password_still_works_for_login_and_change(client, store, trave
         "/api/auth/password",
         json={"current_password": old_password, "new_password": traveler["password"]},
     ).is_success
+
+
+def test_saved_trip_is_private_and_survives_sign_out(client, traveler, store):
+    from accounts import saved_trips
+
+    url = "/api/auth/trips"
+    trip = {
+        "origin": "Kathmandu",
+        "days": 3,
+        "party_size": 4,
+        "budget_npr": 60000,
+        "interests": ["wildlife"],
+        "preferences": "private text",
+        "destination_id": "D02",
+        "outbound": "private_car",
+    }
+    result = client.post("/api/itineraries", json=trip).json()
+    path = url + "/" + result["version"]
+    assert client.get(url).status_code == 401
+    assert client.post(path, json=trip).status_code == 401
+    assert client.get(path).status_code == 401
+    assert client.delete(path).status_code == 401
+    assert client.post("/api/auth/register", json=traveler).status_code == 201
+    owner_id = store.scalar(
+        select(accounts.c.id).where(accounts.c.email == traveler["email"])
+    )
+    assert client.get(url).json() == []
+    assert client.post(path, json={**trip, "plan": result["plan"]}).status_code == 422
+    assert client.post(path, json={**trip, "budget_npr": 5}).status_code == 409
+    assert client.post(path, json={**trip, "destination_id": "D10"}).status_code == 422
+    assert (
+        client.post(
+            path, json=trip, headers={"Origin": "https://other.example"}
+        ).status_code
+        == 403
+    )
+    for _ in range(2):
+        assert client.post(path, json=trip).status_code == 200
+    assert client.post("/api/auth/logout").is_success
+    other = {**traveler, "email": f"{uuid4()}@example.com"}
+    assert client.post("/api/auth/register", json=other).status_code == 201
+    assert client.get(url).json() == []
+    assert client.get(path).status_code == client.delete(path).status_code == 404
+    assert client.post("/api/auth/logout").is_success
+    login = {k: traveler[k] for k in ("email", "password")}
+    assert client.post("/api/auth/login", json=login).is_success
+    listing = client.get(url)
+    assert listing.headers["cache-control"] == "no-store"
+    assert [t["version"] for t in listing.json()] == [result["version"]]
+    detail = client.get(path)
+    assert "private text" not in detail.text
+    assert detail.headers["cache-control"] == "no-store"
+    for field in ("days", "charges", "summary", "car"):
+        assert detail.json()["plan"][field] == result["plan"][field]
+    assert client.delete(path).is_success
+    assert client.get(url).json() == []
+    assert client.post(path, json=trip).is_success
+    assert client.post(
+        "/api/auth/delete",
+        json={"confirm": "delete", "current_password": traveler["password"]},
+    ).is_success
+    assert not store.scalar(
+        select(saved_trips.c.version).where(saved_trips.c.account_id == owner_id)
+    )
+
+
+def test_saved_versions_keep_original_catalog_details(client, traveler, store):
+    from catalog import destinations
+
+    trip = {
+        "origin": "Kathmandu",
+        "days": 3,
+        "party_size": 2,
+        "budget_npr": 60000,
+        "interests": ["nature"],
+        "destination_id": "D02",
+    }
+    assert client.post("/api/auth/register", json=traveler).is_success
+    url = "/api/auth/trips"
+    original = client.post("/api/itineraries", json=trip).json()
+    path = url + "/" + original["version"]
+    assert client.post(path, json=trip).is_success
+    revised = {**trip, "early_buses": True}
+    version = client.post("/api/itineraries", json=revised).json()["version"]
+    assert client.post(url + "/" + version, json=revised).is_success
+    listing = client.get(url).json()
+    assert len(listing) == 2
+    assert all(row["destination_id"] == "D02" for row in listing)
+    store.execute(
+        destinations.update()
+        .where(destinations.c.id == "D02")
+        .values(name="Updated destination")
+    )
+    assert client.post(path, json=trip).status_code == 409
+    assert client.get(path).json()["destination"] == original["destination"]
+    assert client.delete(path).is_success
+    assert client.get(url + "/" + version).is_success

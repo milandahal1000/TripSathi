@@ -103,3 +103,6 @@
   .marker { display: none; }
   .event p { margin-top: 0; }
 }
+.trip-saved { display: inline-flex; align-items: center; gap: 6px; color: var(--green); }
+.itinerary .section-head .actions { gap: 10px; }
+.itinerary .section-head .actions > :is(a,button) { padding-inline: 16px; }

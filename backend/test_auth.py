@@ -65,6 +65,16 @@ def test_requires_same_origin_requests(path):
     )
 
 
+def test_frontend_proxy_keeps_origin_check_and_secure_cookies(monkeypatch):
+    monkeypatch.setattr(auth, "PUBLIC_ORIGIN", "https://planner.example")
+    monkeypatch.setattr(auth, "GOOGLE_ID", "example")
+    route = "/api/auth/google/start"
+    response = client.post(route, headers={"Origin": "https://planner.example"})
+    assert response.status_code == 200
+    assert "Secure" in response.headers["set-cookie"]
+    assert client.post(route, headers={"Origin": "http://testserver"}).status_code == 403
+
+
 def test_throttle_does_not_block_session_check():
     for _ in range(15):
         assert client.post("/api/auth/login", json={}).status_code == 422

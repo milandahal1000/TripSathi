@@ -71,26 +71,20 @@ If the default ports are busy, use `--port 8001` in the Uvicorn command and repl
 
 To stop the app, press Ctrl+C in both terminals and run `docker compose down` at the repository root. This keeps the database volume. PostgreSQL reads the initial passwords only when it creates the database. Editing `.env` alone won't rotate existing passwords.
 
-## Hosted API
+## Hosted releases
 
-Use a separate PostgreSQL database for the hosted app. Create a login role named
-`tripsathi` without elevated privileges before running the migrations. They grant
-the permissions this role needs. From `backend/`, supply the direct owner URL as
-`MIGRATION_DATABASE_URL` in a private shell and run `alembic upgrade head` followed
-by `python seed.py`. This loads the checked-in catalog without copying local accounts.
+Merges to `main` deploy the React app from `frontend/` on Vercel and API changes
+from `backend/` on Render. The services deploy independently. Keep the frontend
+compatible with the live API until the new backend is healthy.
 
-Run the web service from `backend/` with Python 3.12. Build with
-`pip install -r requirements.txt && python minilm.py` and start with
-`uvicorn main:app --host 0.0.0.0 --port "$PORT"`. Give it the pooled `DATABASE_URL`
-for the limited `tripsathi` login and set `PUBLIC_ORIGIN` to the exact HTTPS frontend
-origin. Keep the owner URL off the service. Proxy `/api/*` through the frontend
-so browser sessions stay on the same origin. Verify `/api/health` through that proxy.
-Local Docker still uses the two password settings when both URLs are absent.
+**Before merging a database change**, follow the [migration and release steps](backend/migrations/README.md).
+Render checks the Neon revision during the build. A mismatch stops the release
+and leaves the previous API running. The build never upgrades or seeds the database.
 
-Deploy `frontend/` as the Vercel project root. Its `vercel.json` sends API calls
-to Render and serves the React app at `/admin` and `/status`. If the backend
-hostname changes, update the proxy destination before deploying. If the public
-frontend origin changes, update `PUBLIC_ORIGIN` on Render too.
+Vercel runs `npm run build`, proxies `/api/*` to Render and serves the React app at
+`/admin` and `/status`. Keep the proxy destination in `frontend/vercel.json` and
+Render's `PUBLIC_ORIGIN` in sync with the production URLs. Check the
+[public health endpoint](https://tripsathi-woad.vercel.app/api/health) after release.
 
 ## Traveler accounts
 

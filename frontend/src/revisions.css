@@ -24,7 +24,13 @@
 .current .budget-badge { display: inline-flex; }
 .confirm { background: var(--sand); }
 .confirm .actions { margin-top: 18px; justify-content: end; }
-.changed { padding: 12px 16px; background: var(--mint); color: var(--green); border-radius: 12px; font-size: 14px; }
+.added-stops { padding: 16px 20px; background: var(--mint); border-color: #c6dbce; }
+.added-stop { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; }
+.added-stop + .added-stop { border-top: 1px solid #c6dbce; padding-top: 12px; }
+.added-stop > div { flex: 1 1 220px; overflow-wrap: anywhere; }
+.added-stop p { margin-top: 3px; font-size: 14px; }
+.added-stop .secondary { color: #922c20; background: white; border-color: #d8b8b1; padding-inline: 14px; }
+.added-stop .secondary:hover { background: #fff1ed; border-color: #922c20; }
 .savings { border-color: #d49c59; }
 .savings h3, .savings .cost-row, .savings .primary { margin-top: 14px; }
 .savings p { margin-top: 6px; font-size: 14px; }
@@ -50,5 +56,5 @@
   .confirm button { padding-inline: 16px; }
 }
 @media print {
-  .savings, .changed { display: none; }
+  .savings, .added-stops { display: none; }
 }

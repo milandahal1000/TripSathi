@@ -225,6 +225,12 @@ def test_apply_server_revision():
         assert response.status_code == 200
         assert "private text" not in response.text
         assert response.json()["plan"]["summary"] == choice["summary"]
+        added = next(p for p in response.json()["plan"]["nearby"] if p["id"] == "N02")
+        assert added["without"] == {
+            "days": trip["days"],
+            "stops": [],
+            "summary": current["summary"],
+        }
     change = {"place_id": "N02", "action": "replace", "ticket_id": "A01"}
     for edit in [
         {"stops": [{**change, "price": 0}]},

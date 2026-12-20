@@ -326,6 +326,42 @@ def test_multiple_outings_and_packed_lunch(options, nearby):
 
 
 @pytest.mark.parametrize(
+    "ref,days,edits,remove,remaining,expected_days",
+    [
+        # The museum occupied the only free day. Move the safari into that slot.
+        ("D02", 5, [("N05", "fit"), ("N08", "extend")], "N05", [("N08", "fit")], 4),
+        # The museum still needs the day that was added for the safari.
+        ("D02", 3, [("N08", "extend"), ("N05", "fit")], "N08", [("N05", "extend")], 3),
+        # Restoring the original temple visit also removes the redundant extension.
+        ("D01", 4, [("N02", "replace"), ("N03", "extend")], "N02", [], 3),
+        ("D02", 4, [("N05", "fit"), ("N08", "extend")], "N08", [("N05", "fit")], 3),
+    ],
+)
+def test_remove_any_stop_rebuilds_schedule_and_costs(
+    options, nearby, ref, days, edits, remove, remaining, expected_days
+):
+    def build(length, changes):
+        return revision(
+            options,
+            nearby,
+            ref,
+            days=length,
+            stops=[{"place_id": place, "action": action} for place, action in changes],
+        )
+
+    before = build(days, edits)
+    without = stop(before, remove)["without"]
+    assert without["days"] == expected_days
+    actual = revision(
+        options, nearby, ref, days=without["days"], stops=without["stops"]
+    )
+    expected = build(expected_days, remaining)
+    assert actual["days"] == expected["days"]
+    assert actual["charges"] == expected["charges"]
+    assert actual["summary"] == without["summary"] == expected["summary"]
+
+
+@pytest.mark.parametrize(
     "days,budget,saving,shortfall,alternatives",
     [
         (3, 56536, 2400, 0, []),

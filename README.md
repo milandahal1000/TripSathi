@@ -291,7 +291,7 @@ Restart both servers after updating an existing Phase 4 checkout. The database, 
 1. Choose **Charikot** from the home page. Start in Kathmandu with **3 days**, **4 travelers**, **Hiking** and **NPR 50,000**. Build the itinerary. Day 2 includes Dolakha Bhimsen Temple.
 2. Open **Nearby stops** and select **Kalinchowk Bhagwati Temple**. For the demo, assume all four people qualify for **Regular** return cable car tickets. Leave the ticket category unconfirmed for a mixed group.
 3. Compare the two previews. **Replace an activity** uses day 2 and keeps the day 3 return. **Add a day** keeps the original temple visit, adds Kalinchowk on day 3 and moves the return to day 4.
-4. **Cancel** keeps the original plan. **Confirm update** rebuilds it with the selected visit. **Undo last stop** reverses the last change, including any extra day. With a four-day starting plan, day 3 is already free and the planner offers **Use free time**.
+4. **Cancel** keeps the original plan. **Confirm update** rebuilds it with the selected visit. In **Added stops**, check the trip length and estimated total without a visit, then choose **Remove** beside that stop. The planner keeps the other stops, drops unneeded extra days and restores any visit that was replaced. Use **Save plan** to keep the revised itinerary. With a four-day starting plan, day 3 is already free and the planner offers **Use free time**.
 
 | Example for four travelers | Change in known costs | Known group costs |
 | --- | ---: | ---: |

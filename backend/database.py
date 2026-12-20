@@ -1,9 +1,19 @@
 import os
 
-from sqlalchemy import URL, create_engine
+from sqlalchemy import URL, create_engine, make_url
 
 
 def database_engine(*, admin=False):
+    if os.getenv("DATABASE_URL") or os.getenv("MIGRATION_DATABASE_URL"):
+        key = "MIGRATION_DATABASE_URL" if admin else "DATABASE_URL"
+        url = make_url(os.environ[key]).set(drivername="postgresql+psycopg")
+        return create_engine(
+            url,
+            connect_args={"connect_timeout": 10, "prepare_threshold": None},
+            pool_pre_ping=True,
+            hide_parameters=True,
+        )
+
     return create_engine(
         URL.create(
             "postgresql+psycopg",

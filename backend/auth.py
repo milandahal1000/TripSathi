@@ -34,6 +34,7 @@ CHALLENGE = "tripsathi_google"
 LIFETIME = timedelta(days=7)
 GOOGLE_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_ORIGIN = os.getenv("GOOGLE_ORIGIN", "").rstrip("/")
+PUBLIC_ORIGIN = os.getenv("PUBLIC_ORIGIN", "").rstrip("/")
 lock = Lock()
 
 
@@ -114,9 +115,8 @@ def check_request(request: Request, response: Response):
         return
     # A cross-origin form cannot set this header. No CORS preflights are granted.
     origin = request.headers.get("origin")
-    if request.headers.get("x-tripsathi") != "1" or (
-        origin and origin != str(request.base_url).rstrip("/")
-    ):
+    expected = PUBLIC_ORIGIN or str(request.base_url).rstrip("/")
+    if request.headers.get("x-tripsathi") != "1" or (origin and origin != expected):
         raise HTTPException(403, "Open TripSathi in this tab and try again.")
     if request.url.path.endswith(
         ("/login", "/register", "/google", "/profile", "/password", "/delete")
@@ -156,7 +156,7 @@ def cookie(response, request, key, value, seconds):
         max_age=seconds,
         httponly=True,
         samesite="lax",
-        secure=request.url.scheme == "https",
+        secure=request.url.scheme == "https" or PUBLIC_ORIGIN.startswith("https://"),
         path="/api/auth",
     )
 

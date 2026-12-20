@@ -93,7 +93,7 @@ function UserList({ search, edit }: { search: string; edit: (member: Member) => 
             </div>
           </div>
           <div>
-            <strong>{member.is_admin ? "Administrator" : "Traveler"}</strong>
+            <strong>{member.is_admin ? "Admin" : "Traveler"}</strong>
             <p>
               Joined {new Date(member.created_at).toLocaleDateString("en-GB", { dateStyle: "medium" })}
             </p>
@@ -430,7 +430,7 @@ function Admin() {
               </>
             ) : access === "traveler" ? (
               <>
-                <p>Your account doesn’t have admin access.</p>
+                <p>You’re signed in as a Traveler. Only admins can manage the catalog and users.</p>
                 <a href="/" className="secondary">
                   Return to TripSathi
                 </a>

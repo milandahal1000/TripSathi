@@ -25,6 +25,8 @@ def reset_attempts():
         {"password": " " * 16},
         {"password": "x" * 129},
         {"google_sub": "unknown"},
+        {"role": "admin"},
+        {"is_admin": True},
     ],
 )
 def test_invalid_registration_never_returns_input(invalid, caplog):

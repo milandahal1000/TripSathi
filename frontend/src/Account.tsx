@@ -151,7 +151,7 @@ export function Account({
         </button>
       ) : (
         <>
-          <button className="account-trigger" aria-label="Sign in" onClick={() => show("login")}>
+          <button className="account-trigger" aria-haspopup="dialog" onClick={() => show("login")}>
             <UserRound />
             <span className="account-label">
               Sign in

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { ArrowLeft, ArrowRight, Compass } from "lucide-react";
 import { api, useCatalog, type Destination, type Trip, type TripChanges, type Result } from "./api";
 import { Layout } from "./Layout";
+import { NotFound } from "./NotFound";
 import { DestinationPage, Gallery, Loading } from "./Destinations";
 import { Recommendations } from "./Recommendations";
 import { TripForm } from "./TripForm";
@@ -47,8 +48,10 @@ function Planner() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const { data, ...catalog } = useCatalog<Destination[]>("destinations");
-  const browsing = page.startsWith("#destinations");
-  const detailId = page.slice("#destinations/".length);
+  const detailId = /^#destinations\/(D[0-9]{2,9})$/.exec(page)?.[1];
+  const browsing = page === "#destinations" || !!detailId;
+  const planning = page === "#plan" || page === "#itinerary" || page === "#nearby";
+  const saved = page === "#saved" || page.startsWith("#saved/");
   const main = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -130,20 +133,13 @@ function Planner() {
   }
 
   return (
-    <Layout planning={page === "#plan" || page === "#itinerary" || page === "#nearby"}>
+    <Layout active={browsing ? "explore" : planning ? "plan" : saved ? "saved" : undefined}>
       <main ref={main} tabIndex={-1} id="main-content">
         {page === "#saved" ? (
           <SavedTrips />
         ) : page.startsWith("#saved/") ? (
           <SavedItinerary version={page.slice(7)} />
-        ) : browsing && detailId && !/^D[0-9]{2,9}$/.test(detailId) ? (
-          <div className="wrap page">
-            <p role="alert">Invalid destination link.</p>
-            <a className="link" href="#destinations">
-              Browse destinations
-            </a>
-          </div>
-        ) : browsing && detailId ? (
+        ) : detailId ? (
           <DestinationPage
             key={detailId}
             id={detailId}
@@ -259,7 +255,7 @@ function Planner() {
               submit={rebuild}
             />
           </div>
-        ) : (
+        ) : page === "" || page === "#home" ? (
           <div className="wrap page home">
             <section className="hero">
               <div>
@@ -302,6 +298,8 @@ function Planner() {
               {data ? <Gallery places={data} home /> : <Loading {...catalog} />}
             </section>
           </div>
+        ) : (
+          <NotFound />
         )}
       </main>
     </Layout>

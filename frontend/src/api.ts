@@ -89,6 +89,12 @@ export type Result = {
 // The free hosted API can take about a minute to wake after inactivity.
 export const apiTimeout = import.meta.env.PROD ? 90000 : 10000;
 
+class ApiError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message);
+  }
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch("/api/" + path, {
     signal: AbortSignal.timeout(apiTimeout),
@@ -102,10 +108,11 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     window.dispatchEvent(new Event("tripsathi:access-denied"));
   }
   if (!response?.ok || !data) {
-    throw new Error(
+    throw new ApiError(
       typeof data?.detail === "string"
         ? data.detail
         : "Couldn’t reach TripSathi. Check the connection and try again.",
+      response?.status,
     );
   }
   return data;
@@ -113,7 +120,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
 export function useCatalog<T>(path: string) {
   const [data, setData] = useState<T>();
-  const [error, setError] = useState("");
+  const [error, setError] = useState<Error>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
@@ -122,7 +129,7 @@ export function useCatalog<T>(path: string) {
         if (active) setData(value);
       },
       (reason) => {
-        if (active) setError(reason.message);
+        if (active) setError(reason);
       },
     );
     return () => {
@@ -131,9 +138,10 @@ export function useCatalog<T>(path: string) {
   }, [path, attempt]);
   return {
     data,
-    error,
+    error: error?.message ?? "",
+    notFound: error instanceof ApiError && error.status === 404,
     retry: () => {
-      setError("");
+      setError(undefined);
       setAttempt((n) => n + 1);
     },
   };

@@ -1,8 +1,13 @@
 # TripSathi
 
-[Open TripSathi](https://tripsathi-production.up.railway.app) · [Check service status](https://tripsathi-production.up.railway.app/status)
+[Open TripSathi](https://tripsathi-production.up.railway.app) · [About us](https://tripsathi-production.up.railway.app/about) · [Contact us](https://tripsathi-production.up.railway.app/contact) · [Check service status](https://tripsathi-production.up.railway.app/status)
 
 The Railway service can take a moment to wake up after a period of inactivity.
+
+The footer links to the planner, saved trips, About us and Contact us.
+Contact us opens a draft in the traveler's email app for review and sending.
+Travelers who use webmail can copy the address and message instead.
+TripSathi does not collect or store contact messages.
 
 TripSathi helps travelers explore Nepal and plan trips from Kathmandu. Choose a destination directly or enter your interests and an optional English note to get up to three recommendations. **Best Match** considers your itinerary and budget. Compare it with **AI Match** and **Shared Interests**, explore local activities and check source-linked prices.
 

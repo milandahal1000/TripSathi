@@ -1,21 +1,77 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
-import { Bookmark, Mountain, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Bookmark, Mountain, X } from "lucide-react";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/instrument-serif/latin-400.css";
 import "./style.css";
+import "./footer.css";
 import { Account, type Access } from "./Account";
 import { TripAccount, type SignIn } from "./TripAccount";
 
+function Brand() {
+  return (
+    <a className="brand" href="/#home">
+      <span><Mountain aria-hidden="true" /></span>
+      TripSathi
+    </a>
+  );
+}
+
+function Footer({ guide }: { guide: () => void }) {
+  return (
+    <footer className="site-footer">
+      <div className="wrap">
+        <div className="footer-links">
+          <div className="footer-intro">
+            <Brand />
+            <p>Plan trips across Nepal from Kathmandu, with daily itineraries and costs in NPR.</p>
+          </div>
+          <section>
+            <h2>Explore</h2>
+            <a href="/#destinations">Destinations</a>
+            <a href="/#plan">Plan a trip</a>
+            <a href="/#saved">Saved trips</a>
+          </section>
+          <section>
+            <h2>TripSathi</h2>
+            <a href="/about">About us</a>
+            <a href="/contact">Contact us</a>
+            <button onClick={guide}>How it works</button>
+          </section>
+          <button
+            className="back-top"
+            aria-label="Back to top"
+            title="Back to top"
+            onClick={() => {
+              document.querySelector<HTMLElement>("header .brand")?.focus({ preventScroll: true });
+              window.scrollTo(0, 0);
+            }}
+          >
+            <ArrowUp aria-hidden="true" />
+          </button>
+        </div>
+        <div className="footer-base">
+          <span>© {new Date().getFullYear()} TripSathi</span>
+          <a href="/credits.html" target="_blank" rel="noopener">
+            Photo credits <ArrowUpRight aria-hidden="true" />
+          </a>
+          <a href="/status" target="_blank" rel="noopener">
+            System status <ArrowUpRight aria-hidden="true" />
+          </a>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
 export function Layout({
-  planning,
+  active,
   children,
   onAccess,
 }: {
-  planning?: boolean;
+  active?: "explore" | "plan" | "saved";
   children: ReactNode;
   onAccess?: (role: Access) => void;
 }) {
-  const viewingSaved = location.hash.startsWith("#saved");
   const [email, setEmail] = useState<string | null>();
   const [saved, markSaved] = useState<string>();
   const onUser = useCallback((next: string | null) => {
@@ -27,24 +83,21 @@ export function Layout({
   return (
     <TripAccount value={{ email, signIn: (after) => login.current?.(after), saved, markSaved }}>
       <header>
-        <a className="skip-link" href="#main-content">
+        <a className="skip-link" href="#main-content" onClick={(event) => {
+          event.preventDefault();
+          const main = document.getElementById("main-content");
+          main?.focus({ preventScroll: true });
+          main?.scrollIntoView();
+        }}>
           Skip to content
         </a>
         <div className="wrap bar">
-          <a className="brand" href="/#home">
-            <span>
-              <Mountain aria-hidden="true" />
-            </span>
-            TripSathi
-          </a>
+          <Brand />
           <nav aria-label="Primary navigation">
-            <a
-              href="/#destinations"
-              aria-current={planning === false && !viewingSaved ? "page" : undefined}
-            >
+            <a href="/#destinations" aria-current={active === "explore" ? "page" : undefined}>
               Explore
             </a>
-            <a href="/#plan" aria-current={planning ? "page" : undefined}>
+            <a href="/#plan" aria-current={active === "plan" ? "page" : undefined}>
               Plan a Trip
             </a>
             {email && (
@@ -52,7 +105,7 @@ export function Layout({
                 className="saved-nav"
                 href="/#saved"
                 aria-label="Saved trips"
-                aria-current={viewingSaved ? "page" : undefined}
+                aria-current={active === "saved" ? "page" : undefined}
               >
                 <Bookmark /> <span>Saved trips</span>
               </a>
@@ -62,20 +115,7 @@ export function Layout({
         </div>
       </header>
       {children}
-      <footer>
-        <div className="wrap bar">
-          <p>TripSathi · Travel in Nepal · Prices in NPR</p>
-          <div className="actions">
-            <button onClick={() => dialog.current?.showModal()}>How it works</button>
-            <a href="/credits.html" target="_blank" rel="noopener">
-              Photo credits
-            </a>
-            <a href="/status" target="_blank" rel="noopener">
-              System status
-            </a>
-          </div>
-        </div>
-      </footer>
+      <Footer guide={() => dialog.current?.showModal()} />
       <dialog ref={dialog} aria-labelledby="guide">
         <button className="close" aria-label="Close" onClick={() => dialog.current?.close()}>
           <X />

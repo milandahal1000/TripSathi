@@ -439,7 +439,7 @@ function Admin() {
   const [access, setAccess] = useState<Access>();
   return (
     <Layout onAccess={setAccess}>
-      <main className="wrap page admin" id="main-content">
+      <main className="wrap page admin" id="main-content" tabIndex={-1}>
         {access === "admin" ? (
           <Dashboard />
         ) : !access ? (

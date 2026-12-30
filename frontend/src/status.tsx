@@ -55,7 +55,7 @@ function App() {
 
   return (
     <Layout>
-      <main className="wrap page status" id="main-content">
+      <main className="wrap page status" id="main-content" tabIndex={-1}>
         <section className="panel" aria-labelledby="title">
           <div className="eyebrow">Local setup</div>
           <h1 id="title">System status</h1>

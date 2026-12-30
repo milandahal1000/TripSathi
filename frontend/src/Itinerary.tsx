@@ -29,6 +29,7 @@ import {
 } from "./api";
 import { TripAccount } from "./TripAccount";
 import { Source } from "./Destinations";
+import { NotFound } from "./NotFound";
 import "./itinerary.css";
 
 const icons = {
@@ -674,7 +675,7 @@ function SaveTrip({ result, trip, pending }: Pick<Props, "result" | "trip" | "pe
 
 export function SavedItinerary({ version }: { version: string }) {
   const { email, signIn } = useContext(TripAccount);
-  if (!/^[a-f0-9]{64}$/.test(version)) return <p className="wrap page">Invalid saved trip link.</p>;
+  if (!/^[a-f0-9]{64}$/.test(version)) return <NotFound saved />;
   if (email === undefined)
     return (
       <p className="wrap page" role="status">
@@ -693,9 +694,10 @@ export function SavedItinerary({ version }: { version: string }) {
 }
 
 function TripSnapshot({ version }: { version: string }) {
-  const { data, error, retry } = useCatalog<Result & { saved_at: string; plan: Plan }>(
+  const { data, error, retry, notFound } = useCatalog<Result & { saved_at: string; plan: Plan }>(
     "auth/trips/" + version,
   );
+  if (notFound) return <NotFound saved />;
   if (error)
     return (
       <div className="wrap page">

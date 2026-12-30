@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, MapPin, Search } from "lucide-react";
 import { label, useCatalog, type Destination, type Details } from "./api";
+import { NotFound } from "./NotFound";
 
 export function Loading({ error, retry }: { error: string; retry: () => void }) {
   return error ? (
@@ -149,6 +150,7 @@ export function DestinationPage({
   error: string;
 }) {
   const { data: place, ...state } = useCatalog<Details>("destinations/" + id);
+  if (state.notFound) return <NotFound />;
   return (
     <div className="wrap page">
       <a className="link" href="#destinations">

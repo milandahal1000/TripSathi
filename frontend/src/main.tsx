@@ -1,9 +1,12 @@
-if (location.pathname === "/admin" || location.pathname === "/admin/") {
+const path = location.pathname.replace(/\/$/, "");
+if (path === "/admin") {
   document.title = "TripSathi · Admin panel";
   void import("./admin");
-} else if (location.pathname === "/status") {
+} else if (path === "/status") {
   document.title = "TripSathi · System status";
   void import("./status");
-} else {
+} else if (path === "" || path === "/index.html") {
   void import("./planner");
+} else {
+  void import("./pages").then(({ renderPage }) => renderPage(path));
 }

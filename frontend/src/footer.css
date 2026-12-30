@@ -1,0 +1,81 @@
+.site-footer {
+  --forest: #11382e;
+  --skyline: max(74px, 9.03vw);
+  position: relative;
+  margin-top: calc(var(--skyline) + 22px);
+  background: var(--forest);
+  color: #e0ebe3;
+  font-size: 14px;
+}
+.site-footer::before {
+  content: "";
+  position: absolute;
+  bottom: calc(100% - 3px);
+  width: 100%;
+  height: var(--skyline);
+  background: url(/himalaya.svg) center bottom / cover no-repeat;
+  pointer-events: none;
+}
+.footer-links {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.8fr) 1fr 1fr auto;
+  gap: 30px;
+  padding: 32px 0 36px;
+  align-items: start;
+}
+.footer-intro .brand { width: fit-content; font-size: 34px; color: #fffaf0; }
+.footer-intro .brand span { background: #e6f1e9; color: var(--forest); box-shadow: none; }
+.footer-intro p { margin-top: 16px; max-width: 285px; line-height: 1.7; color: #bed2c8; }
+.footer-links h2 {
+  color: #f1c9a0;
+  font: 700 12px/1.5 "DM Sans Variable", sans-serif;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  margin: 4px 0 10px;
+}
+.footer-links section { display: grid; justify-items: start; }
+.footer-links section :is(a, button), .footer-base a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+}
+.site-footer :is(a, button):hover { color: white; text-decoration: underline; text-underline-offset: .28em; }
+.site-footer :focus-visible { outline-color: #f1c9a0; }
+.back-top {
+  width: 44px;
+  height: 44px;
+  border: 1px solid #ffffff50;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: white;
+}
+.back-top:hover { background: #ffffff18; transform: translateY(-3px); }
+.footer-base {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 26px;
+  padding: 16px 0 20px;
+  border-top: 1px solid #ffffff26;
+  color: #bed2c8;
+  font-size: 13px;
+}
+.footer-base span { margin-right: auto; }
+.footer-base svg { width: 15px; height: 15px; }
+@media (max-width: 767px) {
+  .site-footer { margin-top: calc(var(--skyline) + 8px); }
+  .site-footer::before { background-position: 81% bottom; }
+  .footer-links { grid-template-columns: 1fr 1fr; gap: 22px; padding: 20px 0 24px; }
+  .footer-intro { grid-area: 1 / 1 / 2 / -1; padding-right: 48px; }
+  .footer-intro p { margin-top: 12px; }
+  .back-top { grid-area: 1 / 2; justify-self: end; }
+  .footer-links h2 { margin-bottom: 6px; }
+  .footer-links section :is(a, button) { min-height: 40px; }
+  .footer-base { gap: 6px 20px; }
+}
+@media (max-width: 500px) {
+  .footer-base span { width: 100%; order: 1; }
+}
+@media print { .site-footer { display: none; } }

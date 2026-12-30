@@ -5,7 +5,7 @@
 1. Test the upgrade against an isolated PostgreSQL database.
    Confirm the running API can still use the upgraded schema. For a breaking
    change, add the new schema first and remove the old one in a later release.
-2. Before deploying, confirm the target database and recovery point. From
+2. Before pushing or merging to `main`, confirm the target database and recovery point. From
    `backend/` in a private shell, set `MIGRATION_DATABASE_URL` to the direct
    owner URL for that database. Keep it out of the web service and source control.
    Run the following commands with the project dependencies installed.
@@ -24,7 +24,7 @@
    options and 20 fallback estimates. Existing prices and edits are preserved.
    Release the updated frontend with the API so the estimates carry labels.
 
-3. [Deploy the app](../../README.md#hosted-releases) after the check passes.
+3. Merge to `main` after the check passes to [trigger the Railway deployment](../../README.md#hosted-releases).
    Verify the [health check](https://tripsathi-production.up.railway.app/api/health)
    returns `{"api":"ok","database":"ok"}`. If the check fails, verify
    the target, grants and revision before retrying the latest commit. Avoid

@@ -79,15 +79,15 @@ Dockerfile builds the React app, downloads and verifies MiniLM and runs
 `backend/production.py` with Uvicorn. The planner, admin panel, status page
 and API share one HTTPS origin.
 
-Deployments use CLI uploads of the local working tree. Pushing to GitHub does
-not publish a release. Review the files to upload and complete any required
-[database migrations](backend/migrations/README.md) before deploying. The build
-does not migrate or seed PostgreSQL. Run this from the repository root after
-signing in to the Railway CLI.
+Railway automatically deploys the web service on pushes and merges to
+[`main`](https://github.com/milandahal1000/TripSathi/tree/main). Other branches
+leave production unchanged. Run the tests and complete any required
+[database migrations](backend/migrations/README.md) before merging. The build
+does not migrate or seed PostgreSQL.
 
-```sh
-railway up --project b3bda941-1e27-4d43-aef5-78347385c600 --environment production --service tripsathi
-```
+In Railway, open **tripsathi → Deployments** and match the GitHub commit
+to the release. Railway checks `/api/health` before switching traffic to the
+new version.
 
 Check [API and database health](https://tripsathi-production.up.railway.app/api/health)
 and [browse destinations](https://tripsathi-production.up.railway.app/#destinations)

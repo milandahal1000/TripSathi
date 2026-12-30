@@ -28,7 +28,7 @@
 .password-field button { position: absolute; right: 0; top: 0; height: 44px; width: 44px; color: var(--muted); }
 .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
 .or::before, .or::after { content: ""; background: var(--line); height: 1px; flex: 1; }
-.google-button { text-align: center; min-height: 40px; }
+.google-button { flex: none; text-align: center; min-height: 40px; }
 .google-target { max-width: 400px; margin: auto; line-height: normal; }
 .google-placeholder:disabled {
   display: flex;

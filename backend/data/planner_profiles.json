@@ -1,0 +1,32 @@
+[
+  {
+    "id": "day-viewpoint",
+    "trip": {"origin":"Kathmandu","days":1,"party_size":1,"budget_npr":6000,"interests":["nature"],"preferences":"Enjoy Himalayan views from a hilltop viewpoint without a trek."},
+    "grades": {"D01":1,"D02":0,"D03":1,"D04":1,"D05":0,"D06":2,"D07":0,"D08":0,"D09":1,"D10":0}
+  },
+  {
+    "id": "hill-bazaar",
+    "trip": {"origin":"Kathmandu","days":2,"party_size":2,"budget_npr":32000,"interests":["heritage","culture"],"preferences":"Walk through a traditional hill town bazaar with old Newar houses."},
+    "grades": {"D01":1,"D02":0,"D03":0,"D04":2,"D05":0,"D06":0,"D07":1,"D08":0,"D09":0,"D10":0}
+  },
+  {
+    "id": "nature-tight",
+    "trip": {"origin":"Kathmandu","days":2,"party_size":4,"budget_npr":25000,"interests":["nature","wildlife"],"preferences":"Explore forests and see wildlife on a guided safari."},
+    "grades": {"D01":0,"D02":2,"D03":0,"D04":0,"D05":0,"D06":0,"D07":0,"D08":0,"D09":0,"D10":1}
+  },
+  {
+    "id": "nature-flexible",
+    "trip": {"origin":"Kathmandu","days":2,"party_size":4,"budget_npr":55000,"interests":["nature","wildlife"],"preferences":"Explore forests and see wildlife on a guided safari."},
+    "grades": {"D01":0,"D02":2,"D03":0,"D04":0,"D05":0,"D06":0,"D07":0,"D08":0,"D09":0,"D10":1}
+  },
+  {
+    "id": "large-group",
+    "trip": {"origin":"Kathmandu","days":3,"party_size":9,"budget_npr":125000,"interests":["adventure","nature"],"preferences":"We would love a canoe trip in the jungle or a boat ride on a lake."},
+    "grades": {"D01":0,"D02":2,"D03":2,"D04":0,"D05":0,"D06":0,"D07":0,"D08":0,"D09":0,"D10":0}
+  },
+  {
+    "id": "mithila",
+    "trip": {"origin":"Kathmandu","days":3,"party_size":5,"budget_npr":35000,"interests":["pilgrimage","heritage"],"preferences":"Explore Mithila culture and visit Janaki Mandir."},
+    "grades": {"D01":0,"D02":0,"D03":0,"D04":0,"D05":0,"D06":0,"D07":0,"D08":2,"D09":0,"D10":0}
+  }
+]

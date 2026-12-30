@@ -17,7 +17,17 @@ export type Destination = {
   access: string;
 };
 
+export type Simulation = {
+  low: number;
+  high: number;
+  capacity: number | null;
+  unit: string;
+  rate_assumed: boolean;
+  capacity_assumed: boolean;
+};
+
 export type Price = {
+  simulation?: Simulation;
   id: string;
   name?: string;
   mode?: string;
@@ -139,14 +149,35 @@ export type Match = {
   cosine: number | null;
 };
 
+export type HybridMatch = Match & {
+  score: number;
+  components: {
+    semantic: number | null;
+    interests: number;
+    budget: number;
+    activities: number;
+    duration: number;
+    completeness: number;
+  };
+  scheduled_activities: string[];
+  activity_interests: string[];
+  scheduled_days: number;
+  budget_status: Exclude<Estimate["status"], "unavailable">;
+  missing_categories: string[];
+};
+
 export type Rankings = {
+  hybrid?: HybridMatch[];
   semantic: Match[] | null;
   baseline: Match[];
 };
 
 export type Amount = { low: number | null; high: number | null };
-export type Estimate = Amount &
-  (
+export type Estimate = Amount & {
+  simulated?: boolean;
+  catalog_subtotal?: Amount;
+  unresolved?: string[];
+} & (
     | { status: "unavailable"; reason: string }
     | {
         status: "within" | "over" | "range" | "incomplete";
@@ -159,6 +190,7 @@ export type Estimate = Amount &
   );
 
 type Charge = Amount & {
+  simulation?: Simulation;
   name: string;
   quantity: number | null;
   capacity: number | null;
@@ -172,6 +204,8 @@ type Charge = Amount & {
 };
 
 export type Stop = {
+  source_url?: string;
+  permit_url?: string;
   start: string;
   end: string | null;
   kind: "transport" | "stay" | "walk" | "activity" | "free" | "meal";
@@ -197,7 +231,13 @@ export type TripChanges = {
   entry_id?: string | null;
 };
 
-type Day = Amount & { day: number; title: string; incomplete: boolean; events: Stop[] };
+type Day = Amount & {
+  day: number;
+  title: string;
+  incomplete: boolean;
+  simulated?: boolean;
+  events: Stop[];
+};
 export type Choice = {
   edit: StopEdit;
   days: number;
@@ -237,7 +277,7 @@ export type Plan = {
     cheaper: { summary: Estimate; saving: number; out: string; back: string } | null;
     alternatives: Alternative[];
   } | null;
-  charges: (Amount & { name: string; incomplete: boolean; lines: Charge[] })[];
+  charges: (Amount & { name: string; simulated?: boolean; incomplete: boolean; lines: Charge[] })[];
   entry_options: { id: string; category: string }[];
   car: boolean;
   can_switch: boolean;

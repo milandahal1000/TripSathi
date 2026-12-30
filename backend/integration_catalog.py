@@ -5,7 +5,7 @@ import json
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, text
 
-from catalog import destinations, metadata
+from catalog import destinations, metadata, prices, published_destinations
 from database import database_engine
 from main import app, engine
 from seed import catalog_rows, seed
@@ -19,12 +19,53 @@ def test_seed_twice_preserves_local_edits():
         connection.execute(text("CREATE SCHEMA seed_test"))
         connection.execute(text("SET LOCAL search_path TO seed_test"))
         metadata.create_all(connection)
+        # Simulate an existing installation before the supplemental transfer seed.
+        original = {
+            name: [
+                row
+                for row in items
+                if row.get("transport_id", row.get("id"))
+                not in {f"T{i}" for i in range(30, 38)}
+            ]
+            for name, items in rows.items()
+        }
+        seed(connection, original)
+
+        def plannable():
+            return {
+                row.id
+                for row in connection.execute(published_destinations())
+                if row.planning_available
+            }
+
+        before = plannable()
+        assert len(before) == 6
+        seed(
+            connection,
+            {
+                name: [
+                    row
+                    for row in items
+                    if row.get("transport_id", row.get("id"))
+                    not in {"T34", "T35", "T36", "T37"}
+                ]
+                for name, items in rows.items()
+            },
+        )
+        assert plannable() == before | {"D04", "D06"}
         seed(connection, rows)
+        assert plannable() == before | {"D04", "D06", "D09", "D10"}
         edit = destinations.update().where(destinations.c.id == "D01")
         connection.execute(
             edit.values(description="Local correction", status="archived")
         )
+        transfer = prices.update().where(prices.c.id == "T30")
+        connection.execute(transfer.values(notes="Local transfer notes"))
         seed(connection, rows)
+        assert (
+            connection.scalar(select(prices.c.notes).where(prices.c.id == "T30"))
+            == "Local transfer notes"
+        )
         assert (
             connection.scalar(
                 select(destinations.c.status).where(destinations.c.id == "D01")
@@ -83,7 +124,9 @@ def test_app_role_has_only_scoped_catalog_grants():
                     "source_url",
                     "checked_on",
                 },
+                "simulated_rates": {"low", "high", "capacity", "confirmed_capacity"},
                 "prices": {
+                    "charge_unit",
                     "low",
                     "high",
                     "notes",
@@ -124,6 +167,7 @@ def test_live_catalog():
         response = client.get(f"/api/destinations/{ref}")
         assert response.status_code == 200
         data = response.json()
+        assert data["planning_available"] and data["planning_note"] is None
         assert data["source_url"] == profile["source_url"]
         options = data["activities"] + data["transport"] + data["stays_and_meals"]
         assert all(
@@ -160,7 +204,12 @@ def test_trip_requests_against_seeded_routes():
     assert response.status_code == 200
     assert len(response.json()["available_ids"]) == 10
     assert "private text" not in response.text
-    for ref, name in [("D01", "Charikot"), ("D02", "Chitwan · Sauraha")]:
+    for ref, name in [
+        ("D01", "Charikot"),
+        ("D02", "Chitwan · Sauraha"),
+        ("D09", "Ghandruk"),
+        ("D10", "Langtang Valley"),
+    ]:
         response = client.post(endpoint, json={**trip, "destination_id": ref})
         assert response.status_code == 200
         assert response.json()["destination"] == name
@@ -190,6 +239,8 @@ def test_live_itineraries():
     for ref, status in [
         ("D01", "incomplete"),
         ("D02", "within"),
+        ("D04", "incomplete"),
+        ("D06", "incomplete"),
         ("D10", "unavailable"),
     ]:
         response = client.post("/api/itineraries", json={**trip, "destination_id": ref})

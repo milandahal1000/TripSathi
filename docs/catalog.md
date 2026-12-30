@@ -17,6 +17,42 @@ Each option joins to its price by the same ID. The API returns the price fields 
 
 Each route leg uses its transport ID and position as its key. Departure times are Nepal local time. The origin and endpoint of a tariff line describe the listed route only. Confirm direction and inclusions before treating it as a scheduled service. A missing time stays null. There are 18 legs without minute estimates, 28 activity or fee rows without durations and 16 nearby places without travel or visit times.
 
+## Supplemental private transfers
+
+The table above describes the original workbook. The seed supplements either import source with 8 transfers, 10 accommodation, meal and guide records and 4 permit tariffs. A fresh database has **37 transport options, 43 legs, 52 activities and fees, 38 stay and service records and 127 prices**. Of these prices, 57 still need quotes. The separate simulation table covers 20 planning units. Running the seed again preserves local edits.
+
+The following planning ranges were checked on 30 December 2026. The scheduler uses the longer time and assumes a flexible 07:00 pickup, except for the return after lunch on a Nagarkot day trip.
+
+| Transfers | Driving allowance | Scheduled visit |
+| --- | --- | --- |
+| T30 and T31, Kathmandu to Bandipur Bazaar and back | [5–6 hours each way](https://www.royalnepalholidays.com/2-days-bandipur-tour) | A24, 60 minutes for the bazaar and Tundikhel. Allow at least two days. |
+| T32 and T33, Kathmandu to Nagarkot and back | [1½–2½ hours outbound](https://www.easytransportnepal.com/kathmandu-to-nagarkot-private-transfer) and [1½–2 hours returning](https://www.easytransportnepal.com/nagarkot-to-kathmandu-private-transfer) | A29, 45 minutes at a daytime viewpoint. Visibility depends on weather. |
+
+These sources support timing only. Confirm the driver, pickup, capacity and fare in each direction. The existing T17 and T21 tariff references stay separate.
+
+## Trekking routes
+
+The schedules are planning examples. Confirm trail access, lodging and pace with a licensed trekking agency. A clock time is a scheduling allowance. It cannot guarantee safe travel or a departure.
+
+- **Ghandruk** takes four days from Kathmandu. Use T15 and T16 for the Pokhara buses and stay in Pokhara before and after the walk. The [two-day Kimche route](https://www.himalayantrekquest.com/trips/ghandruk-trek-2-days) allows three hours per jeep transfer (T34 and T35), two hours uphill and 90 minutes down. There is one night in Ghandruk. Additional days are in Pokhara.
+- **Langtang Valley** takes eleven days in this planner. The [Syabrubesi itinerary](https://www.nepaltibetbhutan.com/langtang-valley/langtang-valley-trek-itinerary) supplies the nine-hour road allowances (T36 and T37) and stages via Lama Hotel to Kyanjin Gompa. The planner splits the ascent at [Ghodatabela](https://merrimenttreks.com/blog/langtang-valley-trek-distance/), with rest days there and in Kyanjin Gompa. The return goes via Lama Hotel and Syabrubesi to Kathmandu on day ten. Day eleven and extra days stay in Kathmandu. No peak climbs are scheduled. Confirm [lodging at Ghodatabela](https://www.goingthewholehogg.com/langtang-valley-trek-guide/) before departure and review [altitude considerations](https://www.cdc.gov/yellow-book/hcp/environmental-hazards-risks/high-altitude-travel-and-altitude-illness.html) with a travel health professional.
+- **Permits** use the Nepal Tourism Board's [park and conservation fees](https://ntb.gov.np/en/plan-your-trip/before-you-come/park-entry-fees) and [TIMS information](https://ntb.gov.np/en/plan-your-trip/before-you-come/tims-card). Choose one entry category only for an eligible group. In Langtang, SAARC and other foreign visitor categories also include their respective TIMS rates. Confirm applicability for other groups and the Kimche route with the agency. Unresolved fees remain missing. No permit or exemption is simulated.
+
+## Simulated pricing
+
+The [v1 dataset](../backend/data/simulated_rates.v1.json) contains fixed NPR ranges for testing. None of these amounts represent offers from named operators or hotels. Source links on the surrounding catalog records identify the place or route. The simulation ranges have no external price attribution.
+
+| Destination | Per vehicle each way | Per room per night | Per traveler per meal | Per traveler per guide day |
+| --- | ---: | ---: | ---: | ---: |
+| Bandipur | 12,000–16,000 | 1,800–3,000 | 300–600 | — |
+| Nagarkot | 3,500–5,000 | 2,000–3,500 | 350–700 | — |
+| Ghandruk | 5,000–8,000 | 1,200–2,500 | 400–750 | 800–1,500 |
+| Langtang Valley | 12,000–16,000 | 1,000–2,500 | 500–900 | 1,000–2,000 |
+
+The planner rounds up to whole four-seat vehicles and two-person rooms. Ghandruk jeep prices cover Pokhara to Kimche and back as separate fares. Room and meal allowances apply across overnight bases including buffer days. Guide costs cover two days in Ghandruk and eight days in Langtang, including rest days. Bandipur's bazaar walk and Nagarkot's viewpoint each use an incidental allowance of NPR 0–300 per traveler. Optional purchases, equipment, insurance, porters and unscheduled activities are excluded.
+
+The catalog rate takes priority when its unit and both bounds are usable, including a confirmed zero. A missing occupancy or vehicle capacity can still make the line simulated. Use **Admin → Simulated estimates** to review or replace assumptions. Modifying a price requires source information. Saved trips retain the line calculations they were built with.
+
 ## Charikot from Kathmandu (D01)
 
 | Priority | Evidence | Remaining work |

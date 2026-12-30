@@ -1,14 +1,14 @@
 # TripSathi
 
-[Open TripSathi](https://tripsathi-woad.vercel.app) · [Check service status](https://tripsathi-woad.vercel.app/status)
+[Open TripSathi](https://tripsathi-production.up.railway.app) · [Check service status](https://tripsathi-production.up.railway.app/status)
 
-The free API can take about a minute to start after a period of inactivity.
+The Railway service can take a moment to wake up after a period of inactivity.
 
-TripSathi helps travelers explore Nepal and plan trips from Kathmandu. The initial catalog includes ten destinations. Choose a destination directly or enter your interests and an optional English note to get up to three recommendations. Compare AI matches with shared interests, explore local activities and check source-linked prices.
+TripSathi helps travelers explore Nepal and plan trips from Kathmandu. Choose a destination directly or enter your interests and an optional English note to get up to three recommendations. **Best Match** considers your itinerary and budget. Compare it with **AI Match** and **Shared Interests**, explore local activities and check source-linked prices.
 
-[Register or sign in](#traveler-accounts) by email or with Google. Guest planning remains available. See the [admin panel](#admin-panel) for catalog and user management.
+[Register or sign in](#traveler-accounts) by email. Google sign-in is optional and requires a configured client ID. Guest planning remains available. See the [admin panel](#admin-panel) for catalog and user management.
 
-**Phase 6 is complete.** See the [test results and ranking comparison](#phase-6-verification-and-ranking-evaluation). Build a [day-by-day itinerary](#phase-4-itineraries-and-costs), [preview nearby stops and cheaper trips](#phase-5-nearby-stops-and-cheaper-trips), then print or save a PDF. Six of the original destinations support a schedule. The other four explain which travel details are missing. See the [project backlog](#backlog).
+All ten original destinations support a schedule for suitable trip lengths. Build a [day-by-day itinerary](#phase-4-itineraries-and-costs), [preview nearby stops and cheaper trips](#phase-5-nearby-stops-and-cheaper-trips), then print or save a PDF. Four destinations use [labeled simulated estimates](#simulated-estimates) where prices or capacities are missing. See the [ranking comparison](docs/simulation-results.md) and [project backlog](#backlog).
 
 ## Quick start
 
@@ -44,7 +44,7 @@ npm ci
 cd ..
 ```
 
-The model setup downloads about 91 MB from Hugging Face and verifies both files. Later runs reuse the local copy. If you skip `uv run python minilm.py`, the planner offers shared-interest matching only. The checked-in catalog works without the original spreadsheet.
+The model setup downloads about 91 MB from Hugging Face and verifies both files. Later runs reuse the local copy. Without the model, Best Match and Shared Interests remain available, and the planner ignores the optional note. The checked-in catalog works without the original spreadsheet.
 
 ### 3. Run the app
 
@@ -73,18 +73,25 @@ To stop the app, press Ctrl+C in both terminals and run `docker compose down` at
 
 ## Hosted releases
 
-Merges to `main` deploy the React app from `frontend/` on Vercel and API changes
-from `backend/` on Render. The services deploy independently. Keep the frontend
-compatible with the live API until the new backend is healthy.
+The [TripSathi project on Railway](https://railway.com/project/b3bda941-1e27-4d43-aef5-78347385c600)
+has a web service named `tripsathi` and a private `Postgres` service. The root
+Dockerfile builds the React app, downloads and verifies MiniLM and runs
+`backend/production.py` with Uvicorn. The planner, admin panel, status page
+and API share one HTTPS origin.
 
-**Before merging a database change**, follow the [migration and release steps](backend/migrations/README.md).
-Render checks the Neon revision during the build. A mismatch stops the release
-and leaves the previous API running. The build never upgrades or seeds the database.
+Deployments use CLI uploads of the local working tree. Pushing to GitHub does
+not publish a release. Review the files to upload and complete any required
+[database migrations](backend/migrations/README.md) before deploying. The build
+does not migrate or seed PostgreSQL. Run this from the repository root after
+signing in to the Railway CLI.
 
-Vercel runs `npm run build`, proxies `/api/*` to Render and serves the React app at
-`/admin` and `/status`. Keep the proxy destination in `frontend/vercel.json` and
-Render's `PUBLIC_ORIGIN` in sync with the production URLs. Check the
-[public health endpoint](https://tripsathi-woad.vercel.app/api/health) after release.
+```sh
+railway up --project b3bda941-1e27-4d43-aef5-78347385c600 --environment production --service tripsathi
+```
+
+Check [API and database health](https://tripsathi-production.up.railway.app/api/health)
+and [browse destinations](https://tripsathi-production.up.railway.app/#destinations)
+after release.
 
 ## Traveler accounts
 
@@ -98,7 +105,7 @@ You can plan as a guest. Signing in leaves your current trip on screen. Choose *
 ### Saved trips
 
 1. Generate an itinerary and select **Save plan**. If prompted, sign in or register to finish saving it.
-2. Open [Saved trips](https://tripsathi-woad.vercel.app/#saved) from the header bookmark or **Your account → Saved trips**. Select **View trip** to reopen the day-by-day schedule and cost breakdown or print a PDF.
+2. Open [Saved trips](https://tripsathi-production.up.railway.app/#saved) from the header bookmark or **Your account → Saved trips**. Select **View trip** to reopen the day-by-day schedule and cost breakdown or print a PDF.
 3. Use **Remove** and confirm to delete one saved plan. Deleting an account also removes its saved trips.
 
 Only the owner can open a saved trip. The saved schedule and estimates stay as they were when saved. Check prices before traveling. Saving the same plan twice keeps one copy. A revised plan can be saved separately. The private preference note is excluded.
@@ -126,12 +133,13 @@ Use the **web client ID** only. This popup flow needs no Google client secret or
 
 ### Upgrade an existing checkout
 
-With PostgreSQL running, install the additional dependencies and apply migrations through `0006` before restarting FastAPI. New checkouts already do this in [Quick start](#quick-start).
+With PostgreSQL running, install the dependencies, apply migrations through `0007` and rerun the seed before restarting FastAPI. This adds [route and price records](docs/catalog.md#supplemental-private-transfers) and a separate table of simulated estimates. Existing records and saved plans are preserved. New checkouts already do this in [Quick start](#quick-start).
 
 ```sh
 cd backend
 uv pip install -r requirements.txt
 uv run --env-file ../.env alembic upgrade head
+uv run --env-file ../.env python seed.py
 cd ..
 ```
 
@@ -142,7 +150,7 @@ Email registration has no inbox verification or password recovery yet. Before a 
 ## Admin panel
 
 Your role appears in the navigation bar and, after sign-in, in your profile.
-Open [the hosted admin panel](https://tripsathi-woad.vercel.app/admin) or
+Open [the hosted admin panel](https://tripsathi-production.up.railway.app/admin) or
 [the local panel](http://localhost:5173/admin) with an Admin account.
 
 | Role | Access |
@@ -183,16 +191,17 @@ Choose **Destinations → Add destination**. Enter the name, district, planning 
 
 - **Prices** lists the existing rates for transport, activities, stays and meals. Filter by destination or search by item or ID. Keep the charge unit and visitor category in mind. Enter both amounts for a range, repeat the amount for a fixed rate or leave the maximum blank for a starting price.
 - **Quotes needed** lists records without a rate. Record evidence, the source, date and notes when filling a quote. Choosing **Quote needed** clears both amounts. A missing rate is distinct from a confirmed zero price. A charge can still be incomplete if timing, capacity or the unit is unknown.
+- **Simulated estimates** lists the 20 fallback ranges. Edit the assumed range or occupancy independently of the catalog price. Enter both sourced amounts and any confirmed capacity to retire the simulation for a line. A fixed zero is valid. Reopening a quote restores the simulation. Saving updates new searches and leaves existing saved itineraries unchanged.
 - **Users** lists accounts and active session counts. Search by name or email. **Sign out** ends a traveler’s sessions after confirmation. The traveler can sign in again. Role changes remain local to the management command.
 
 Saves update the live database. Reload an open traveler page and generate a fresh plan to see changes. If another edit supersedes yours, close the editor and refresh before retrying. Rerunning the seed preserves edits and archive decisions.
 
-The API checks the session and database membership on every admin request. The application role has read-only access to membership and limited catalog writes under [migration 0004](backend/migrations/versions/0004_admin_panel.py) and [migration 0005](backend/migrations/versions/0005_destination_management.py). It cannot delete destinations. The management command uses the database administrator. No existing account is promoted by migration or registration.
+The API checks the session and database membership on every admin request. The application role has read-only access to membership and limited catalog writes under [migration 0004](backend/migrations/versions/0004_admin_panel.py), [migration 0005](backend/migrations/versions/0005_destination_management.py) and [migration 0007](backend/migrations/versions/0007_simulated_rates.py). It cannot delete destinations. The management command uses the database administrator. No existing account is promoted by migration or registration.
 
 ## Try a recommendation
 
 1. From the home page, choose **Plan a trip**. Start in Kathmandu with three days, select **Group**, and enter four travelers and a total budget of NPR 60,000. Select **Nature** and **Wildlife**.
-2. Select **Find destinations**. Switch between **AI match** and **Shared interests**. In the seeded catalog, Chitwan should appear first in both lists with a riverfront walk and a jeep safari.
+2. Select **Find destinations**. Best Match should show Chitwan first with a riverfront walk, a jeep safari and NPR 1,064 remaining at the upper estimate. Switch to **AI Match** and **Shared Interests** to compare the other rankings.
 3. Select **Plan this trip** on the Chitwan card, or open its title and select **Choose this destination**. Check the three-day schedule and the group estimate of **NPR 47,336–58,936**. On mobile, open **Breakdown**. Expand **Lodging** and **Activities** to see the room and ticket calculations.
 4. Select **Edit trip**. Keep the same inputs and change the budget to NPR 50,000, then select **Build itinerary**. The upper estimate exceeds this budget by NPR 8,936. Repeat with NPR 20,000 to see a minimum shortfall of NPR 27,336.
 
@@ -234,24 +243,25 @@ Both flows passed in Chromium against the seeded database. Additional checks cov
 
 ## Phase 3 recommendations
 
-To upgrade an existing checkout, run `uv pip install -r requirements.txt` and `uv run python minilm.py` from `backend`, then restart FastAPI. No database migration is needed. The API never downloads weights during a request. Without verified files, it shows the shared-interest results with an offline notice.
+Follow the [upgrade instructions](#upgrade-an-existing-checkout) and run `uv run python minilm.py` from `backend` to enable AI Match. Restart FastAPI. The API never downloads weights during a request.
 
-Try an English note about boating and ziplining with **Nature** and **Adventure** to compare the two ranking methods. Choosing a result uses the same planner as choosing directly.
+Try an English note about boating and ziplining with **Nature** and **Adventure** to compare the three ranking methods. Choosing a result uses the same planner as choosing directly.
 
-- `POST /api/recommendations` accepts a trip without a selected destination. Both methods score the same destinations with outbound routes from Kathmandu. The response includes an `estimates` map keyed by destination ID. The browser hides unavailable schedules from both lists and shows the budget status for each pick. All destinations remain browsable.
+- `POST /api/recommendations` accepts a trip without a selected destination. The server builds one default plan per eligible destination and returns its summary in `estimates`, keyed by ID. Only trips with a schedule appear on cards. All published destinations remain browsable.
+- The default `rankings.hybrid` list includes schedulable destinations, ordered by descending `score` and then destination ID. Each row includes the six `components`, matched tags, matching scheduled visits, days with plans, budget status and categories needing prices. The UI reads monetary amounts from the same `estimates` map. Older APIs without this list still work.
 - [Sentence-BERT MiniLM](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41) runs locally on CPU with ONNX Runtime. The tokenizer truncates at 256 tokens. The model averages unpadded token embeddings and normalizes the resulting 384-dimensional vectors for cosine similarity.
 - Each server process precomputes catalog vectors at startup using the name, description, tags and distinct activity names. A change to the input text triggers a fresh embedding on the next request. The model revision has its own local directory and each model instance has its own cache. The service encodes the selected interests and optional English note per request without storing the note or its vector.
-- The baseline counts shared destination tags. Both methods break ties by destination ID. The API returns both full rankings. The browser shows up to three picks, hiding zero-overlap baseline entries. The cards show catalog evidence for the trip, without assigning individual words a model score.
+- The baseline counts shared destination tags. AI Match and Shared Interests return their full rankings before schedule filtering. All three methods break ties by destination ID. The browser shows up to three picks, hiding zero-overlap baseline entries.
 
 ### Reference cases
 
 [Six synthetic traveler profiles](backend/data/reference_profiles.json) include a hand-assigned grade for every destination. A grade of 2 means a strong fit for the stated experience, 1 a partial fit and 0 little or no support in the catalog. These grades describe interest fit only. See the [Phase 6 comparison](#phase-6-verification-and-ranking-evaluation) for how the planner uses these grades.
 
-The live model and PostgreSQL check scored all ten destinations for each profile. With the seeded catalog, both methods ranked Chitwan first for the wildlife group. For the lakeside profile, AI ranked Pokhara first while the tag tie put Chitwan first. Chromium checks covered switching methods, editing the trip, choosing a recommendation, the offline notice and mobile layouts.
+All three methods rank Chitwan first for the wildlife group. For the lakeside profile, AI Match ranks Pokhara first while Best Match and Shared Interests put Chitwan first. See the [Best Match evaluation](#best-match-evaluation) for the expanded results.
 
 ## Phase 4 itineraries and costs
 
-An existing Phase 3 checkout only needs a restart. No new packages, migrations or seed changes are required. Both entry points send a trip to `POST /api/itineraries`. The server validates each edit and rebuilds the schedule and charges from the catalog. A minimal example uses the default bus service.
+Both entry points send a trip to `POST /api/itineraries`. The server validates each edit and rebuilds the schedule and charges from the catalog. A minimal example uses the default bus service.
 
 ```sh
 curl --fail --show-error http://localhost:5173/api/itineraries \
@@ -269,7 +279,10 @@ The daily amounts and the category breakdown are two views of the same costs. **
 | Chitwan via Sauraha | Two days use the earlier outbound bus and the afternoon jeep safari. Three days allow a riverfront walk and a morning safari or cultural visit. The half-day safari takes up to seven travelers. The canoe and safari tour takes up to eight and reserves the day through sunset. A party beyond the selected tour's limit needs a confirmed group departure. |
 | Bhaktapur | Walk from Nyatapola Temple in Taumadhi Square to Dattatreya Square, then stop for lunch. The schedule allows 15 minutes between sights and 90 minutes by road each way. Lunch uses an existing meal allowance. Only overnight trips include a hotel stop. Confirm the rides and prices in advance. |
 | Pokhara, Janakpur and Lumbini | Allow at least two days for Pokhara or Janakpur and three for Lumbini. The plans identify missing stay, meal or activity prices. |
-| Bandipur, Nagarkot, Ghandruk and Langtang Valley | Incomplete connections, return times or trek stages prevent a usable schedule. Open a destination directly for the specific gap. |
+| Bandipur | At least two days. A direct private transfer and a 60-minute walk through the bazaar and Tundikhel, with a separate return journey. |
+| Nagarkot | A 45-minute daytime viewpoint visit. A day trip includes lunch before the return drive. Both new routes require [price confirmations](docs/catalog.md#supplemental-private-transfers). |
+| Ghandruk | Four days minimum. Take the Kathmandu bus to Pokhara, transfer to Kimche, walk up to Ghandruk and return via Kimche and Pokhara. |
+| Langtang Valley | Eleven days minimum. Travel via Syabrubesi and Lama Hotel, stop at Ghodatabela and Langtang village, reach Kyanjin Gompa, then return by trail and road. Includes two acclimatization days and a Kathmandu buffer. See the [trekking assumptions](docs/catalog.md#trekking-routes). |
 
 Times are local to Nepal. The planner uses the longer listed travel duration, checks timed departures and reserves time for walks and check-in or checkout. Where departure times are missing it assumes 07:00, or 06:00 for the six-hour private car allowance to Sauraha. Central stays allow 30 minutes at arrival and departure. Most local walks allow 15 minutes each way. Extra days are free time with meals and overnight costs where applicable. Confirm dates, opening hours, walking distances, prices and inclusions before traveling.
 
@@ -279,12 +292,12 @@ For the [four-person Chitwan demo](#try-a-recommendation), the two buses cost NP
 
 - Charikot and Sauraha assume two people per room, rounded up to whole rooms. Meal allowances cover one meal on a day trip, two on each overnight trip's arrival and departure days and three on intervening days.
 - **Use private car outbound** sets `outbound` to `private_car` for Chitwan. Five people require two four-seat cars. The return still uses the separately priced bus.
-- In Bhaktapur and Lumbini, open **Breakdown** on mobile to choose an entry fee. Select a rate only if the whole party qualifies. The API accepts an `entry_id` from `plan.entry_options`. Mixed or unconfirmed groups need a quote.
+- In Bhaktapur, Lumbini, Ghandruk and Langtang, open **Breakdown** on mobile to choose an entry fee. Select a rate only if the whole party qualifies. The API accepts an `entry_id` from `plan.entry_options`. Mixed or unconfirmed groups need a quote.
 - **Within budget** requires every charge and an upper estimate within the limit. **May exceed budget** means the range crosses the limit. **Over budget** shows the minimum shortfall. **Incomplete estimate** excludes unknown charges from the subtotal and never counts them as free. A scheduling failure returns `unavailable` with a reason and no days.
 
 ## Phase 5 nearby stops and cheaper trips
 
-Restart both servers after updating an existing Phase 4 checkout. The database, catalog and dependencies are unchanged.
+For installations from earlier phases, follow the [upgrade steps](#upgrade-an-existing-checkout) before restarting both servers.
 
 ### Try a nearby stop
 
@@ -321,7 +334,51 @@ The first option keeps the destination, group, trip length and activities. It ch
 
 The Phase 5 browser checks covered both Charikot options, a free day, cancel, undo, a failed update and retry, the Chitwan bus change, affordable alternatives and a budget with no match. Chromium checks used widths from 320 to 1440 pixels. The four-day PDF included both temples and the unpriced 4WD. The automated checks below also replay the previews against PostgreSQL and compare the confirmed schedule and costs.
 
+## Simulated estimates
+
+Bandipur, Nagarkot, Ghandruk and Langtang use [versioned assumptions](backend/data/simulated_rates.v1.json) for scheduled costs when a usable rate or capacity is missing. These fixed NPR ranges are demonstration inputs. Verify prices and trekking arrangements before traveling. The [catalog notes](docs/catalog.md#simulated-pricing) document units and exclusions.
+
+The API keeps the existing `incomplete` status for any simulation. New clients use `simulated` on the summary, charge groups and days to identify affected totals. The summary's `low` and `high` include the assumptions. Its `catalog_subtotal` excludes them, and `unresolved` names costs still missing. A charge's `simulation` records the range, unit and whether a price or capacity was assumed. Destination details keep the listed prices separate. Saved trips retain the original calculations.
+
+The [16-profile comparison](docs/simulation-results.md) adds [four trekking cases](backend/data/trek_profiles.json) to the original 12 synthetic requests. Each request runs twice against the same catalog and model. The eight-route comparison disables both trek connections and removes the new rates from Bandipur and Nagarkot. The order alternates to limit warm-up effects. Timings measure the local FastAPI request after startup, including all three ranking methods. The comparison simulates the earlier configuration in the current code.
+
+| Best Match | Eight routes | Ten routes |
+| --- | ---: | ---: |
+| Precision@3 | 0.3750 | 0.5000 |
+| nDCG@3 | 0.7273 | 0.9348 |
+| Displayed picks with missing charges | 37/47 | 28/47 |
+| Picks using simulations | 0/47 | 17/47 |
+| Complete picks within budget | 9/47 | 9/47 |
+| Median request time in one local run | 126.8 ms | 128.3 ms |
+
+These hand-graded cases include four requests aimed at the newly supported destinations. They measure repeatability and interest fit. They cannot establish real-world preference or pricing accuracy.
+
+## Best Match evaluation
+
+[Best Match](backend/recommendations.py) orders feasible schedules by a weighted score. The score is for comparing trips and does not estimate the probability of a booking.
+
+| Signal | Weight | How it is calculated |
+| --- | ---: | --- |
+| AI Match | 40% | MiniLM cosine similarity clipped to the range 0–1 |
+| Shared interests | 20% | Fraction of selected interests found in destination tags |
+| Group budget | 15% | 1 if within budget, 0.5 if the range crosses the budget, 0.25 if incomplete but the known upper subtotal fits, otherwise 0 |
+| Scheduled visits | 10% | Fraction of selected interests covered by the visits in this itinerary, counting each interest once |
+| Trip length | 10% | Fraction of days with a scheduled event, including travel |
+| Price completeness | 5% | Fraction of charge lines with a calculable total |
+
+Simulated charges earn half credit for completeness. With simulated costs the budget component is 0.5 if the upper estimate fits, 0.25 if the range crosses the limit and zero above budget. If charges are still missing, the only credit is 0.125 when the simulated upper subtotal fits. Simulated trips never receive **Within budget** or appear as cheaper alternatives. Over-budget and partially priced trips can still appear with warnings. When MiniLM is offline, Best Match rescales the remaining weights to total 100% and requires at least one matching destination or scheduled activity tag.
+
+### Previous six and eight-route comparison
+
+The [comparison report](docs/hybrid-results.md) separates the original six profiles from [six additional synthetic trips](backend/data/planner_profiles.json), including the same nature request at two budgets. Interest grades were assigned from the catalog before scoring. These examples have no independent traveler ratings.
+
+The previous evaluation compared the same responses with and without Bandipur and Nagarkot in both the candidates and the ideal rankings. On the original profiles, adding those two schedules raised Precision@3 from 0.4444 to 0.5556 for AI Match and from 0.3889 to 0.4444 for Best Match.
+
+Across all 12 trips with eight routes, Best Match returned **8 of 35 cards** with complete estimates within budget, compared with **4 of 35** for AI Match. AI Match returned 18 interest matches and Best Match returned 15. The grades only measure interest fit. In one local run after startup, the 12 FastAPI test requests took a median of 115.7 ms and a maximum of 380.5 ms. The `--timings` flag prints timing separately from the reproducible report.
+
 ## Phase 6 verification and ranking evaluation
+
+These historical results cover the original six routes before Best Match was added.
 
 MiniLM ranked relevant destinations higher on average across the [six reference cases](#reference-cases). The biggest constraint was route coverage. For the mountain villages request, MiniLM put Ghandruk, Langtang Valley and Bandipur first. None had enough data for a schedule, so both methods scored zero in the planner. Tag matching had the higher full-catalog nDCG for the shrine hike and old town cases. See the [picks and scores for every profile](docs/ranking-results.md).
 
@@ -345,12 +402,12 @@ MiniLM ranked relevant destinations higher on average across the [six reference 
 - Chromium rendered descriptions and notes as plain text and suppressed a source link containing credentials. Import and display checks restrict source links to HTTP(S). Cross-origin requests received no access grants. The submitted notes stayed out of API responses and routine test logs. Neither local database password appeared in tracked files, frontend assets or test logs.
 - The Python audit flagged [pytest's temporary directory handling](https://github.com/advisories/GHSA-6w46-j5rx-g56g). After upgrading pytest from 8.4.2 to 9.0.3, both `pip-audit` and `npm audit` reported no known vulnerabilities. These checks cover the local demo. Other browsers and a hosted HTTPS deployment remain untested.
 
-To reproduce the comparison and dependency checks, complete the [setup](#quick-start) and run from the repository root. An empty diff means the report matches.
+To reproduce the current [Best Match comparison](#simulated-estimates) and dependency checks, complete the [setup](#quick-start) with a fresh catalog and run from the repository root. An empty diff means the report matches.
 
 ```sh
 cd backend
 uv pip install -r requirements.txt
-uv run --env-file ../.env python evaluate.py | diff -u ../docs/ranking-results.md -
+uv run --env-file ../.env python evaluate.py --timings | diff -u ../docs/simulation-results.md -
 uv pip check
 packages=$(mktemp)
 uv pip freeze > "$packages"
@@ -392,7 +449,7 @@ The admin tests check guest and traveler denials, role changes, draft and cover 
 
 The account integration tests roll back their PostgreSQL changes. They exercise registration, returning users, linking, session expiry, profile edits, password changes, account deletion and logout. They also verify that another user’s account and sessions stay intact. A temporary signing key stands in for Google’s public-key service so the verifier runs without a personal Google account.
 
-The health tests use in-memory SQLite and simulate a connection failure. Catalog integration tests require the local migrated and seeded database. They exercise repeat imports in a temporary schema and read the live catalog through FastAPI. The planner tests cover capacity, budget boundaries, missing charges, conflicting starts, client-supplied totals and daily cost reconciliation. The live model check compares recommendation estimates with direct itinerary requests for all 60 profile and destination pairs.
+The health tests use in-memory SQLite and simulate a connection failure. Catalog integration tests require the local migrated and seeded database. They exercise repeat imports in a temporary schema and read the live catalog through FastAPI. The planner tests cover capacity, budget boundaries, missing charges, conflicting starts, client-supplied totals and daily cost reconciliation. The live model check compares recommendation estimates with direct itinerary requests for all 160 profile and destination pairs.
 
 ### Check the running services
 
@@ -423,6 +480,8 @@ A clean copy passed dependency installation, both API tests and the production b
 | 4 | Itineraries and party costs | Solo and group plans account for capacity and flag missing charges | Complete |
 | 5 | Nearby stops and budget fallback | Charikot offers both revision choices and cheaper options precede alternative destinations | Complete |
 | 6 | Testing, security and evaluation | Checks and defense cases pass and measured Precision@3 and nDCG@3 are recorded | Complete |
+| Best Match | Budget-aware recommendations and two new schedules | Compare three rankings across eight supported destinations and explain trip costs on each Best Match card | Complete |
+| Simulated estimates | Four sets of fallback costs and two trekking routes | All ten destinations support itineraries and budget warnings distinguish simulated costs | Complete |
 | Accounts | Email and Google sign-in and profile settings | A traveler can register, sign in, edit their profile, change their password, sign out and delete their account | Complete |
 | Admin | Manage destination listings, rates and traveler sessions | Administrators can create, preview, publish, edit, archive and restore destinations, resolve missing prices and sign out travelers | Complete |
 | 7 | Defense preparation | The documented walkthrough works after a clean restart with prepared data and model | Pending |

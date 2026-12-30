@@ -9,7 +9,18 @@ export type Place = Destination &
     status: "draft" | "published" | "archived";
     hub_locked: boolean;
   };
-export type Rate = Price & Versioned & { destination_id: string; name: string; kind: string | null };
+export type Rate = Price &
+  Versioned & {
+    destination_id: string;
+    name: string;
+    kind: string | null;
+    assumption?: {
+      low: number;
+      high: number;
+      capacity: number | null;
+      confirmed_capacity: number | null;
+    };
+  };
 export type Catalog = {
   destinations: Place[];
   prices: Rate[];
@@ -39,8 +50,54 @@ function RateFields({ item, evidence }: { item: Rate; evidence: string[] }) {
     <>
       <p>
         {item.visitor_category && item.visitor_category + " · "}
-        {item.charge_unit} · Prices in NPR
+        {item.simulation?.unit ?? item.charge_unit} · Prices in NPR
       </p>
+      {item.assumption && (
+        <fieldset className="admin-tip assumptions">
+          <legend>Simulated estimate</legend>
+          <p>
+            {item.simulation ? "In use for new plans." : "Inactive while the catalog price is complete."}{" "}
+            These values are kept separate from sourced prices.
+          </p>
+          <div className="amount-fields">
+            <label>
+              Minimum (NPR)
+              <input
+                type="number"
+                name="simLow"
+                min="0"
+                max="10000000"
+                required
+                defaultValue={item.assumption.low}
+              />
+            </label>
+            <label>
+              Maximum (NPR)
+              <input
+                type="number"
+                name="simHigh"
+                min="0"
+                max="10000000"
+                required
+                defaultValue={item.assumption.high}
+              />
+            </label>
+          </div>
+          {item.assumption.capacity && (
+            <label>
+              Assumed people per {item.id.startsWith("T") ? "vehicle" : "room"}
+              <input
+                type="number"
+                name="simCapacity"
+                min="1"
+                max="20"
+                required
+                defaultValue={item.assumption.capacity}
+              />
+            </label>
+          )}
+        </fieldset>
+      )}
       <label>
         Evidence
         <select
@@ -55,7 +112,9 @@ function RateFields({ item, evidence }: { item: Rate; evidence: string[] }) {
       </label>
       {quote ? (
         <p className="admin-tip">
-          Travelers will see a request for a quote. Saving clears both amounts.
+          {item.assumption
+            ? "The planner uses the simulated range until a complete price is available."
+            : "Travelers will see a request for a quote. Saving clears both amounts."}
         </p>
       ) : (
         <>
@@ -79,6 +138,19 @@ function RateFields({ item, evidence }: { item: Rate; evidence: string[] }) {
           <small>
             For a fixed price, enter the same amount twice. Leave the maximum blank for a starting price.
           </small>
+          {item.assumption?.capacity && (
+            <label>
+              Confirmed people per {item.id.startsWith("T") ? "vehicle" : "room"}
+              <input
+                type="number"
+                name="confirmedCapacity"
+                min="1"
+                max="20"
+                defaultValue={item.assumption.confirmed_capacity ?? ""}
+              />
+              <small>Leave blank to keep using the simulated capacity.</small>
+            </label>
+          )}
         </>
       )}
       <label>
@@ -122,7 +194,24 @@ export function AdminEditor({ item, catalog, close, saved }: Props) {
         setError("The maximum must be at least the minimum.");
         return;
       }
-      values = { ...source, low, high, evidence: form.get("evidence"), notes: form.get("notes") };
+      const assumption = item.assumption && {
+        low: Number(form.get("simLow")),
+        high: Number(form.get("simHigh")),
+        capacity: Number(form.get("simCapacity")) || null,
+        confirmed_capacity: Number(form.get("confirmedCapacity")) || null,
+      };
+      if (assumption && assumption.high < assumption.low) {
+        setError("The simulated maximum must be at least the minimum.");
+        return;
+      }
+      values = {
+        ...source,
+        low,
+        high,
+        evidence: form.get("evidence"),
+        notes: form.get("notes"),
+        assumption,
+      };
     }
     setBusy(true);
     setError("");

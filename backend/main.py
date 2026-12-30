@@ -21,7 +21,7 @@ from catalog import (
 from database import database_engine
 from itinerary import build_plan
 from minilm import MiniLM
-from recommendations import catalog_profiles, destination_text, rank
+from recommendations import catalog_profiles, destination_text, hybrid_rank, rank
 from revisions import budget_help
 from saved_trips import build_itinerary, snapshot
 from saved_trips import router as saved_trips_router
@@ -182,13 +182,13 @@ def recommend(trip: TripRequest) -> dict:
             options = planning_options(connection, checked["available_ids"])
     except SQLAlchemyError:
         raise HTTPException(503, "Catalog unavailable") from None
-    estimates = {
-        ref: build_plan(trip, ref, items)["summary"] for ref, items in options.items()
-    }
+    plans = {ref: build_plan(trip, ref, items) for ref, items in options.items()}
+    rankings = rank(trip, profiles, app.state.model)
+    rankings["hybrid"] = hybrid_rank(trip, rankings["baseline"], plans, options)
     return {
         **checked,
-        "rankings": rank(trip, profiles, app.state.model),
-        "estimates": estimates,
+        "rankings": rankings,
+        "estimates": {ref: plan["summary"] for ref, plan in plans.items()},
     }
 
 

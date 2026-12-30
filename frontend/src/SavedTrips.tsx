@@ -107,7 +107,11 @@ function TripList() {
                 {trip.party_size === 1 ? "traveler" : "travelers"}
               </p>
               <strong>
-                {trip.summary.status === "incomplete" ? "Incomplete estimate" : amount(trip.summary)}
+                {trip.summary.simulated
+                  ? "Simulated estimate · " + amount(trip.summary)
+                  : trip.summary.status === "incomplete"
+                    ? "Incomplete estimate"
+                    : amount(trip.summary)}
               </strong>
             </div>
             <div className="actions">

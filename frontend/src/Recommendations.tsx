@@ -1,7 +1,15 @@
 import { useState } from "react";
-import { ArrowUpRight, SlidersHorizontal } from "lucide-react";
-import { label, type Destination, type Match, type Rankings, type Result } from "./api";
-import { amount, BudgetBadge } from "./Itinerary";
+import { ArrowUpRight, CalendarDays, CircleCheck, SlidersHorizontal } from "lucide-react";
+import {
+  label,
+  type Destination,
+  type Estimate,
+  type HybridMatch,
+  type Match,
+  type Rankings,
+  type Result,
+} from "./api";
+import { amount, BudgetBadge, money, SimulationNote } from "./Itinerary";
 import { Photo } from "./Destinations";
 
 type Props = {
@@ -13,11 +21,78 @@ type Props = {
   error: string;
 };
 
+const methods = [
+  ["hybrid", "Best Match"],
+  ["semantic", "AI Match"],
+  ["baseline", "Shared Interests"],
+] as const;
+
+function Evidence({ match, days }: { match: HybridMatch; days: number }) {
+  const free = days - match.scheduled_days;
+  const interests = [...new Set([...match.matched_interests, ...match.activity_interests])];
+  return (
+    <div className="evidence">
+      {interests.length > 0 ? (
+        <p>
+          <CircleCheck /> Matches {interests.map(label).join(" · ")}
+        </p>
+      ) : (
+        <p>{match.description}</p>
+      )}
+      <p>
+        <CalendarDays />
+        {days}-day itinerary{free > 0 && ` · ${free} free ${free === 1 ? "day" : "days"}`}
+      </p>
+      {match.scheduled_activities.map((visit) => (
+        <p key={visit}>
+          <CircleCheck /> {visit}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function BudgetNote({ estimate, match }: { estimate: Estimate; match: HybridMatch }) {
+  if (estimate.status === "unavailable") return null;
+  return (
+    <div className="budget-note">
+      {estimate.remaining !== null && <p>{money(estimate.remaining)} left at the upper estimate.</p>}
+      {!estimate.simulated && match.missing_categories.length > 0 && (
+        <p className="risk">
+          Confirm prices for{" "}
+          {new Intl.ListFormat("en").format(match.missing_categories.map((name) => name.toLowerCase()))}.
+        </p>
+      )}
+      {estimate.shortfall > 0 && (
+        <p className="risk">
+          {estimate.simulated ? "Simulated minimum is " : "At least "}
+          {money(estimate.shortfall)} over budget.
+        </p>
+      )}
+      {estimate.possible_overrun !== null && (
+        <p className="risk">
+          {estimate.simulated
+            ? "Simulated costs may exceed"
+            : estimate.status === "incomplete"
+              ? "Known costs alone may exceed"
+              : "The upper estimate exceeds"}{" "}
+          your budget by {money(estimate.possible_overrun)}.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function Recommendations({ result, rankings, places, choose, pending, error }: Props) {
-  const [byTags, setByTags] = useState(!rankings.semantic);
+  const available = methods.filter(([key]) => rankings[key] != null);
+  const [selected, setSelected] = useState<keyof Rankings>(available[0][0]);
+  const method = rankings[selected] ? selected : available[0][0];
   const [requested, setRequested] = useState<string>();
-  const matches = (byTags ? rankings.baseline : rankings.semantic)?.filter(
-    (match) => (!byTags || match.overlap > 0) && result.estimates?.[match.id]?.status !== "unavailable",
+  const rows: (Match | HybridMatch)[] = rankings[method] ?? [];
+  const matches = rows.filter(
+    (match) =>
+      (method !== "baseline" || match.overlap > 0) &&
+      result.estimates?.[match.id]?.status !== "unavailable",
   );
   const group = result.party_size === 1 ? "1 traveler" : result.party_size + " travelers";
   const budget = result.budget_npr.toLocaleString("en-US");
@@ -32,14 +107,18 @@ export function Recommendations({ result, rankings, places, choose, pending, err
           </p>
         </div>
         <div className="tools">
-          {rankings.semantic && (
+          {available.length > 1 && (
             <div className="methods" role="group" aria-label="Ranking method">
-              <button disabled={pending} aria-pressed={!byTags} onClick={() => setByTags(false)}>
-                AI match
-              </button>
-              <button disabled={pending} aria-pressed={byTags} onClick={() => setByTags(true)}>
-                Shared interests
-              </button>
+              {available.map(([key, title]) => (
+                <button
+                  key={key}
+                  disabled={pending}
+                  aria-pressed={method === key}
+                  onClick={() => setSelected(key)}
+                >
+                  {title}
+                </button>
+              ))}
             </div>
           )}
           <a className="secondary" href="#plan" aria-label="Edit preferences">
@@ -49,10 +128,17 @@ export function Recommendations({ result, rankings, places, choose, pending, err
         </div>
       </div>
       {!rankings.semantic && (
-        <p role="status">AI matching is offline. Results use your selected interests only.</p>
+        <p role="status">AI matching is offline. Your preference note won't affect these results.</p>
       )}
+      <p className="method-note">
+        {method === "hybrid"
+          ? "Best Match weighs your interests, scheduled visits and trip length alongside your budget and any missing prices."
+          : method === "semantic"
+            ? "AI Match compares your interests and note with each destination’s description, tags and activities."
+            : "Shared Interests ranks places by the number of interests you have in common."}
+      </p>
       <div aria-live="polite" className="picks-list">
-        {!matches?.length ? (
+        {!matches.length ? (
           <p>
             No matching schedules for these preferences. Try more days or browse the full catalog below.
           </p>
@@ -66,7 +152,7 @@ export function Recommendations({ result, rankings, places, choose, pending, err
                 <div className="pick-body">
                   <div className="pick-top">
                     <span className="rank">
-                      #{i + 1} {i === 0 && match.overlap ? "Best match" : "Match"}
+                      #{i + 1} {i === 0 && method === "hybrid" ? "Best match" : "Match"}
                     </span>
                     {destination && (
                       <span className="district">{destination.district} district · Nepal</span>
@@ -78,23 +164,37 @@ export function Recommendations({ result, rankings, places, choose, pending, err
                       {match.name} <ArrowUpRight />
                     </a>
                   </h2>
-                  <p>
-                    {match.examples.length
-                      ? "Local activities — " + match.examples.join(" · ")
-                      : match.description}
-                  </p>
-                  {match.matched_interests.length > 0 && (
+                  {"score" in match ? (
+                    <>
+                      <Evidence match={match} days={result.days} />
+                      {estimate && <BudgetNote match={match} estimate={estimate} />}
+                    </>
+                  ) : (
+                    <p>
+                      {match.examples.length
+                        ? "Local activities — " + match.examples.join(" · ")
+                        : match.description}
+                    </p>
+                  )}
+                  {!("score" in match) && match.matched_interests.length > 0 && (
                     <div className="tags">
                       {match.matched_interests.map((tag) => (
                         <span key={tag}>{label(tag)}</span>
                       ))}
                     </div>
                   )}
+                  {estimate && <SimulationNote estimate={estimate} />}
                   <div className="pick-actions">
                     <div>
                       <small>
-                        {estimate?.status === "incomplete" ? "Known costs" : "Round-trip estimate"} ·{" "}
-                        {group}
+                        {estimate?.simulated
+                          ? estimate.unresolved?.length
+                            ? "Simulated subtotal"
+                            : "Simulated total"
+                          : estimate?.status === "incomplete"
+                            ? "Known costs"
+                            : "Round-trip estimate"}{" "}
+                        · {group}
                       </small>
                       <strong>{estimate ? amount(estimate) : "Check rates"}</strong>
                     </div>
@@ -122,7 +222,8 @@ export function Recommendations({ result, rankings, places, choose, pending, err
       </div>
       <p>
         Picks have a schedule for your trip length. Estimates cover the whole party and only the
-        activities in the itinerary. Incomplete estimates exclude missing charges.
+        activities in the itinerary. Missing charges are excluded. Best Match gives simulated costs less
+        weight.
       </p>
       <h2>All destinations</h2>
     </section>

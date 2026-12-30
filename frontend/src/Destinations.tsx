@@ -15,25 +15,34 @@ export function Loading({ error, retry }: { error: string; retry: () => void }) 
   );
 }
 
+const heroPhoto = "/photos/hero.jpg";
+
 export function fallbackPhoto(id?: string) {
-  return id && /^D(0[1-9]|10)$/.test(id) ? `/photos/${id}.jpg` : "/photos/hero.jpg";
+  return id && /^D(0[1-9]|10)$/.test(id) ? `/photos/${id}.jpg` : heroPhoto;
 }
 
 export function Photo({ id, uploaded, version }: { id: string; uploaded?: boolean; version?: string }) {
   const route = version ? "auth/admin/" : "";
+  const fallback = fallbackPhoto(id);
   const src = uploaded
     ? `/api/${route}destinations/${id}/cover${version ? "?v=" + version : ""}`
-    : fallbackPhoto(id);
+    : fallback;
+  const bundled = !uploaded && fallback !== heroPhoto;
   return (
     <img
+      key={src}
       className="photo"
+      srcSet={bundled ? `/photos/${id}-960.jpg 960w, ${src} 1920w` : undefined}
+      sizes={bundled ? "auto, (max-width: 767px) 100vw, 500px" : undefined}
       src={src}
       alt=""
       loading="lazy"
       onError={(e) => {
-        if (e.currentTarget.getAttribute("src") !== "/photos/hero.jpg") {
-          e.currentTarget.src = "/photos/hero.jpg";
-        }
+        const image = e.currentTarget;
+        const failed = image.currentSrc || image.src;
+        if (failed.endsWith(heroPhoto)) return;
+        image.removeAttribute("srcset");
+        image.src = failed.endsWith(fallback) ? heroPhoto : fallback;
       }}
     />
   );
@@ -125,7 +134,7 @@ function priceOf(option: Details["activities"][number]) {
 const sections = [
   ["activities", "Activities & admission"],
   ["transport", "Getting there"],
-  ["stays_and_meals", "Stays & meals"],
+  ["stays_and_meals", "Stays, meals & guides"],
 ] as const;
 
 export function DestinationPage({
@@ -200,6 +209,25 @@ export function DestinationPage({
                       <article key={option.id}>
                         <h3>{option.route ? `${option.route} · ${option.mode}` : option.name}</h3>
                         <strong>{priceOf(option)}</strong> · {option.charge_unit}
+                        {option.simulation && (
+                          <div className="simulation-note">
+                            <strong>Simulated estimate</strong>
+                            <p>
+                              NPR {option.simulation.low.toLocaleString("en-US")}–
+                              {option.simulation.high.toLocaleString("en-US")} · {option.simulation.unit}
+                              {option.simulation.capacity &&
+                                " · " + option.simulation.capacity + " people each"}
+                            </p>
+                            <p>
+                              {option.simulation.rate_assumed
+                                ? ["A24", "A29"].includes(option.id)
+                                  ? "Allowance for incidental expenses"
+                                  : "Planning allowance"
+                                : "Catalog price with assumed capacity"}
+                              . Confirm before booking.
+                            </p>
+                          </div>
+                        )}
                         <p>
                           {[
                             option.visitor_category,
@@ -212,7 +240,8 @@ export function DestinationPage({
                         </p>
                         <p>{option.notes}</p>
                         <small>
-                          Checked {option.checked_on} · <Source url={option.source_url} />
+                          {option.simulation?.rate_assumed ? "Catalog reference only · " : ""}Checked{" "}
+                          {option.checked_on} · <Source url={option.source_url} />
                         </small>
                       </article>
                     ))}

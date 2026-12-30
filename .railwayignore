@@ -1,0 +1,12 @@
+.git/
+**/.env*
+**/.venv/
+**/__pycache__/
+**/.models/
+**/.pytest_cache/
+**/.ruff_cache/
+**/node_modules/
+**/dist/
+**/.vercel/
+output/
+docs/

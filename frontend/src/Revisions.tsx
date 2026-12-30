@@ -141,12 +141,11 @@ export function Revisions({ result, uploaded, plan, places, apply, pending, erro
                 {choice.summary.status !== "unavailable" && choice.summary.shortfall > 0 && (
                   <p className="risk">At least {money(choice.summary.shortfall)} over your budget.</p>
                 )}
-                {choice.summary.status !== "unavailable" &&
-                  choice.summary.possible_overrun !== null && (
-                    <p className="risk">
-                      The upper estimate is {money(choice.summary.possible_overrun)} over budget.
-                    </p>
-                  )}
+                {choice.summary.status !== "unavailable" && choice.summary.possible_overrun !== null && (
+                  <p className="risk">
+                    The upper estimate is {money(choice.summary.possible_overrun)} over budget.
+                  </p>
+                )}
                 {error && (
                   <p className="risk" role="alert">
                     {error}
@@ -164,9 +163,7 @@ export function Revisions({ result, uploaded, plan, places, apply, pending, erro
             </>
           ) : (
             !place.reason && (
-              <p className="alert">
-                This ticket or schedule is unavailable. Choose a different option.
-              </p>
+              <p className="alert">This ticket or schedule is unavailable. Choose a different option.</p>
             )
           )}
         </div>
@@ -194,14 +191,22 @@ export function Revisions({ result, uploaded, plan, places, apply, pending, erro
                 </span>
                 {d.low !== null && (
                   <small>
-                    {d.incomplete && "Known "}
+                    {d.simulated ? "Simulated " : d.incomplete && "Known "}
                     {amount(d)}
                   </small>
                 )}
               </div>
             ))}
             <div className="cost-row">
-              <strong>{plan.summary.status === "incomplete" ? "Known costs" : "Trip total"}</strong>
+              <strong>
+                {plan.summary.simulated
+                  ? plan.summary.unresolved?.length
+                    ? "Simulated subtotal"
+                    : "Simulated total"
+                  : plan.summary.status === "incomplete"
+                    ? "Known costs"
+                    : "Trip total"}
+              </strong>
               <strong>{amount(plan.summary)}</strong>
             </div>
             <BudgetBadge estimate={plan.summary} />

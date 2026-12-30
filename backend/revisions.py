@@ -232,7 +232,9 @@ def budget_help(trip, plan, options, destinations):
             continue
         for early in [False, True] if ref == "D02" else [False]:
             alternative = build_plan(trip, ref, options[ref], early_buses=early)
-            if alternative["summary"]["status"] == "within":
+            if alternative["summary"]["status"] == "within" and not alternative[
+                "summary"
+            ].get("simulated"):
                 result["alternatives"].append(
                     {
                         "id": ref,

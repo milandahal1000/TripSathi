@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
+from catalog import planning_rate
 from itinerary import build_plan
 from main import app, engine
 from revisions import budget_help, calculate, missing, revised_plan
@@ -29,8 +30,14 @@ TRIP = {
 def options():
     data = catalog_rows(json.loads(SNAPSHOT.read_text()))
     prices = {r["id"]: r for r in data["prices"]}
+    assumptions = {
+        r["id"]: dict(r, confirmed_capacity=None) for r in data["simulated_rates"]
+    }
     result = {
-        name: {r["id"]: {**r, **prices[r["id"]]} for r in data[name]}
+        name: {
+            r["id"]: planning_rate({**r, **prices[r["id"]]}, assumptions.get(r["id"]))
+            for r in data[name]
+        }
         for name in ("transport", "activities", "stays_and_meals")
     }
     for leg in data["route_legs"]:
@@ -45,6 +52,43 @@ def plan(options, ref="D02", car=False, entry_id=None, **changes):
 
 def lines(result):
     return {row["id"]: row for c in result["charges"] for row in c["lines"]}
+
+
+@pytest.mark.parametrize(
+    "ref,days,arrival,visit,duration,back,return_id",
+    [
+        ("D04", 2, "13:00", "A24", 60, "13:00", "T31"),
+        ("D06", 1, "09:30", "A29", 45, "15:00", "T33"),
+        ("D06", 3, "09:30", "A29", 45, "09:00", "T33"),
+    ],
+)
+def test_private_transfers(
+    options, ref, days, arrival, visit, duration, back, return_id
+):
+    result = plan(options, ref, days=days)
+    assert result["summary"]["status"] == "incomplete"
+    assert result["summary"]["simulated"] and result["summary"]["remaining"] is None
+    assert result["summary"]["low"] > 0 and not result["summary"]["unresolved"]
+    assert lines(result)[return_id]["simulation"]["capacity"] == 4
+    assert lines(result)[visit]["source_url"] is None
+    events = [e for d in result["days"] for e in d["events"]]
+    assert events[0]["end"] == arrival
+    assert events[-1]["end"] == back
+    assert "Kathmandu" in events[-1]["name"] and "capacity" in events[-1]["note"]
+    assert all("bus" not in e["name"] for e in events)
+    assert [e["visit_minutes"] for e in events if e["kind"] == "activity"] == [duration]
+    assert not any("sunrise" in e["name"].lower() for e in events)
+    options["transport"].pop(return_id)
+    assert plan(options, ref, days=days)["summary"]["status"] == "unavailable"
+
+
+def test_new_route_boundaries(options):
+    assert not plan(options, "D04", days=1)["days"]
+    for ref, days in (("D09", 4), ("D10", 11)):
+        assert not plan(options, ref, days=days - 1)["days"]
+        assert len(plan(options, ref, days=days)["days"]) == days
+    options["transport"]["T32"]["legs"][0]["max_minutes"] = None
+    assert not plan(options, "D06", days=1)["days"]
 
 
 @pytest.mark.parametrize(
@@ -83,6 +127,51 @@ def test_budget_edges(options, budget, status):
     assert s["remaining"] == (0 if status == "within" else None)
     assert s["possible_overrun"] == (58936 - budget if status == "range" else None)
     assert s["per_person_high"] == 14734
+
+
+def test_simulated_rates_preserve_missing_and_catalog_costs(options):
+    result = plan(options, "D04", days=2, party_size=5)
+    costs = lines(result)
+    assert costs["H25"]["quantity"] == 3
+    assert costs["M05"]["quantity"] == 20
+    assert costs["T30"]["quantity"] == costs["T31"]["quantity"] == 2
+    assert result["summary"]["low"] == 4 * 12000 + 3 * 1800 + 20 * 300
+    assert result["summary"]["high"] == 4 * 16000 + 3 * 3000 + 20 * 600 + 5 * 300
+    assert all(
+        line["simulation"] and line["source_url"] is None for line in costs.values()
+    )
+    options["stays_and_meals"].pop("M05")
+    assert plan(options, "D04", days=2)["summary"]["unresolved"] == [
+        "4 meals per traveler"
+    ]
+
+
+def test_ghandruk_connections_and_entry(options):
+    result = plan(options, "D09", days=4, party_size=2, entry_id="A50")
+    costs = lines(result)
+    assert result["summary"]["catalog_subtotal"]["low"] == 2 * (1163 + 1261 + 1000)
+    assert costs["M09"]["quantity"] == 4
+    assert costs["H27"]["quantity"] == 3
+    assert result["summary"]["unresolved"] == ["TIMS card"]
+    assert result["days"][-1]["events"][-1]["name"].endswith("Kathmandu")
+    options["transport"].pop("T35")
+    assert not plan(options, "D09", days=4)["days"]
+
+
+def test_langtang_rest_buffer_and_tims(options):
+    result = plan(options, "D10", days=11, entry_id="A44")
+    costs = lines(result)
+    assert not result["summary"]["unresolved"]
+    assert result["summary"]["catalog_subtotal"]["high"] == 4 * (1500 + 1000)
+    assert costs["M10"]["quantity"] == 8 * 4
+    assert costs["A51"]["quantity"] == 4
+    days = result["days"]
+    assert all("Acclimatization" in days[i]["title"] for i in (3, 6))
+    assert "Kathmandu" in days[9]["events"][-1]["name"]
+    assert days[10]["events"][0]["kind"] == "free"
+    assert len(plan(options, "D10", days=11)["summary"]["unresolved"]) == 2
+    options["activities"].pop("A46")
+    assert not plan(options, "D10", days=11)["days"]
 
 
 def test_shared_transfer_and_quotes(options):
@@ -173,7 +262,7 @@ def test_no_impossible_or_duplicate_safari(options):
 
 def test_every_route_and_day_reconciles(options):
     for index in range(1, 11):
-        for duration in (1, 2, 3, 4, 30):
+        for duration in (1, 2, 3, 4, 11, 30):
             result = plan(options, f"D{index:02}", days=duration)
             summary = result["summary"]
             if not result["days"]:
@@ -379,7 +468,7 @@ def test_cheaper_transport_before_affordable_alternatives(
     )
     places = [
         {"id": ref, "name": ref, "tags": ["nature"]}
-        for ref in ["D01", "D03", "D07", "D10"]
+        for ref in ["D01", "D03", "D04", "D06", "D07", "D09", "D10"]
     ]
     catalog = {p["id"]: options for p in places}
     catalog["D02"] = options

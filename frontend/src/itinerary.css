@@ -45,6 +45,8 @@
 .rate small, .rate div, #costs > .totals + p { font-size: 12px; }
 .rate p { margin-top: 4px; }
 .rate .link { font-size: 12px; }
+.category summary small { color: #75410a; font-size: 11px; }
+.event small { display: block; color: var(--muted); margin-top: 4px; }
 .totals { background: var(--sand); padding: 14px; border-radius: 12px; margin: 22px 0 14px; font-size: 13px; }
 .totals .cost-row { gap: 2px 8px; }
 .totals .cost-row + .cost-row, .totals p { margin-top: 10px; }
@@ -86,19 +88,20 @@
   .request .actions { gap: 12px; }
 }
 @media print {
+  .event small { display: none; }
   header, footer, .itinerary button, .itinerary a, .mobile-total, .transport-choice, .request,
   #costs > p:first-of-type, .category summary svg, .timeline [role=status], .admission { display: none; }
   .itinerary, .plan-grid, .timeline, .breakdown, #costs:not(.expanded) { display: block; }
   .itinerary { width: 100%; padding: 0; }
   .itinerary .section-head { margin-bottom: 12px; }
-  .breakdown { margin: 0; }
+  .itinerary .breakdown { margin: 0; position: static; }
   .category::details-content { content-visibility: visible; }
   .category summary { padding-block: 5px; }
   .rate { padding: 4px 0; font-size: 12px; }
   .rate p, .rate small { display: inline; margin-left: 8px; }
-  .totals, .category, .timeline, .day, .event { break-inside: avoid; }
+  .totals, .category, .day, .event { break-inside: avoid; }
   .day { margin: 10px 0; padding: 14px; }
-  .event { grid-template-columns: 72px 1fr; gap: 12px; }
+  .itinerary .event { grid-template-columns: 72px 1fr; gap: 12px; }
   .event + .event { margin-top: 10px; }
   .marker { display: none; }
   .event p { margin-top: 0; }
@@ -106,3 +109,44 @@
 .trip-saved { display: inline-flex; align-items: center; gap: 6px; color: var(--green); }
 .itinerary .section-head .actions { gap: 10px; }
 .itinerary .section-head .actions > :is(a,button) { padding-inline: 16px; }
+
+/* Itinerary refinement */
+.itinerary .section-head { align-items: center; }
+.itinerary .section-head h1 { color: var(--green-dark); font-size: clamp(38px, 5vw, 56px); line-height: 1; }
+.itinerary .meta { margin-top: 12px; }
+.itinerary .meta .eyebrow { background: var(--mint); color: var(--green); border: 1px solid #d3e5d9; }
+.plan-grid { gap: 28px; }
+.timeline { gap: 18px; }
+.day, .request, #costs { border-color: var(--line); box-shadow: var(--shadow-sm); }
+.day { background: rgba(255, 255, 255, .88); border-radius: 18px; }
+.day:hover { box-shadow: var(--shadow-md); }
+.day-head { padding-bottom: 14px; border-bottom-color: var(--line); }
+.day-head .rank { padding: 6px 10px; background: var(--sand); }
+@media screen and (min-width: 1024px) {
+  .event { grid-template-columns: 74px 36px 1fr; gap: 16px; }
+}
+.event time { font-variant-numeric: tabular-nums; color: var(--green); }
+.marker svg { box-shadow: 0 0 0 5px rgba(230, 241, 235, .72); }
+.event h3 { color: var(--green-dark); }
+.event p { line-height: 1.6; }
+.breakdown { border-radius: 18px; background: rgba(255, 255, 255, .90); box-shadow: var(--shadow-md); position: sticky; top: 92px; }
+.breakdown > #costs { box-shadow: none; border: 0; }
+.totals { border: 1px solid #d9e8de; background: var(--mint); }
+.totals strong { font-size: 21px; }
+.budget-badge { border: 1px solid #efd7b3; }
+.budget-badge.within { border-color: #c7dfd0; }
+.category summary { padding-block: 14px; }
+.category summary:hover { color: var(--green-dark); }
+.request { background: var(--sand); border-color: #e4dac8; }
+.request .summary { color: var(--green-dark); font-weight: 600; }
+.added-stops, .savings { border-radius: 18px; box-shadow: var(--shadow-sm); }
+.added-stops { background: var(--mint); border-color: #cfe2d5; }
+.savings { background: #fffaf1; border-color: #e8c991; }
+.transport-choice { padding: 10px 12px; border-radius: 12px; background: var(--sand); }
+
+@media (max-width: 767px) {
+  .itinerary .section-head h1 { font-size: 38px; }
+  .breakdown { position: static; box-shadow: none; border-radius: 0; }
+  .day { border-radius: 14px; }
+  .event { grid-template-columns: 34px 1fr; }
+}

@@ -17,6 +17,9 @@ class Budget:
         """A tariff is charged once even if the journey has multiple legs."""
         people = self.trip.party_size
         item = option or {}
+        simulation = item.get("simulation")
+        if simulation:
+            item = {**item, **simulation, "charge_unit": simulation["unit"]}
         unit = item.get("charge_unit")
         capacity = None
         if unit in {
@@ -27,11 +30,17 @@ class Budget:
             "Person / entry",
             "Person / admission",
             "Person / ticket",
+            "Person / guide day",
+            "Person / visit",
         }:
             multiplier = people
-        elif unit == "Room / night" and item["id"] in {"H09", "H10"}:
-            capacity = ROOM_SIZE
-            multiplier = ceil(people / capacity)
+        elif unit == "Room / night":
+            capacity = (
+                ROOM_SIZE if item["id"] in {"H09", "H10"} else item.get("capacity")
+            )
+            multiplier = ceil(people / capacity) if capacity else None
+            if not capacity:
+                reason = "Confirm the room occupancy and nightly price."
         elif unit and unit.startswith("Vehicle /"):
             capacity = item.get("capacity")
             if not capacity:
@@ -62,6 +71,9 @@ class Budget:
             else:
                 total["low"] = (total["low"] or 0) + count * multiplier * low
                 total["high"] = (total["high"] or 0) + count * multiplier * high
+                if simulation:
+                    total["simulated"] = True
+        assumed_price = simulation and simulation["rate_assumed"]
         self.lines.append(
             {
                 "category": category,
@@ -72,9 +84,12 @@ class Budget:
                 "unit": unit,
                 "rate_low": low,
                 "rate_high": high,
-                "evidence": item.get("evidence"),
-                "source_url": item.get("source_url"),
-                "checked_on": item.get("checked_on"),
+                "evidence": "Simulated estimate"
+                if assumed_price
+                else item.get("evidence"),
+                "source_url": None if assumed_price else item.get("source_url"),
+                "checked_on": None if assumed_price else item.get("checked_on"),
+                **({"simulation": simulation} if simulation else {}),
                 "reason": reason,
                 "low": None if reason else low * quantity,
                 "high": None if reason else high * quantity,
@@ -93,6 +108,11 @@ class Budget:
                     "name": name,
                     "lines": lines,
                     "incomplete": len(known) != len(lines),
+                    **(
+                        {"simulated": True}
+                        if any("simulation" in l for l in known)
+                        else {}
+                    ),
                     "low": sum(row["low"] for row in known) if known else None,
                     "high": sum(row["high"] for row in known) if known else None,
                 }
@@ -105,7 +125,9 @@ class Budget:
         high = sum(line["high"] for line in known)
         people = self.trip.party_size
         budget = self.trip.budget_npr
-        if len(known) != len(self.lines):
+        catalog = [line for line in known if "simulation" not in line]
+        simulated = len(catalog) < len(known)
+        if simulated or len(known) != len(self.lines):
             status = "incomplete"
         elif low > budget:
             status = "over"
@@ -114,6 +136,20 @@ class Budget:
         else:
             status = "within"
         return {
+            **(
+                {
+                    "simulated": True,
+                    "catalog_subtotal": {
+                        key: sum(line[key] for line in catalog) if catalog else None
+                        for key in ("low", "high")
+                    },
+                    "unresolved": [
+                        line["name"] for line in self.lines if line["reason"]
+                    ],
+                }
+                if simulated
+                else {}
+            ),
             "status": status,
             "low": low if known else None,
             "high": high if known else None,

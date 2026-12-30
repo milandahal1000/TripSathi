@@ -11,7 +11,7 @@
 .account-trigger b { max-width: 110px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .account { padding: 0; width: 440px; max-width: calc(100% - 24px); max-height: calc(100dvh - 32px); overscroll-behavior: contain; }
 .account::backdrop { background: #0e251db3; backdrop-filter: blur(3px); }
-.account-cover { background: var(--green) url(/photos/D09.jpg) center 42% / cover; height: 100px; padding: 12px; }
+.account-cover { background: var(--green) url(/photos/D09-960.jpg) center / cover; height: 100px; padding: 12px; }
 .account-cover button { float: right; width: 36px; height: 36px; border-radius: 50%; background: white; }
 .account-body, .account form, .account label { display: flex; flex-direction: column; gap: 16px; }
 .account-body { font-weight: 400; padding: 24px 32px 28px; text-align: left; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
@@ -52,6 +52,30 @@
   .account-body { padding-block: 16px; }
 }
 .account h2:focus { outline: none; }
+
+/* Account refinement */
+.account { border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow-lg); overflow: hidden; }
+.account-cover { height: 126px; position: relative; }
+.account-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(18, 52, 38, .24), transparent 65%); pointer-events: none; }
+.account-cover button { position: relative; z-index: 1; box-shadow: var(--shadow-sm); }
+.account-body { padding: 30px 34px 32px; }
+.account h2 { font-size: 30px; color: var(--green-dark); }
+.account input { border-color: var(--line-strong); background: #fffefa; }
+.account input:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 4px rgba(30, 77, 58, .10); }
+.account .primary { box-shadow: 0 8px 18px rgba(18, 52, 38, .15); }
+.google-button { padding: 4px 0; }
+.or { margin-block: 2px; }
+.profile-summary { border: 1px solid #e4dac8; }
+.profile-options { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; }
+.profile-options button { padding-inline: 14px; background: rgba(255, 255, 255, .62); }
+.profile-options button:hover { background: var(--mint); text-decoration: none; }
+.profile-notice { border: 1px solid #cfe2d5; }
+
+@media (max-width: 767px) {
+  .account { border-radius: 16px; }
+  .account-cover { height: 96px; }
+  .account-body { padding: 24px 20px 24px; }
+}
 .profile-summary, .profile-options button, .profile-footer, .profile-notice, .profile-actions {
   display: flex; align-items: center; gap: 12px;
 }

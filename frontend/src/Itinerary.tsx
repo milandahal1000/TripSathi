@@ -64,14 +64,29 @@ export function Step({ event }: { event: Stop }) {
               : "Tour starts at " +
                 time(event.start) +
                 (event.end ? " and ends at " + time(event.end) : "")}
-            {event.back_at && " · Back at your hotel around " + time(event.back_at)}
+            {event.back_at && " · Back around " + time(event.back_at)}
           </p>
         )}
         {(event.note || event.kind === "transport") && (
           <p>
             {event.kind === "transport" && event.end && "Arrive around " + time(event.end) + ". "}
+            {event.kind === "activity" &&
+              event.source_url &&
+              event.end &&
+              "Allow until " + time(event.end) + ". "}
             {event.note}
           </p>
+        )}
+        {event.source_url && (
+          <small>
+            Route timing · <Source url={event.source_url} />
+          </small>
+        )}
+        {event.permit_url && (
+          <small>
+            {" "}
+            Trek permits · <Source url={event.permit_url} />
+          </small>
         )}
       </div>
     </li>
@@ -94,7 +109,19 @@ export function amount({ low, high }: Amount) {
   return money(low) + (high === low ? "" : "–" + high.toLocaleString("en-US"));
 }
 export function BudgetBadge({ estimate }: { estimate: Estimate }) {
+  if (estimate.simulated) return <span className="budget-badge simulated">Simulated estimate</span>;
   return <span className={"budget-badge " + estimate.status}>{labels[estimate.status]}</span>;
+}
+
+export function SimulationNote({ estimate }: { estimate: Estimate }) {
+  if (!estimate.simulated) return null;
+  return (
+    <div className="simulation-note">
+      <strong>Includes simulated costs</strong>
+      <p>Some prices or capacities are assumptions. Confirm rates before booking.</p>
+      {!!estimate.unresolved?.length && <p>Still missing · {estimate.unresolved.join(" · ")}</p>}
+    </div>
+  );
 }
 
 function Breakdown({
@@ -115,8 +142,12 @@ function Breakdown({
       <div className="mobile-total">
         <div>
           <small>
-            {partial ? "Incomplete estimate" : "Trip estimate"} · {result.party_size}{" "}
-            {group ? "travelers" : "traveler"}
+            {estimate.simulated
+              ? "Simulated estimate"
+              : partial
+                ? "Incomplete estimate"
+                : "Trip estimate"}{" "}
+            · {result.party_size} {group ? "travelers" : "traveler"}
           </small>
           <strong>{total}</strong>
           {!expanded && !partial && <BudgetBadge estimate={estimate} />}
@@ -138,6 +169,7 @@ function Breakdown({
         <p>
           Open each item to see prices for {result.party_size} {group ? "travelers" : "traveler"}.
         </p>
+        <SimulationNote estimate={estimate} />
         {changeEntry && plan.entry_options.length > 0 && (
           <label className="admission">
             Entry fee for your group
@@ -167,6 +199,7 @@ function Breakdown({
               <span>
                 <ChevronDown />
                 {category.name}
+                {category.simulated && <small>Simulated</small>}
               </span>
               <strong>
                 {category.low === null ? "Check price" : amount(category)}
@@ -187,21 +220,41 @@ function Breakdown({
                     <small>
                       {line.unit}
                       {line.capacity && " · Up to " + line.capacity + " people each"}
+                      {line.simulation?.capacity_assumed && " (assumed)"}
                     </small>
                   </>
                 )}
                 <div>
                   {line.evidence} {line.checked_on && " · Checked " + line.checked_on}{" "}
                   {line.source_url && <Source url={line.source_url} />}
+                  {line.simulation && !line.simulation.rate_assumed && " · Simulated capacity"}
                 </div>
               </div>
             ))}
           </details>
         ))}
         <div className="totals" aria-live="polite">
+          {estimate.catalog_subtotal && (
+            <div className="cost-row">
+              <span>Catalog subtotal</span>
+              <b>
+                {estimate.catalog_subtotal.low === null
+                  ? "No priced items"
+                  : amount(estimate.catalog_subtotal)}
+              </b>
+            </div>
+          )}
           <div className="cost-row">
             <span>
-              {partial && estimate.low !== null ? "Known costs" : group ? "Group total" : "Trip total"}
+              {estimate.simulated
+                ? estimate.unresolved?.length
+                  ? "Simulated subtotal"
+                  : "Simulated total"
+                : partial && estimate.low !== null
+                  ? "Known costs"
+                  : group
+                    ? "Group total"
+                    : "Trip total"}
             </span>
             <strong>{total}</strong>
           </div>
@@ -223,7 +276,7 @@ function Breakdown({
           )}
           {estimate.shortfall > 0 && (
             <div className="cost-row risk">
-              <span>Short by at least</span>
+              <span>{estimate.simulated ? "Simulated minimum overrun" : "Short by at least"}</span>
               <b>{money(estimate.shortfall)}</b>
             </div>
           )}
@@ -233,7 +286,7 @@ function Breakdown({
               <b>{money(estimate.possible_overrun)}</b>
             </div>
           )}
-          {partial && (
+          {partial && !estimate.simulated && (
             <p className="risk" role="alert">
               We can’t tell if this trip fits your budget until you confirm the missing prices.
             </p>
@@ -366,9 +419,14 @@ function Savings({
         <>
           <p className="risk">
             {best.shortfall > 0
-              ? "Still at least " + money(best.shortfall) + " over budget."
+              ? (best.simulated ? "The simulated minimum is " : "Still at least ") +
+                money(best.shortfall) +
+                " over budget."
               : best.possible_overrun !== null
-                ? "The upper estimate exceeds your budget by " + money(best.possible_overrun) + "."
+                ? (best.simulated ? "The simulated upper estimate" : "The upper estimate") +
+                  " exceeds your budget by " +
+                  money(best.possible_overrun) +
+                  "."
                 : "The known costs fit. Confirm the missing prices before you decide."}
           </p>
           {alternatives.length ? (
@@ -487,7 +545,13 @@ export function Itinerary({
             )}
             {previous?.plan && previous.plan.summary.low != null && (
               <p role="status">
-                Previous {previous.plan.summary.status === "incomplete" ? "known costs" : "estimate"} ·{" "}
+                Previous{" "}
+                {previous.plan.summary.simulated
+                  ? "simulated estimate"
+                  : previous.plan.summary.status === "incomplete"
+                    ? "known costs"
+                    : "estimate"}{" "}
+                ·{" "}
                 {previous.plan.car !== plan.car &&
                   (previous.plan.car ? "Private car outbound · " : "Bus outbound · ")}
                 {amount(previous.plan.summary)} · {previous.days} {previous.days === 1 ? "day" : "days"}{" "}
@@ -536,7 +600,7 @@ function Schedule({ plan }: { plan: Plan }) {
             <h2>{day.title}</h2>
             {day.low !== null && (
               <small>
-                {day.incomplete ? "Known costs " : "Est. "}
+                {day.simulated ? "Simulated " : day.incomplete ? "Known costs " : "Est. "}
                 {amount(day)}
               </small>
             )}

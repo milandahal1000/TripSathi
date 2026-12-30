@@ -1,6 +1,16 @@
 from sqlalchemy import select
 
 from catalog import activities, destinations, prices, published_destinations
+from itinerary import VISITS
+
+WEIGHTS = {
+    "semantic": 40,
+    "interests": 20,
+    "budget": 15,
+    "activities": 10,
+    "duration": 10,
+    "completeness": 5,
+}
 
 
 def catalog_profiles(connection, available_ids=None):
@@ -69,3 +79,89 @@ def rank(trip, profiles, model):
         "semantic": ordered("cosine") if model else None,
         "baseline": ordered("overlap"),
     }
+
+
+def budget_fit(summary, limit):
+    if summary.get("simulated"):
+        if summary["unresolved"]:
+            return 0.125 if summary["high"] <= limit else 0
+        if summary["high"] <= limit:
+            return 0.5
+        return 0.25 if summary["low"] <= limit else 0
+    if summary["status"] == "incomplete":
+        high = summary["high"]
+        return 0.25 if high is not None and high <= limit else 0
+    return {"within": 1, "range": 0.5, "over": 0}[summary["status"]]
+
+
+def hybrid_rank(trip, matches, plans, options):
+    """Score the exact default schedule behind each card, reusing the two rankers."""
+    interests = set(trip.interests)
+    ranked = []
+    for match in matches:
+        ref = match["id"]
+        plan = plans.get(ref)
+        if not plan or not plan["days"]:
+            continue
+        summary = plan["summary"]
+        lines = [line for group in plan["charges"] for line in group["lines"]]
+        # Walking stages can be covered by a guide charge rather than tickets.
+        covered = set()
+        visits = []
+        keys = [line["id"] for line in lines]
+        keys.extend(
+            event["visit_id"]
+            for day in plan["days"]
+            for event in day["events"]
+            if "visit_id" in event
+        )
+        for key in dict.fromkeys(keys):
+            if key in VISITS:
+                tags = interests.intersection(options[ref]["activities"][key]["tags"])
+                if tags:
+                    covered.update(tags)
+                    visits.append(VISITS[key])
+
+        cosine = match["cosine"]
+        if cosine is None and not (match["overlap"] or covered):
+            continue
+        scheduled = sum(
+            any(event["kind"] != "free" for event in day["events"])
+            for day in plan["days"]
+        )
+        components = {
+            "semantic": None if cosine is None else max(0, min(1, cosine)),
+            "interests": match["overlap"] / len(interests),
+            "budget": budget_fit(summary, trip.budget_npr),
+            "activities": len(covered) / len(interests),
+            "duration": scheduled / trip.days,
+            "completeness": sum(
+                0.5 if "simulation" in line else 1
+                for line in lines
+                if line["low"] is not None
+            )
+            / len(lines)
+            if lines
+            else 0,
+        }
+        # Exclude only unavailable signals. A genuine zero keeps its weight.
+        weights = {k: w for k, w in WEIGHTS.items() if components[k] is not None}
+        score = sum(w * components[k] for k, w in weights.items()) / sum(
+            weights.values()
+        )
+        ranked.append(
+            {
+                **match,
+                "examples": visits[:2],
+                "score": score,
+                "components": components,
+                "scheduled_activities": visits,
+                "activity_interests": sorted(covered),
+                "scheduled_days": scheduled,
+                "budget_status": summary["status"],
+                "missing_categories": [
+                    g["name"] for g in plan["charges"] if g["incomplete"]
+                ],
+            }
+        )
+    return sorted(ranked, key=lambda row: (-row["score"], row["id"]))

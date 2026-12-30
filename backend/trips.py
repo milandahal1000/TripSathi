@@ -83,7 +83,20 @@ def validate_trip(connection, trip: TripRequest):
         raise HTTPException(422, "No outbound route is listed for this trip.")
 
     warning = None
-    if destination and not any(end == origin for _, _, end in options):
+    has_return = any(end == origin for _, _, end in options)
+    if trip.destination_id == "D09" and any(
+        end == "Pokhara" and start == "Kimche" for _, start, end in options
+    ):
+        has_return = bool(
+            connection.scalar(
+                select(legs.transport_id).where(
+                    legs.transport_id == "T16",
+                    legs.origin == "Pokhara",
+                    legs.endpoint == origin,
+                )
+            )
+        )
+    if destination and not has_return:
         warning = (
             "No separate return route is listed. Confirm the return journey and fare."
         )

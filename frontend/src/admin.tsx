@@ -4,6 +4,7 @@ import {
   Archive,
   ArchiveRestore,
   Banknote,
+  Calculator,
   CircleHelp,
   MapPin,
   Pencil,
@@ -25,6 +26,7 @@ const tabs = [
   { name: "Destinations", icon: MapPin },
   { name: "Prices", icon: Banknote },
   { name: "Quotes needed", icon: CircleHelp },
+  { name: "Simulated estimates", icon: Calculator },
   { name: "Users", icon: UsersRound },
 ] as const;
 type Tab = (typeof tabs)[number]["name"];
@@ -163,15 +165,23 @@ function Dashboard() {
   if (!data) return <p role="status">Loading the admin panel…</p>;
   const destinationNames = new Map(data.destinations.map((place) => [place.id, place.name]));
   const quotes = data.prices.filter((price) => price.low === null);
-  const counts = [data.destinations.length, data.prices.length, quotes.length, data.users];
+  const assumptions = data.prices.filter((price) => price.assumption);
+  const counts = [
+    data.destinations.length,
+    data.prices.length,
+    quotes.length,
+    assumptions.length,
+    data.users,
+  ];
   const search = query.toLowerCase().trim();
   const places = data.destinations.filter(
     (place) =>
       (!filter || place.status === filter) &&
       [place.id, place.name, place.district, ...place.tags].join(" ").toLowerCase().includes(search),
   );
-  const showRates = tab === "Prices" || tab === "Quotes needed";
-  const rates = (tab === "Prices" ? data.prices : quotes).filter(
+  const simulations = tab === "Simulated estimates";
+  const showRates = tab === "Prices" || tab === "Quotes needed" || simulations;
+  const rates = (simulations ? assumptions : tab === "Prices" ? data.prices : quotes).filter(
     (rate) =>
       (!filter || filter === rate.destination_id) &&
       [
@@ -264,6 +274,12 @@ function Dashboard() {
             />
           </label>
         </div>
+        {simulations && (
+          <p className="admin-tip">
+            These planning assumptions apply when a rate or capacity is missing. Edit a row to replace it
+            with a sourced price.
+          </p>
+        )}
         {tab === "Users" ? (
           <UserList key={revision + ":" + search} search={search} edit={setEditing} />
         ) : showRates ? (
@@ -277,11 +293,22 @@ function Dashboard() {
               </div>
               <div>
                 <strong>{rate.mode || rate.kind || "Activity"}</strong>
-                <p>{rate.visitor_category || rate.evidence}</p>
+                <p>
+                  {simulations
+                    ? rate.simulation
+                      ? "Simulation active"
+                      : "Using catalog price"
+                    : rate.visitor_category || rate.evidence}
+                </p>
               </div>
               <div>
-                <strong className={rate.low === null ? "needs-quote" : ""}>{formatRate(rate)}</strong>
-                <p>{rate.charge_unit}</p>
+                <strong className={rate.low === null ? "needs-quote" : ""}>
+                  {formatRate(simulations ? { ...rate, ...rate.assumption } : rate)}
+                </strong>
+                <p>{simulations && rate.simulation ? rate.simulation.unit : rate.charge_unit}</p>
+                {simulations && rate.assumption?.capacity && (
+                  <p>Assume {rate.assumption.capacity} people each</p>
+                )}
               </div>
               <button
                 className="secondary"
@@ -412,7 +439,7 @@ function Admin() {
   const [access, setAccess] = useState<Access>();
   return (
     <Layout onAccess={setAccess}>
-      <main className="wrap page admin">
+      <main className="wrap page admin" id="main-content">
         {access === "admin" ? (
           <Dashboard />
         ) : !access ? (

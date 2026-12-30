@@ -3,7 +3,12 @@
 .admin-access { margin: 8vh auto; width: min(480px,100%); padding: 36px; text-align: center; }
 .admin-access > svg { width: 40px; height: 40px; color: var(--green); }
 .admin-access p { margin: 12px 0 20px; }
-.admin-tabs { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; margin-bottom: 24px; }
+.admin-tabs { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 16px; margin-bottom: 24px; }
+.assumptions { display: grid; gap: 12px; }
+.admin-list > .admin-tip { margin: 0 16px 14px; }
+@media (max-width: 1050px) {
+  .admin .admin-tabs { grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr)); }
+}
 .admin-tabs button {
   display: grid; grid-template-columns: 1fr auto; align-items: center; text-align: left;
   padding: 16px 20px; gap: 4px; font-size: 14px; font-weight: 600; color: var(--muted);
@@ -137,4 +142,33 @@
   .cover-field .photo { height: 145px; }
   .destination-editor .actions { gap: 8px; }
   .destination-editor .actions button { padding-inline: 10px; font-size: 13px; }
+}
+
+/* Admin refinement */
+.admin h1 { color: var(--green-dark); letter-spacing: -.8px; }
+.admin-tabs { gap: 14px; }
+.admin-tabs button { background: rgba(255, 255, 255, .82); border-color: var(--line); box-shadow: var(--shadow-sm); }
+.admin-tabs button:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.admin-tabs button[aria-pressed=true] { box-shadow: 0 10px 24px rgba(18, 52, 38, .16); }
+.admin-list { overflow: hidden; box-shadow: var(--shadow-md); }
+.admin-tools { background: linear-gradient(180deg, rgba(244, 239, 230, .52), transparent); }
+.admin-tools .control, .admin-tools select { border-color: var(--line-strong); background: rgba(255, 255, 255, .82); }
+.admin-row { background: rgba(255, 255, 255, .68); border-top-color: var(--line); }
+.admin-row:hover { background: #fff; }
+.admin-title strong { color: var(--green-dark); }
+.listing-status { border: 1px solid transparent; }
+.listing-status.published { border-color: #c7dfd0; }
+.listing-status.draft { border-color: #efd7b3; }
+.listing-status.archived { border-color: var(--line-strong); }
+.admin-editor { border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow-lg); }
+.admin-editor input:not([type=checkbox]), .admin-editor select, .admin-editor textarea { border-color: var(--line-strong); background: #fffefa; }
+.admin-editor input:not([type=checkbox]):focus, .admin-editor select:focus, .admin-editor textarea:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 4px rgba(30, 77, 58, .10); }
+.admin-editor .editor-footer { background: rgba(255, 255, 255, .94); backdrop-filter: blur(10px); }
+.photo-picker { border: 1px solid #cfe2d5; }
+.place-preview .photo { box-shadow: var(--shadow-sm); }
+
+@media (max-width: 767px) {
+  .admin-tabs button:hover { transform: none; }
+  .admin-list { border-radius: 14px; }
+  .admin-editor { border-radius: 16px; }
 }

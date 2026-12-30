@@ -15,11 +15,13 @@ from sqlalchemy import (
     Table,
     Text,
     Time,
+    case,
     func,
     select,
+    tuple_,
 )
 
-from itinerary import GAPS, ROUTES
+from itinerary import GAPS, ROUTES, TREK_BUSES
 
 metadata = MetaData()
 DESTINATION_ID = r"^D[0-9]{2,9}$"
@@ -65,27 +67,6 @@ destinations = Table(
 )
 Index("destination_name_ci", func.lower(func.btrim(destinations.c.name)), unique=True)
 
-# Keep images out of catalog JSON. Only the cover endpoints fetch the bytes.
-PUBLIC_FIELDS = (
-    destinations.c.id,
-    destinations.c.name,
-    destinations.c.district,
-    destinations.c.hub,
-    destinations.c.tags,
-    destinations.c.description,
-    destinations.c.access,
-    destinations.c.source_url,
-    destinations.c.checked_on,
-    destinations.c.cover.is_not(None).label("has_cover"),
-    destinations.c.id.in_(ROUTES).label("planning_available"),
-)
-PUBLISHED = destinations.c.status == "published"
-
-
-def published_destinations():
-    return select(*PUBLIC_FIELDS).where(PUBLISHED)
-
-
 nearby_places = Table(
     "nearby_places",
     metadata,
@@ -117,6 +98,45 @@ prices = Table(
     CheckConstraint("low >= 0 AND (high IS NULL OR (low IS NOT NULL AND high >= low))"),
     CheckConstraint("(low IS NULL) = (evidence = 'Quote needed')"),
 )
+
+simulated_rates = Table(
+    "simulated_rates",
+    metadata,
+    Column("id", ForeignKey("prices.id"), primary_key=True),
+    Column("low", Integer, nullable=False),
+    Column("high", Integer, nullable=False),
+    Column("capacity", Integer),
+    Column("confirmed_capacity", Integer),
+    CheckConstraint("low >= 0 AND high >= low AND high <= 10000000"),
+    CheckConstraint("capacity BETWEEN 1 AND 20"),
+    CheckConstraint(
+        "(confirmed_capacity BETWEEN 1 AND 20 AND capacity IS NOT NULL) OR confirmed_capacity IS NULL"
+    ),
+)
+
+
+def planning_rate(item, fallback):
+    """Keep published prices intact. Expose the assumptions used for this unit separately."""
+    if not fallback:
+        return item
+    capacity = fallback["confirmed_capacity"] or item.get("capacity")
+    item["capacity"] = capacity
+    unit = "Person / visit" if item["id"] in {"A24", "A29"} else item["charge_unit"]
+    rate_missing = (
+        item["low"] is None or item["high"] is None or item["charge_unit"] != unit
+    )
+    if rate_missing or (fallback["capacity"] and not capacity):
+        rates = fallback if rate_missing else item
+        item["simulation"] = {
+            "low": rates["low"],
+            "high": rates["high"],
+            "capacity": capacity or fallback["capacity"],
+            "unit": unit,
+            "rate_assumed": rate_missing,
+            "capacity_assumed": bool(fallback["capacity"] and not capacity),
+        }
+    return item
+
 
 activities = Table(
     "activities",
@@ -174,6 +194,63 @@ nearby_links = Table(
 )
 
 
+# A rolling deploy can run the new planner before the supplementary seed.
+# Require both default directions when the template calls for a return service.
+def listed_routes():
+    pairs = []
+    one_way = []
+    for ref, (_, outbound, inbound, _, _) in ROUTES.items():
+        pairs.append((ref, outbound))
+        if inbound:
+            pairs.append((ref, inbound))
+        else:
+            one_way.append(ref)
+    owner = prices.c.destination_id
+    available = (
+        select(owner)
+        .join(route_legs, prices.c.id == route_legs.c.transport_id)
+        .where(route_legs.c.position == 1, tuple_(owner, prices.c.id).in_(pairs))
+        .group_by(owner)
+        .having(func.count() == case((owner.in_(one_way), 1), else_=2))
+    )
+    buses = (
+        select(func.count())
+        .select_from(route_legs)
+        .where(
+            route_legs.c.transport_id.in_(TREK_BUSES),
+            route_legs.c.position == 1,
+            route_legs.c.max_minutes.is_not(None),
+        )
+        .correlate(None)
+        .scalar_subquery()
+    )
+    return available.where(
+        route_legs.c.max_minutes.is_not(None) | prices.c.id.in_(["T11", "T23"]),
+        (owner != "D09") | (buses == len(TREK_BUSES)),
+    )
+
+
+# Keep images out of catalog JSON. Only the cover endpoints fetch the bytes.
+PUBLIC_FIELDS = (
+    destinations.c.id,
+    destinations.c.name,
+    destinations.c.district,
+    destinations.c.hub,
+    destinations.c.tags,
+    destinations.c.description,
+    destinations.c.access,
+    destinations.c.source_url,
+    destinations.c.checked_on,
+    destinations.c.cover.is_not(None).label("has_cover"),
+    destinations.c.id.in_(listed_routes()).label("planning_available"),
+)
+PUBLISHED = destinations.c.status == "published"
+
+
+def published_destinations():
+    return select(*PUBLIC_FIELDS).where(PUBLISHED)
+
+
 def destination_details(connection, destination_id):
     details = (
         connection.execute(
@@ -186,7 +263,9 @@ def destination_details(connection, destination_id):
         return None
 
     result = dict(details)
-    result["planning_note"] = GAPS.get(destination_id)
+    result["planning_note"] = (
+        None if result["planning_available"] else GAPS.get(destination_id)
+    )
     result["nearby_places"] = nearby_for(connection, destination_id)
     options = planning_options(connection, [destination_id])[destination_id]
     for table in (activities, transport, stays_and_meals):
@@ -211,10 +290,22 @@ def planning_options(connection, ids):
     """Load the same tariffs and ordered legs for one plan or a set of matches."""
     tables = (activities, transport, stays_and_meals)
     result = {ref: {table.name: {} for table in tables} for ref in ids}
+    # Ghandruk shares the existing intercity bus fares, including local edits.
+    load_ids = set(ids)
+    if "D09" in load_ids:
+        load_ids.add("D03")
+    defaults = {
+        row.id: row
+        for row in connection.execute(
+            select(simulated_rates)
+            .join(prices)
+            .where(prices.c.destination_id.in_(load_ids))
+        ).mappings()
+    }
     legs = connection.execute(
         route_legs.select()
         .join(prices, route_legs.c.transport_id == prices.c.id)
-        .where(prices.c.destination_id.in_(ids))
+        .where(prices.c.destination_id.in_(load_ids))
         .order_by(route_legs.c.transport_id, route_legs.c.position)
     ).mappings()
     by_route = {}
@@ -225,12 +316,15 @@ def planning_options(connection, ids):
         options = connection.execute(
             select(table, *[c for c in prices.c if c.name != "id"])
             .join_from(table, prices)
-            .where(prices.c.destination_id.in_(ids))
+            .where(prices.c.destination_id.in_(load_ids))
             .order_by(table.c.id)
         ).mappings()
         for row in options:
-            item = dict(row)
+            item = planning_rate(dict(row), defaults.get(row.id))
             if table is transport:
                 item["legs"] = by_route.get(row.id, [])
-            result[row.destination_id][table.name][row.id] = item
+                if row.id in TREK_BUSES and "D09" in result:
+                    result["D09"].setdefault("connections", {})[row.id] = item
+            if row.destination_id in result:
+                result[row.destination_id][table.name][row.id] = item
     return result

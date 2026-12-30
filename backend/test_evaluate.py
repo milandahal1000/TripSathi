@@ -22,7 +22,7 @@ def test_missing_slots_and_no_relevant_destinations():
 def test_planner_uses_shared_eligibility_and_penalizes_empty_slots():
     rows = [{"id": x, "overlap": int(x != "B")} for x in "ABC"]
     result = {
-        "rankings": {"semantic": rows, "baseline": rows},
+        "rankings": {"semantic": rows, "baseline": rows, "hybrid": rows[1:]},
         "estimates": {
             ref: {"status": state}
             for ref, state in zip(
@@ -35,7 +35,13 @@ def test_planner_uses_shared_eligibility_and_penalizes_empty_slots():
     assert full["semantic"] == full["baseline"] == (["A", "B", "C"], 1, 1)
     cards = compare(result, grades, planner=True)
     assert cards["semantic"] == (["B", "C"], 2 / 3, 1)
+    assert cards["hybrid"] == cards["semantic"]
     assert cards["baseline"] == (["C"], 1 / 3, pytest.approx(1 / (3 + 1 / log2(3))))
+    limited = compare(result, grades, planner=True, exclude=("B",))
+    assert all(values == (["C"], 1 / 3, 1) for values in limited.values())
+    result["rankings"]["hybrid"] = rows
+    with pytest.raises(ValueError, match="hybrid"):
+        compare(result, grades, planner=True)
 
 
 def test_refuse_offline_or_mismatched_rankings():

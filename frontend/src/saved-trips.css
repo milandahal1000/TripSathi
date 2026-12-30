@@ -11,3 +11,18 @@
 .empty-trips { display: grid; justify-items: center; text-align: center; gap: 12px; padding: 56px 20px; }
 .empty-trips > svg { width: 56px; height: 56px; padding: 14px; border-radius: 50%; color: var(--green); background: var(--mint); }
 .empty-trips .primary { margin-top: 8px; }
+
+/* Saved trips refinement */
+.saved-trips .section-head h1 { color: var(--green-dark); }
+.saved-grid { gap: 20px; }
+.saved-trip { border-radius: 18px; background: rgba(255, 255, 255, .88); }
+.saved-trip:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+.saved-trip .photo { height: 184px; }
+.saved-trip > div { padding: 20px; }
+.saved-trip h2 { color: var(--green-dark); }
+.saved-trip .actions { padding-top: 10px; }
+.empty-trips { min-height: 300px; border-style: dashed; background: rgba(255, 255, 255, .64); }
+
+@media (max-width: 600px) {
+  .saved-trip:hover { transform: none; }
+}

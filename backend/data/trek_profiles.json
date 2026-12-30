@@ -1,0 +1,22 @@
+[
+  {
+    "id": "ghandruk-pair",
+    "trip": {"origin":"Kathmandu","days":4,"party_size":2,"budget_npr":60000,"interests":["nature","hiking","culture"],"preferences":"Walk up from Kimche to a Gurung village and stay overnight near Pokhara."},
+    "grades": {"D01":0,"D02":0,"D03":1,"D04":1,"D05":0,"D06":0,"D07":0,"D08":0,"D09":2,"D10":1}
+  },
+  {
+    "id": "ghandruk-group",
+    "trip": {"origin":"Kathmandu","days":5,"party_size":5,"budget_npr":45000,"interests":["hiking","culture"],"preferences":"Visit a Gurung village near Pokhara with a short hike from the road."},
+    "grades": {"D01":0,"D02":0,"D03":1,"D04":1,"D05":0,"D06":0,"D07":0,"D08":0,"D09":2,"D10":0}
+  },
+  {
+    "id": "langtang-solo",
+    "trip": {"origin":"Kathmandu","days":11,"party_size":1,"budget_npr":95000,"interests":["trekking","nature"],"preferences":"Trek the Langtang valley through forests to Kyanjin Gompa."},
+    "grades": {"D01":0,"D02":0,"D03":0,"D04":0,"D05":0,"D06":0,"D07":0,"D08":0,"D09":1,"D10":2}
+  },
+  {
+    "id": "langtang-group",
+    "trip": {"origin":"Kathmandu","days":12,"party_size":6,"budget_npr":180000,"interests":["trekking","nature","culture"],"preferences":"Stay in Himalayan teahouses and walk to a Tamang village in Langtang."},
+    "grades": {"D01":0,"D02":0,"D03":0,"D04":0,"D05":0,"D06":0,"D07":0,"D08":0,"D09":1,"D10":2}
+  }
+]

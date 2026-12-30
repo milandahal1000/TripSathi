@@ -14,16 +14,17 @@ def test_snapshot():
     rows = catalog_rows(json.loads(SNAPSHOT.read_text()))
     assert {key: len(items) for key, items in rows.items()} == {
         "destinations": 10,
-        "activities": 48,
+        "activities": 52,
         "nearby_places": 24,
         "nearby_links": 33,
-        "transport": 29,
-        "route_legs": 35,
-        "stays_and_meals": 28,
-        "prices": 105,
+        "transport": 37,
+        "route_legs": 43,
+        "stays_and_meals": 38,
+        "prices": 127,
+        "simulated_rates": 20,
     }
     prices = {p["id"]: p for p in rows["prices"]}
-    assert sum(p["low"] is None for p in prices.values()) == 39
+    assert sum(p["low"] is None for p in prices.values()) == 57
     assert prices["T05"]["low"] is None
     assert prices["A10"]["low"] == 0
     assert prices["H05"]["high"] is None
@@ -34,6 +35,11 @@ def test_snapshot():
     assert legs["T05", 2]["endpoint"] == "Charikot"
     assert legs["T12", 1]["min_minutes"] == 20
     assert legs["T12", 2]["min_minutes"] is None
+    for ref, minutes in [("T30", 360), ("T31", 360), ("T32", 150), ("T33", 120)]:
+        assert legs[ref, 1]["max_minutes"] == minutes
+        assert legs[ref, 1]["departure"] is None
+        assert prices[ref]["low"] is prices[ref]["high"] is None
+        assert prices[ref]["checked_on"].isoformat() == "2026-12-30"
 
 
 @pytest.mark.parametrize(

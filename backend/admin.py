@@ -24,7 +24,9 @@ from catalog import (
     PUBLIC_FIELDS,
     activities,
     destinations,
+    planning_rate,
     prices,
+    simulated_rates,
     stays_and_meals,
     transport,
     valid_source,
@@ -133,7 +135,25 @@ DestinationRef = Annotated[str, Path(pattern=DESTINATION_ID)]
 Amount = Annotated[int, Field(strict=True, ge=0, le=10_000_000)]
 
 
+Capacity = Annotated[int, Field(strict=True, ge=1, le=20)]
+
+
+class Assumption(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    low: Amount
+    high: Amount
+    capacity: Capacity | None
+    confirmed_capacity: Capacity | None
+
+    @model_validator(mode="after")
+    def check_values(self):
+        if self.low > self.high or (self.confirmed_capacity and not self.capacity):
+            raise ValueError("Check the simulated range and capacity.")
+        return self
+
+
 class PriceEdit(Sourced, Versioned):
+    assumption: Assumption | None = None
     low: Amount | None
     high: Amount | None
     evidence: str
@@ -198,9 +218,19 @@ def catalog(db: AdminDB):
         .mappings()
         .all()
     )
+    assumptions = {
+        row.id: dict(row) for row in db.execute(select(simulated_rates)).mappings()
+    }
+    rates = []
+    for tariff in tariffs:
+        fallback = assumptions.get(tariff.id)
+        rate = planning_rate(dict(tariff), fallback)
+        if fallback:
+            rate["assumption"] = {k: v for k, v in fallback.items() if k != "id"}
+        rates.append(rate)
     return {
         "destinations": places,
-        "prices": tariffs,
+        "prices": rates,
         "evidence": EVIDENCE,
         "interests": get_args(Interest),
         "users": db.scalar(select(func.count()).select_from(accounts)),
@@ -293,9 +323,26 @@ def admin_cover(ref: DestinationRef, db: AdminDB):
 def update_price(
     ref: Annotated[str, Path(pattern=r"^[ATHM][0-9]{2}$")], data: PriceEdit, db: AdminDB
 ):
-    fields = data.model_dump(exclude={"version"})
+    fields = data.model_dump(exclude={"version", "assumption"})
     fields["source_url"] = str(data.source_url)
-    return save(db, prices, ref, data.version, fields)
+    if data.assumption and ref in {"A24", "A29"} and data.low is not None:
+        fields["charge_unit"] = "Person / visit"
+    # Editing either part always versions the parent price. Stale edits and
+    # invalid capacity changes roll back both updates together.
+    result = save(db, prices, ref, data.version, fields)
+    if data.assumption:
+        assumption = data.assumption
+        if (assumption.capacity is not None) != (ref[0] in "TH"):
+            raise HTTPException(422, "Only rooms and vehicles need a capacity.")
+        saved = db.scalar(
+            simulated_rates.update()
+            .where(simulated_rates.c.id == ref)
+            .values(**assumption.model_dump())
+            .returning(simulated_rates.c.id)
+        )
+        if not saved:
+            raise HTTPException(422, "This price has no simulated estimate.")
+    return result
 
 
 class UserSearch(BaseModel):

@@ -194,6 +194,70 @@ def test_catalog_updates_and_stale_writes(admin, db):
     assert destination_details(db, "D01")["transport"][0]["low"] == 1200
 
 
+def test_replace_simulation_and_preserve_saved_costs(admin):
+    trip = {
+        "origin": "Kathmandu",
+        "days": 1,
+        "party_size": 5,
+        "budget_npr": 90000,
+        "interests": ["nature"],
+        "destination_id": "D06",
+    }
+    original = admin.post("/api/itineraries", json=trip).json()
+    saved = "/api/auth/trips/" + original["version"]
+    assert admin.post(saved, json=trip).is_success
+    assert original["plan"]["summary"]["simulated"]
+    assert original["plan"]["summary"]["catalog_subtotal"]["low"] is None
+
+    def rate(ref):
+        row = next(
+            row
+            for row in admin.get(ROOT + "/catalog").json()["prices"]
+            if row["id"] == ref
+        )
+        return {
+            k: row[k]
+            for k in (
+                "version",
+                "notes",
+                "source_url",
+                "checked_on",
+                "low",
+                "high",
+                "evidence",
+                "assumption",
+            )
+        }
+
+    # Admin edits to a fallback cannot silently turn it into a quote.
+    row = rate("T32")
+    url = ROOT + "/prices/T32"
+    row["assumption"]["capacity"] = 0
+    assert admin.post(url, json=row).status_code == 422
+    row["assumption"]["capacity"] = 5
+    assert admin.post(url, json=row).is_success
+    assert admin.post(url, json=row).status_code == 409
+    updated = admin.post("/api/itineraries", json=trip).json()["plan"]["summary"]
+    assert updated["low"] == original["plan"]["summary"]["low"] - 3500
+    assert updated["simulated"] and updated["status"] == "incomplete"
+    for ref in ("T32", "T33", "A29", "M06"):
+        row = rate(ref)
+        row.update(
+            low=100,
+            high=100,
+            evidence="Operator tariff",
+            source_url="https://example.org/rate",
+        )
+        if ref.startswith("T"):
+            row["assumption"]["confirmed_capacity"] = 3
+        assert admin.post(ROOT + "/prices/" + ref, json=row).is_success
+    current = admin.post("/api/itineraries", json=trip).json()["plan"]["summary"]
+    assert current["status"] == "within" and current["high"] == 1400
+    assert not current.get("simulated")
+    assert admin.get(saved).json()["plan"]["summary"] == original["plan"]["summary"]
+    assert admin.post(saved, json=trip).status_code == 409
+
+
 def test_users_are_scoped_and_session_revocation_excludes_admins(admin, db):
     traveler = TestClient(app, headers=HEADER)
     login = register(traveler)

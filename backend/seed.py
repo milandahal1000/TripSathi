@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from catalog import metadata, nearby_links, nearby_places, prices, valid_source
 from database import database_engine
-from routes import legs
+from routes import BANDIPUR, GHANDRUK, LANGTANG, NAGARKOT, PERMITS, TRANSFERS, legs
 from workbook import SHEETS, SNAPSHOT, read_workbook
 
 # Rechecked on the same operator pages as the source rates, separately from prices.
@@ -23,6 +23,119 @@ SCHEDULES = {
     ),
     "A16": (["06:30"], 7, "Eight-hour shared jeep tour."),
 }
+
+
+def transfers():
+    for ref, base, route, timing, url in TRANSFERS:
+        yield [
+            ref,
+            base,
+            route,
+            "Private transfer",
+            None,
+            None,
+            "Vehicle / one way",
+            timing,
+            "Quote needed",
+            "Estimated drive time only. Confirm pickup, vehicle capacity and one-way fare.",
+            url,
+        ]
+
+
+def allowances():
+    # The links identify the destination or route only. No named property
+    # or operator is credited with a simulated price.
+    for i, (base, area, source) in enumerate(
+        [
+            ("Bandipur", "Bandipur", BANDIPUR),
+            (
+                "Nagarkot",
+                "Nagarkot",
+                NAGARKOT + "kathmandu-to-nagarkot-private-transfer",
+            ),
+            ("Ghandruk", "Pokhara and Ghandruk", GHANDRUK),
+            ("Langtang Valley", "Langtang route and Kathmandu buffer", LANGTANG),
+        ]
+    ):
+        items = [
+            (f"H{25 + i}", "Lodging", "Room", "Room / night"),
+            (f"M0{5 + i}", "Meals", "Local meals", "Person / meal"),
+        ]
+        if i >= 2:
+            items.append(
+                (
+                    f"M{7 + i:02}",
+                    "Guide",
+                    "Licensed trekking guide",
+                    "Person / guide day",
+                )
+            )
+        for ref, kind, name, unit in items:
+            yield [
+                ref,
+                base,
+                kind,
+                name + " · " + area,
+                area,
+                None,
+                None,
+                unit,
+                "Quote needed",
+                "Route reference only. Confirm local rates and inclusions.",
+                source,
+            ]
+
+
+def permits():
+    for ref, base, name, visitor, amount, page in [
+        (
+            "A49",
+            "Ghandruk",
+            "Annapurna Conservation Area entry",
+            "Nepali",
+            100,
+            "park-entry-fees",
+        ),
+        (
+            "A50",
+            "Ghandruk",
+            "Annapurna Conservation Area entry",
+            "SAARC",
+            1000,
+            "park-entry-fees",
+        ),
+        ("A51", "Langtang Valley", "TIMS card", "SAARC", 1000, "tims-card"),
+        (
+            "A52",
+            "Langtang Valley",
+            "TIMS card",
+            "Other foreign visitor",
+            2000,
+            "tims-card",
+        ),
+    ]:
+        yield [
+            ref,
+            base,
+            name,
+            "Permit",
+            visitor,
+            amount,
+            amount,
+            "Person / entry",
+            None,
+            "Published fee",
+            "Confirm eligibility and guide arrangements with the agency.",
+            PERMITS + page,
+        ]
+
+
+SUPPLEMENTS = {
+    "Transport": transfers,
+    "Stays and Meals": allowances,
+    "Activities": permits,
+}
+
 PREFIXES = {
     "Destinations": "D",
     "Nearby Places": "N",
@@ -80,12 +193,15 @@ def catalog_rows(data):
     for sheet in SHEETS:
         if not data[sheet]:
             raise ValueError(f"Empty sheet {sheet}")
-        for row in data[sheet]:
+        records = [(row, checked) for row in data[sheet]]
+        if sheet in SUPPLEMENTS:
+            records.extend((row, date(2026, 12, 30)) for row in SUPPLEMENTS[sheet]())
+        for row, checked_on in records:
             validate_row(sheet, row)
             ref, base, *values, url = row
             if ref in owners:
                 raise ValueError(f"Duplicate ID {ref}")
-            source = {"id": ref, "source_url": url, "checked_on": checked}
+            source = {"id": ref, "source_url": url, "checked_on": checked_on}
             if sheet == "Destinations":
                 if base in bases:
                     raise ValueError(f"Duplicate base {base}")
@@ -184,6 +300,26 @@ def catalog_rows(data):
 
     if len(bases) != 10:
         raise ValueError("Expected all 10 destination profiles")
+    defaults = json.loads(SNAPSHOT.with_name("simulated_rates.v1.json").read_text())
+    seen = set()
+    for rate in defaults:
+        ref = rate["id"]
+        low, high, capacity = rate["low"], rate["high"], rate["capacity"]
+        if (
+            ref in seen
+            or owners.get(ref) not in {"D04", "D06", "D09", "D10"}
+            or type(low) is not int
+            or type(high) is not int
+            or not 0 <= low <= high <= 10_000_000
+            or (ref[0] in "TH") != (capacity is not None)
+            or (
+                capacity is not None
+                and (type(capacity) is not int or not 1 <= capacity <= 20)
+            )
+        ):
+            raise ValueError(f"Invalid simulated rate for {ref}")
+        seen.add(ref)
+    result["simulated_rates"] = defaults
     for link in result["nearby_links"]:
         place, option = link["nearby_id"], link["option_id"]
         if owners.get(option) != owners[place]:
@@ -193,6 +329,8 @@ def catalog_rows(data):
 
 def seed(connection, rows):
     for table in metadata.sorted_tables:
+        if not rows[table.name]:
+            continue
         # Existing rows may contain local quotes or corrections. Never overwrite them.
         statement = insert(table).on_conflict_do_nothing(
             index_elements=table.primary_key.columns

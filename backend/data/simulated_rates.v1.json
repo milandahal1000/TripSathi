@@ -1,0 +1,22 @@
+[
+  {"id": "T30", "low": 12000, "high": 16000, "capacity": 4},
+  {"id": "T31", "low": 12000, "high": 16000, "capacity": 4},
+  {"id": "T32", "low": 3500, "high": 5000, "capacity": 4},
+  {"id": "T33", "low": 3500, "high": 5000, "capacity": 4},
+  {"id": "T34", "low": 5000, "high": 8000, "capacity": 4},
+  {"id": "T35", "low": 5000, "high": 8000, "capacity": 4},
+  {"id": "T36", "low": 12000, "high": 16000, "capacity": 4},
+  {"id": "T37", "low": 12000, "high": 16000, "capacity": 4},
+  {"id": "A24", "low": 0, "high": 300, "capacity": null},
+  {"id": "A29", "low": 0, "high": 300, "capacity": null},
+  {"id": "H25", "low": 1800, "high": 3000, "capacity": 2},
+  {"id": "H26", "low": 2000, "high": 3500, "capacity": 2},
+  {"id": "H27", "low": 1200, "high": 2500, "capacity": 2},
+  {"id": "H28", "low": 1000, "high": 2500, "capacity": 2},
+  {"id": "M05", "low": 300, "high": 600, "capacity": null},
+  {"id": "M06", "low": 350, "high": 700, "capacity": null},
+  {"id": "M07", "low": 400, "high": 750, "capacity": null},
+  {"id": "M08", "low": 500, "high": 900, "capacity": null},
+  {"id": "M09", "low": 800, "high": 1500, "capacity": null},
+  {"id": "M10", "low": 1000, "high": 2000, "capacity": null}
+]

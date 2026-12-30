@@ -3,22 +3,29 @@
 from math import ceil
 
 from costs import ROOM_SIZE, Budget
+from routes import GHANDRUK, GHODATABELA, LANGTANG, PERMITS, TIMING_SOURCES
 
-# Outbound and return are separate products. Only the two demo bases have
-# room allowances with a documented occupancy assumption.
+# For multi-stage trips the IDs identify the private transfer pair.
+TREK_BUSES = ("T15", "T16")
 ROUTES = {
     "D01": ("Charikot", "T01", "T02", "H09", "M03"),
     "D02": ("Sauraha", "T07", "T08", "H10", "M02"),
     "D03": ("Pokhara", "T15", "T16", None, "M04"),
+    "D04": ("Bandipur Bazaar", "T30", "T31", "H25", "M05"),
     "D05": ("Lumbini", "T19", "T20", None, None),
+    "D06": ("Nagarkot", "T32", "T33", "H26", "M06"),
     "D07": ("Bhaktapur", "T23", None, None, None),
     "D08": ("Janakpur", "T24", "T25", None, None),
+    "D09": ("Ghandruk village", "T34", "T35", "H27", "M07"),
+    "D10": ("Syabrubesi", "T36", "T37", "H28", "M08"),
 }
 
 # Only these excursions need a separate visitor tariff. Safari packages include entry.
 ENTRY = {
     "D05": ("Lumbini site entry", ("A25", "A26", "A27")),
     "D07": ("Old town admission", ("A33", "A34")),
+    "D09": ("Annapurna Conservation Area entry", ("A49", "A50", "A42")),
+    "D10": ("Langtang National Park entry", ("A43", "A44", "A45")),
 }
 
 # A nearby record can link several products. Check the specific one used by each outing.
@@ -39,16 +46,19 @@ VISITS = {
     "A15": "Meet your guide for canoeing and a jungle safari",
     "A16": "Take a full-day jeep safari to the Gharial Breeding Centre",
     "A18": "Explore Phewa Lake",
+    "A24": "Walk through Bandipur Bazaar and Tundikhel",
     "A28": "Visit the monasteries in Lumbini",
+    "A29": "Visit the Himalayan viewpoint in Nagarkot",
     "A35": "Walk to Nyatapola Temple in Taumadhi Square",
     "A36": "Continue to Dattatreya Square",
     "A37": "Visit Janaki Mandir",
+    "A40": "Walk from Kimche to Ghandruk village",
+    "A46": "Trek from Ghodatabela to Langtang village",
+    "A47": "Trek from Langtang village to Kyanjin Gompa",
     "A48": "Try Juju Dhau, Bhaktapur’s sweet yogurt",
 }
 
 GAPS = {
-    "D04": "Confirm the trip to Bandipur, the uphill connection if traveling via Dumre, and the return time and fare.",
-    "D06": "Nagarkot needs both bus times via Kamalbinayak and a return service, or a timed car quote.",
     "D09": "The Pokhara–Ghandruk transfer, final walk and return leg need times and quotes. A trek to Landruk needs separate walking stages.",
     "D10": "The road ends at Syabrubesi. Confirm the trek stages to Langtang village and Kyanjin Gompa, rest days, guide, permits, overnight stops and return stages.",
 }
@@ -131,32 +141,38 @@ def travel(day, budget, service, origin, endpoint, *, returning=False):
                 raise ScheduleGap(
                     f"Travel time from {origin} to {leg['endpoint']} is missing."
                 )
-        car = service["id"] in {"T11", "T23"}
-        vehicle = "the minibus" if service["id"] in {"T24", "T25"} else "the bus"
-        if car:
+        transfer = service["mode"] == "Private transfer"
+        car = service["id"] in {"T11", "T23"} or transfer
+        if transfer:
+            vehicle = "a private vehicle"
+            note = "Estimated drive with flexible pickup. Confirm the time, vehicle capacity and fare with the driver."
+        elif car:
             vehicle = "a car"
-        note = (
-            "Confirm the pickup time and fare with your driver."
-            if car
-            else service["mode"] + "."
-        )
-        if not car and not leg["departure"]:
-            note += " Check the departure time before you go."
+            note = "Confirm the pickup time and fare with your driver."
+        else:
+            vehicle = "the minibus" if service["id"] in {"T24", "T25"} else "the bus"
+            note = service["mode"] + "."
+            if not leg["departure"]:
+                note += " Check the departure time before you go."
         if returning and not day.events:
             day.add(
                 start - 30,
                 30,
                 "stay",
-                "Check out and head to the bus stop",
+                "Check out and meet your driver"
+                if car
+                else "Check out and head to the bus stop",
                 "Allow 30 minutes to get there from your hotel.",
             )
-        day.add(
+        event = day.add(
             start,
             duration,
             "transport",
             f"Take {vehicle} from {origin} to {leg['endpoint']}",
             note,
         )
+        if transfer:
+            event["source_url"] = TIMING_SOURCES[service["id"]]
         origin = leg["endpoint"]
     budget.charge(day.number, "Transport", service["route"], service)
 
@@ -197,6 +213,8 @@ def visit(day, budget, activities, ref, earliest, *, walk=15, return_walk=True):
         notes.append(
             "If you want a boat ride, ask about the fare and trip length first."
         )
+    if ref == "A29":
+        notes.append("This is a daytime visit. Mountain views depend on the weather.")
     event = day.add(
         start,
         24 * 60 - start if full_day else duration,
@@ -209,7 +227,10 @@ def visit(day, budget, activities, ref, earliest, *, walk=15, return_walk=True):
     )
     if not activity["start_times"]:
         event["visit_minutes"] = duration
-    budget.charge(day.number, "Activities", activity["name"], activity)
+    name = activity["name"]
+    if ref in {"A24", "A29"} and activity.get("simulation", {}).get("rate_assumed"):
+        name = VISITS[ref] + " · incidentals"
+    budget.charge(day.number, "Activities", name, activity)
     return event
 
 
@@ -259,9 +280,19 @@ def excursions(ref, trip, days, budget, activities, replace):
     elif ref == "D03":
         first.title = "Arrive in Pokhara"
         visit(first, budget, activities, "A18", 16 * 60)
+    elif ref == "D04":
+        first.title = "Explore Bandipur Bazaar"
+        visit(first, budget, activities, "A24", 15 * 60)
     elif ref == "D05":
         days[1].title = "Monastic Zone"
         visit(days[1], budget, activities, "A28", 10 * 60, walk=30)
+    elif ref == "D06":
+        first.title = "Nagarkot viewpoint"
+        visit(first, budget, activities, "A29", 10 * 60)
+        if trip.days == 1:
+            first.add(
+                max(first.end, 12 * 60), 60, "meal", "Lunch before the drive back"
+            )
     elif ref == "D07":
         first.title = "Explore Bhaktapur’s old town"
         visit(first, budget, activities, "A35", 10 * 60, return_walk=False)
@@ -409,6 +440,96 @@ def add_stops(days, base_days, budget, options, stops, meal_counts):
     return changes
 
 
+def trek_schedule(ref, days, budget, options):
+    """Fixed walking stages. Extra days stay at the lower return base."""
+    services = options["transport"]
+    ghandruk = ref == "D09"
+    minimum = 4 if ghandruk else 11
+    if len(days) < minimum:
+        raise ScheduleGap(
+            f"Allow at least {minimum} days for the complete route, overnight stops and return to Kathmandu."
+        )
+
+    def stage(number, title, start, duration, source, key=None, note=""):
+        day = days[number - 1]
+        day.title = title
+        if key and key not in options["activities"]:
+            raise ScheduleGap(f"The walking stage for {title} needs confirmation.")
+        event = day.add(
+            start,
+            duration,
+            "activity",
+            VISITS[key] if key else title,
+            note or "Estimated walking time. Check the trail and pace with your guide.",
+        )
+        event["source_url"] = source
+        if key:
+            event["visit_id"] = key
+
+    if ghandruk:
+        buses = options.get("connections", services)
+        days[0].title = "Overnight in Pokhara"
+        travel(days[0], budget, buses.get("T15"), "Kathmandu", "Pokhara")
+        travel(days[1], budget, services.get("T34"), "Pokhara", "Kimche")
+        stage(2, "Overnight in Ghandruk", 630, 120, GHANDRUK, "A40")
+        stage(3, "Walk back to Kimche", 480, 90, GHANDRUK)
+        travel(days[2], budget, services.get("T35"), "Kimche", "Pokhara")
+        days[2].title = "Return to Pokhara"
+        days[-1].title = "Return to Kathmandu"
+        travel(
+            days[-1], budget, buses.get("T16"), "Pokhara", "Kathmandu", returning=True
+        )
+        guide, count, extra_base = "M09", 2, "Pokhara"
+    else:
+        days[0].title = "Overnight in Syabrubesi"
+        travel(days[0], budget, services.get("T36"), "Kathmandu", "Syabrubesi")
+        stage(2, "Trek to Lama Hotel", 480, 360, LANGTANG)
+        stage(3, "Trek to Ghodatabela", 480, 360, GHODATABELA)
+        days[3].title = "Acclimatization in Ghodatabela"
+        stage(5, "Overnight in Langtang village", 480, 300, GHODATABELA, "A46")
+        stage(6, "Overnight in Kyanjin Gompa", 480, 300, LANGTANG, "A47")
+        days[6].title = "Acclimatization in Kyanjin Gompa"
+        for day in (days[3], days[6]):
+            day.add(
+                480,
+                480,
+                "stay",
+                day.title,
+                "Rest day. Confirm altitude, lodging and the onward route with your licensed guide.",
+            )
+        stage(8, "Descend to Lama Hotel", 450, 480, GHODATABELA)
+        stage(9, "Walk back to Syabrubesi", 480, 360, LANGTANG)
+        days[9].title = "Return to Kathmandu"
+        travel(
+            days[9],
+            budget,
+            services.get("T37"),
+            "Syabrubesi",
+            "Kathmandu",
+            returning=True,
+        )
+        days[10].title = "Return buffer in Kathmandu"
+        days[10].add(
+            480,
+            480,
+            "free",
+            days[10].title,
+            "Keep this day open for road or weather delays.",
+        )
+        guide, count, extra_base = "M10", 8, "Kathmandu"
+    budget.charge(
+        2,
+        "Activities",
+        f"Licensed guide · {count} days per traveler",
+        options["stays_and_meals"].get(guide),
+        counts=[1] * count,
+        reason=None
+        if guide in options["stays_and_meals"]
+        else "Confirm the daily guide rate.",
+    )
+    return extra_base
+
+
 def schedule(trip, ref, options, car, entry_id, stops, early_buses):
     base_days = trip.days - sum(stop.action == "extend" for stop in stops)
     replace = any(stop.action == "replace" for stop in stops)
@@ -438,31 +559,48 @@ def schedule(trip, ref, options, car, entry_id, stops, early_buses):
     first, last = days[0], days[-1]
     budget = Budget(trip)
     first.title = "Arrive in " + hub
-    travel(first, budget, services.get(outbound), "Kathmandu", hub)
+    trekking = ref in {"D09", "D10"}
+    if trekking:
+        if stops:
+            raise ScheduleGap("Nearby stops cannot replace a trekking stage.")
+        hub = trek_schedule(ref, days, budget, options)
+    else:
+        travel(first, budget, services.get(outbound), "Kathmandu", hub)
     if ref == "D05" and trip.days < 3:
         raise ScheduleGap(
             "Allow at least three days for both long bus journeys and a visit to Lumbini."
         )
-    if inbound and base_days == 1:
+    if inbound and base_days == 1 and ref != "D06":
         raise ScheduleGap(
             f"The round trip to {hub} leaves no usable visit on the listed services. Choose at least two days."
         )
     nights = trip.days - 1
     if nights:
         lodging = stays.get(room)
-        rooms = ceil(trip.party_size / ROOM_SIZE) if lodging else None
-        early = first.end < 14 * 60
-        first.add(
-            first.end,
-            30,
-            "stay",
-            f"Drop your bags at your hotel in {hub}"
-            if early
-            else f"Check in at your hotel in {hub}",
-            "Ask ahead about storing bags before check-in."
-            if early
-            else "Allow 30 minutes to walk there and check in.",
+        capacity = (
+            ROOM_SIZE
+            if room in {"H09", "H10"}
+            else (
+                (lodging.get("simulation") or lodging).get("capacity")
+                if lodging
+                else None
+            )
         )
+        rooms = ceil(trip.party_size / capacity) if capacity else None
+        early = first.end < 14 * 60
+        if not trekking:
+            last.title = "Return to Kathmandu"
+            first.add(
+                first.end,
+                30,
+                "stay",
+                f"Drop your bags at your hotel in {hub}"
+                if early
+                else f"Check in at your hotel in {hub}",
+                "Ask ahead about storing bags before check-in."
+                if early
+                else "Allow 30 minutes to walk there and check in.",
+            )
         budget.charge(
             1,
             "Lodging",
@@ -475,7 +613,6 @@ def schedule(trip, ref, options, car, entry_id, stops, early_buses):
             if lodging
             else "A verified room allowance and occupancy are missing.",
         )
-        last.title = "Return to Kathmandu"
     meal_counts = [1] if not nights else [2] + [3] * (trip.days - 2) + [2]
     excursions(ref, original, days, budget, options["activities"], replace)
     changes = add_stops(days, base_days, budget, options, stops, meal_counts)
@@ -506,7 +643,7 @@ def schedule(trip, ref, options, car, entry_id, stops, early_buses):
         if admission:
             name += " · " + admission["visitor_category"]
         budget.charge(
-            2 if ref == "D05" else 1,
+            2 if ref in {"D05", "D09"} else 1,
             "Activities",
             name,
             admission,
@@ -514,7 +651,28 @@ def schedule(trip, ref, options, car, entry_id, stops, early_buses):
             if admission
             else "Confirm the admission rate for each eligible visitor.",
         )
-    if inbound:
+    if trekking:
+        # The NTB lists Langtang and specific Annapurna routes. Do not infer
+        # eligibility or exemptions for a mixed party or the short Kimche walk.
+        tims_id = {"A44": "A51", "A45": "A52"}.get(entry_id)
+        tims = options["activities"].get(tims_id)
+        budget.charge(
+            1,
+            "Activities",
+            "TIMS card",
+            tims,
+            reason=None
+            if tims
+            else "Confirm TIMS requirements and applicable fees with the trekking agency.",
+        )
+        event = first.events[0]
+        event["note"] += (
+            " Arrange a licensed guide and TIMS card through a registered agency before the Langtang trek."
+            if ref == "D10"
+            else "Arrange a licensed guide and confirm conservation entry and TIMS requirements before the walk."
+        )
+        event["permit_url"] = PERMITS + "tims-card"
+    elif inbound:
         travel(last, budget, services.get(inbound), hub, "Kathmandu", returning=True)
     else:
         start = 16 * 60 if not nights else 9 * 60

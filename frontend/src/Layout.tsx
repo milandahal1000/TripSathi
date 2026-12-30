@@ -27,6 +27,9 @@ export function Layout({
   return (
     <TripAccount value={{ email, signIn: (after) => login.current?.(after), saved, markSaved }}>
       <header>
+        <a className="skip-link" href="#main-content">
+          Skip to content
+        </a>
         <div className="wrap bar">
           <a className="brand" href="/#home">
             <span>
@@ -84,8 +87,12 @@ export function Layout({
             Kathmandu.
           </li>
           <li>
-            Pick interests and add an optional English note for AI matches. Compare with shared interests
-            or choose a destination directly.
+            Pick interests and add an optional English note. Best Match considers your itinerary and
+            budget. Compare AI Match and Shared Interests or choose a destination directly.
+          </li>
+          <li>
+            Simulated estimates use assumed rates or capacities. Best Match gives these less weight. Only
+            complete estimates without simulations can earn a Within budget label.
           </li>
           <li>
             Review your schedule and costs. Choose Save plan to keep the itinerary in Saved trips, or

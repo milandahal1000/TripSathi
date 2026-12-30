@@ -131,7 +131,7 @@ function Planner() {
 
   return (
     <Layout planning={page === "#plan" || page === "#itinerary" || page === "#nearby"}>
-      <main ref={main} tabIndex={-1}>
+      <main ref={main} tabIndex={-1} id="main-content">
         {page === "#saved" ? (
           <SavedTrips />
         ) : page.startsWith("#saved/") ? (

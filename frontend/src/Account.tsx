@@ -80,8 +80,10 @@ export function Account({
   });
 
   useEffect(() => {
-    if (mode) dialog.current?.showModal();
-    else dialog.current?.close();
+    if (mode) {
+      dialog.current?.showModal();
+      dialog.current?.querySelector(".account-body")?.scrollTo(0, 0);
+    } else dialog.current?.close();
   }, [mode]);
 
   async function authenticate(path: string, values?: object) {
@@ -126,13 +128,6 @@ export function Account({
       name: register ? form.get("name") : undefined,
     });
   }
-
-  const google = session?.google_enabled && !user && (
-    <GoogleButton
-      origin={session.google_origin}
-      onCredential={(credential) => void authenticate("google", { credential })}
-    />
-  );
 
   return (
     <>
@@ -205,10 +200,15 @@ export function Account({
                   {afterLogin && (
                     <p className="account-identity">Your plan will be saved after sign-in.</p>
                   )}
-                  {google && (
+                  {session && (
                     <>
-                      {google}
-                      <div className="or">or use email</div>
+                      <GoogleButton
+                        enabled={session.google_enabled}
+                        origin={session.google_origin}
+                        text={register ? "signup_with" : "signin_with"}
+                        onCredential={(credential) => void authenticate("google", { credential })}
+                      />
+                      <div className="or">{session.google_enabled ? "or use email" : "Use email instead"}</div>
                     </>
                   )}
                   <form key={mode} onSubmit={submit}>

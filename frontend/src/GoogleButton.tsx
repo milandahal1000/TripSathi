@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { postAuth } from "./api";
 
 type Google = {
@@ -47,22 +47,34 @@ function initializeGoogle() {
     }));
 }
 
+const labels = {
+  signin_with: "Sign in with Google",
+  signup_with: "Sign up with Google",
+  continue_with: "Continue with Google",
+};
+
 export function GoogleButton({
+  enabled = true,
+  text = "continue_with",
   origin,
   onCredential,
 }: {
+  enabled?: boolean;
+  text?: keyof typeof labels;
   origin: string;
   onCredential: (token: string) => void;
 }) {
   const target = useRef<HTMLDivElement>(null);
+  const hint = useId();
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
-  const elsewhere = origin && origin !== location.origin;
+  const elsewhere = enabled && !!origin && origin !== location.origin;
   const submit = useEffectEvent(onCredential);
 
   useEffect(() => {
     const element = target.current;
-    if (!element) return;
+    if (!element || !enabled) return;
+    setStatus("loading");
     let active = true;
     let frame = 0;
     let observer: ResizeObserver | undefined;
@@ -78,19 +90,23 @@ export function GoogleButton({
           cancelAnimationFrame(frame);
           frame = requestAnimationFrame(() => {
             element.replaceChildren();
-            sdk.renderButton(element, {
-              type: "standard",
-              theme: "outline",
-              size: "large",
-              shape: "pill",
-              text: "continue_with",
-              locale: "en",
-              width,
-            });
+            try {
+              sdk.renderButton(element, {
+                type: "standard",
+                theme: "outline",
+                size: "large",
+                shape: "pill",
+                text,
+                locale: "en",
+                width,
+              });
+              setStatus("ready");
+            } catch {
+              setStatus("error");
+            }
           });
         });
         observer.observe(element);
-        setStatus("ready");
       })
       .catch(() => {
         if (active) setStatus("error");
@@ -102,7 +118,7 @@ export function GoogleButton({
       cancelAnimationFrame(frame);
       element.replaceChildren();
     };
-  }, [attempt, elsewhere]);
+  }, [attempt, elsewhere, enabled, text]);
 
   if (elsewhere) {
     return (
@@ -113,19 +129,28 @@ export function GoogleButton({
   }
   return (
     <div className="google-button">
-      <div ref={target} />
-      {status === "loading" && <small role="status">Loading Google sign-in…</small>}
-      {status === "error" && (
-        <button
-          type="button"
-          className="link"
-          onClick={() => {
-            setStatus("loading");
-            setAttempt(attempt + 1);
-          }}
-        >
-          Google couldn’t load. Try again
-        </button>
+      {enabled && <div className="google-target" ref={target} />}
+      {(!enabled || status !== "ready") && (
+        <>
+          <button type="button" className="google-placeholder" disabled aria-describedby={hint}>
+            <img src="/google-g.png" alt="" width="20" />
+            {labels[text]}
+          </button>
+          <small id={hint} role="status">
+            {!enabled ? (
+              "Google sign-in is currently unavailable."
+            ) : status === "error" ? (
+              <>
+                Google couldn’t load.{" "}
+                <button type="button" className="link" onClick={() => setAttempt(attempt + 1)}>
+                  Try again
+                </button>
+              </>
+            ) : (
+              "Loading Google sign-in…"
+            )}
+          </small>
+        </>
       )}
     </div>
   );

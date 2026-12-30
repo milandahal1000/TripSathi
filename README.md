@@ -105,7 +105,7 @@ You can plan as a guest. Signing in leaves your current trip on screen. Choose *
 1. Open [TripSathi](http://localhost:5173/) and choose **Register**. On a phone, choose **Sign in → Create an account**.
 2. Enter your name, email and a password of 8–128 characters with at least one uppercase letter, one lowercase letter, one number and one special character. Spaces do not count as special characters. Confirm the password and select **Create account**. You are signed in immediately.
 3. Use the name or initial in the header to check your email or **Sign out**. Choose **Sign in** to return with the same email and password.
-4. With Google enabled, choose **Continue with Google** from either form. Your first successful Google sign-in creates an account. If you already registered that email with a password, sign in with your password first. Open your account and choose **Continue with Google** using the same email to connect it.
+4. Choose **Sign in with Google** or **Sign up with Google**. Your first successful Google sign-in creates an account. If you already registered that email with a password, sign in with your password first. Open your account and choose **Continue with Google** using the same email to connect it.
 
 ### Saved trips
 
@@ -127,14 +127,18 @@ Changing the email or password and deleting the account require the current Trip
 
 ### Enable Google sign-in
 
-Create or reuse a [Google Identity Services web client](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid). Set the authorized JavaScript origins to include `http://localhost` and `http://localhost:5173`. Put these settings in the root `.env` and restart FastAPI.
+In [Google Auth Platform](https://console.cloud.google.com/auth/clients), create or select a client of type **Web application**. Follow [Google’s setup guide](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) for branding and audience settings.
+
+For Railway, add `https://tripsathi-production.up.railway.app` to **Authorized JavaScript origins**. Set `GOOGLE_CLIENT_ID` on the **tripsathi** web service to the public client ID ending in `.apps.googleusercontent.com` and deploy the change. Check that `/api/auth/session` reports `google_enabled: true`, then open [Sign in](https://tripsathi-production.up.railway.app/?signin) and choose a Google account.
+
+For local development, authorize `http://localhost` and `http://localhost:5173`. Put these settings in the root `.env` and restart FastAPI.
 
 ```dotenv
 GOOGLE_CLIENT_ID=your-web-client-id.apps.googleusercontent.com
 GOOGLE_ORIGIN=http://localhost:5173
 ```
 
-Use the **web client ID** only. This popup flow needs no Google client secret or redirect endpoint. Leave the ID blank to use email alone. When the client accepts a single frontend origin, `GOOGLE_ORIGIN` lets visitors on other addresses open the correct site. For another port or host, register the exact origin with Google and update the setting. Browser sessions are separate for `127.0.0.1` and `localhost`.
+Use the **web client ID** only. This popup flow needs no Google client secret or redirect endpoint. With the ID blank, the button is marked unavailable and email sign-in remains available. When the client accepts a single frontend origin, `GOOGLE_ORIGIN` lets visitors on other addresses open the correct site. For another port or host, register the exact origin with Google and update the setting. Browser sessions are separate for `127.0.0.1` and `localhost`.
 
 ### Upgrade an existing checkout
 

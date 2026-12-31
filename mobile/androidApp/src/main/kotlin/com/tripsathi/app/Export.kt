@@ -76,15 +76,28 @@ fun writePdf(file: File, trip: Itinerary) {
                 event.source_url?.let { line(it, 9, tint = green) }
             }
         }
-        y += 10
-        line("Group budget breakdown", 17, true, green)
+        // Keep ordinary budgets on one sheet, even when the timeline nearly fills a page.
+        val estimatedHeight = 112 + trip.plan.charges.sumOf { 40 + 62 * it.lines.size }
+        if (y + estimatedHeight > 790f && y > 125f) newPage() else y += 10
+        line("Group budget breakdown", 19, true, green)
+        line(trip.destination + "  ·  " + trip.party_size + " travelers  ·  " + trip.budget_npr.npr() + " budget")
+        line(total.label + "  ·  " + amount(total.low, total.high), 13, true, green)
+        if (total.simulated || total.status == "incomplete") line(total.note, tint = accent)
         trip.plan.charges.forEach { category ->
-            line(category.name + "    " + amount(category.low, category.high), 13, true)
+            y += 9f
+            if (y + 84f > 790f) newPage()
+            line(category.name + "    " + amount(category.low, category.high), 13, true, green)
             category.lines.forEach { row ->
+                if (y + 55f > 790f) newPage()
                 val quantity = row.quantity?.let { "$it × " + amount(row.rate_low, row.rate_high) + "  ·  " }.orEmpty()
                 line(row.name + "  ·  " + quantity + amount(row.low, row.high) +
                     if (row.simulation != null) "  (simulated)" else "")
+                val basis = listOfNotNull(row.unit, row.capacity?.let { "Capacity $it" },
+                    row.checked_on?.let { "Checked $it" }).joinToString("  ·  ")
+                if (basis.isNotBlank()) line(basis, 10)
                 row.reason?.let { line(it, 10, tint = accent) }
+                row.source_url?.let { line(it, 9, tint = green) }
+                y += 4f
             }
         }
         finish()

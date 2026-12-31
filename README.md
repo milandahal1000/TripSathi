@@ -4,6 +4,8 @@
 
 The Railway service can take a moment to wake up after a period of inactivity.
 
+The [Android app and build guide](mobile/README.md) cover installing the testing APK, using the same traveler account on web and phone, and downloading saved itineraries for offline use.
+
 The footer links to the planner, saved trips, About us and Contact us.
 Contact us opens a draft in the traveler's email app for review and sending.
 Travelers who use webmail can copy the address and message instead.

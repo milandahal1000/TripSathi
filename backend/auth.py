@@ -228,6 +228,8 @@ def session(request: Request):
         user = public(connection, account) if account else None
     return {
         "user": user,
+        # Private mobile downloads use this stable owner key across email changes.
+        "account_id": str(account.id) if account else None,
         "role": user["role"] if user else "guest",
         "google_enabled": bool(GOOGLE_ID),
         "google_origin": GOOGLE_ORIGIN,

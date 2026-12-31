@@ -81,6 +81,7 @@ def test_registration_login_and_logout(client, store, traveler, caplog):
     ) == auth.digest(secret)
     state = client.get("/api/auth/session")
     assert state.json()["role"] == "traveler"
+    assert state.json()["account_id"] == str(saved.id)
     assert state.json()["user"] == user and state.headers["cache-control"] == "no-store"
     assert (
         client.post(
@@ -259,6 +260,8 @@ def test_profile_changes_require_owner_and_preserve_other_accounts(client, trave
     data = {"name": "New name", "email": traveler["email"]}
     assert client.post("/api/auth/profile", json=data).status_code == 401
     assert client.post("/api/auth/register", json=traveler).is_success
+    owner = client.get("/api/auth/session").json()["account_id"]
+    assert owner and other.get("/api/auth/session").json()["account_id"] != owner
     assert (
         client.post("/api/auth/profile", json={**data, "id": str(uuid4())}).status_code
         == 422
@@ -279,6 +282,8 @@ def test_profile_changes_require_owner_and_preserve_other_accounts(client, trave
     data.update(email=f"{uuid4()}@EXAMPLE.COM")
     updated = client.post("/api/auth/profile", json=data).json()
     assert updated["email"] == data["email"].lower()
+    assert client.get("/api/auth/session").json()["account_id"] == owner
+    assert peer.get("/api/auth/session").json()["account_id"] is None
     assert peer.get("/api/auth/session").json()["user"] is None
     assert client.get("/api/auth/session").json()["user"] == updated
     assert peer.post("/api/auth/login", json=login).status_code == 401

@@ -17,6 +17,8 @@ type Props = {
   rankings: Rankings;
   places?: Destination[];
   choose: (place: Match) => void;
+  preferences: string;
+  tryDays: (days: number) => void;
   pending: boolean;
   error: string;
 };
@@ -83,7 +85,14 @@ function BudgetNote({ estimate, match }: { estimate: Estimate; match: HybridMatc
   );
 }
 
-export function Recommendations({ result, rankings, places, choose, pending, error }: Props) {
+function sharesInterest(match: Match | HybridMatch) {
+  return match.matched_interests.length > 0 ||
+    ("activity_interests" in match && match.activity_interests.length > 0);
+}
+
+export function Recommendations({
+  result, rankings, places, choose, preferences, tryDays, pending, error,
+}: Props) {
   const available = methods.filter(([key]) => rankings[key] != null);
   const [selected, setSelected] = useState<keyof Rankings>(available[0][0]);
   const method = rankings[selected] ? selected : available[0][0];
@@ -96,6 +105,18 @@ export function Recommendations({ result, rankings, places, choose, pending, err
   );
   const group = result.party_size === 1 ? "1 traveler" : result.party_size + " travelers";
   const budget = result.budget_npr.toLocaleString("en-US");
+  const noDirect = !matches.some(sharesInterest);
+  const words = new Set(preferences.toLowerCase().split(/\P{L}+/u));
+  const excluded = rankings.baseline.flatMap((match) => {
+    const estimate = result.estimates?.[match.id];
+    if (estimate?.status !== "unavailable") return [];
+    const named = words.has(match.name.toLowerCase().split(" ")[0]);
+    if (!named && (!noDirect || !sharesInterest(match))) return [];
+    return [{ ...match, named, reason: estimate.reason, days: estimate.minimum_days }];
+  });
+  const suggestions = excluded.some((item) => item.named)
+    ? excluded.filter((item) => item.named)
+    : excluded.slice(0, 2);
   return (
     <section className="picks" aria-label="Destination recommendations">
       <div className="section-head">
@@ -137,6 +158,31 @@ export function Recommendations({ result, rankings, places, choose, pending, err
             ? "AI Match compares your interests and note with each destination’s description, tags and activities."
             : "Shared Interests ranks places by the number of interests you have in common."}
       </p>
+      {(noDirect || suggestions.length > 0) && (
+        <div className="schedule-note" role="status">
+          {noDirect && (
+            <p><strong>No direct match for your interests in {result.days} {result.days === 1 ? "day" : "days"}.</strong></p>
+          )}
+          {suggestions.map(({ id, name, reason, days }) => (
+            <div key={id}>
+              <p><strong>{name}</strong> · {reason}</p>
+              {days && (
+                <button
+                  className="secondary"
+                  disabled={pending}
+                  onClick={() => {
+                    setRequested(undefined);
+                    tryDays(days);
+                  }}
+                >
+                  Try {days} days
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {error && !requested && <p className="alert" role="alert">{error}</p>}
       <div aria-live="polite" className="picks-list">
         {!matches.length ? (
           <p>
@@ -152,7 +198,9 @@ export function Recommendations({ result, rankings, places, choose, pending, err
                 <div className="pick-body">
                   <div className="pick-top">
                     <span className="rank">
-                      #{i + 1} {i === 0 && method === "hybrid" ? "Best match" : "Match"}
+                      #{i + 1} {!sharesInterest(match) && (method === "hybrid" || noDirect)
+                        ? "Alternative"
+                        : i === 0 && method === "hybrid" ? "Best match" : "Match"}
                     </span>
                     {destination && (
                       <span className="district">{destination.district} district · Nepal</span>

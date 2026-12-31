@@ -240,7 +240,7 @@ The migration and seed commands use the local database administrator. FastAPI ha
 If upgrading from Phase 1, run `npm ci` in `frontend` and restart both servers. [Apply the current migrations](#upgrade-an-existing-checkout) before starting the API.
 
 - Start in Kathmandu, the only seeded origin. Enter a duration of 1–30 days, 1–20 travelers, a whole-party budget of NPR 1–10,000,000 and at least one interest. The optional note accepts up to 300 characters.
-- `POST /api/trip-requests/validate` checks the request and outbound route availability. Without a destination it returns eligible catalog IDs in catalog order. With a destination it also warns if a separate return route is missing. The API omits the note from responses. Refreshing clears the draft.
+- `POST /api/trip-requests/validate` checks the request and outbound route availability. Without a destination it returns eligible catalog IDs in catalog order. With a destination it also warns if a separate return route is missing. The API omits the note from responses. Refreshing clears unsubmitted edits and the optional note.
 - Destination pages list individual prices and missing quotes. Building an itinerary checks timing and calculates trip costs for the selected party.
 - Photos, fonts and icons are served locally. See [photo credits](frontend/public/credits.html) and [font and icon licenses](frontend/public/licenses.txt).
 
@@ -259,6 +259,7 @@ Follow the [upgrade instructions](#upgrade-an-existing-checkout) and run `uv run
 Try an English note about boating and ziplining with **Nature** and **Adventure** to compare the three ranking methods. Choosing a result uses the same planner as choosing directly.
 
 - `POST /api/recommendations` accepts a trip without a selected destination. The server builds one default plan per eligible destination and returns its summary in `estimates`, keyed by ID. Only trips with a schedule appear on cards. All published destinations remain browsable.
+- When the schedule requires more days, the estimate includes `minimum_days`. The website explains timing conflicts for a destination named in the note or, if there are no direct matches, up to two places that match the selected interests. The suggested duration button reruns the search with the same group, budget, interests and note. Best Match labels picks with no shared destination or activity interests as alternatives.
 - The default `rankings.hybrid` list includes schedulable destinations, ordered by descending `score` and then destination ID. Each row includes the six `components`, matched tags, matching scheduled visits, days with plans, budget status and categories needing prices. The UI reads monetary amounts from the same `estimates` map. Older APIs without this list still work.
 - [Sentence-BERT MiniLM](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41) runs locally on CPU with ONNX Runtime. The tokenizer truncates at 256 tokens. The model averages unpadded token embeddings and normalizes the resulting 384-dimensional vectors for cosine similarity.
 - Each server process precomputes catalog vectors at startup using the name, description, tags and distinct activity names. A change to the input text triggers a fresh embedding on the next request. The model revision has its own local directory and each model instance has its own cache. The service encodes the selected interests and optional English note per request without storing the note or its vector.
@@ -282,7 +283,9 @@ curl --fail --show-error http://localhost:5173/api/itineraries \
 
 The response contains `plan.days`, `plan.charges` and `plan.summary`. Each step shows when to set off in Nepal time. A visit can include `leave_at` for the walk there and `back_at` for the walk back. Its `start` and `end` refer to time at the site. Timed tours show the departure time, while flexible visits show how long to spend there.
 
-The daily amounts and the category breakdown are two views of the same costs. **Print or save PDF** uses the browser's print dialog. Refreshing clears an unsaved plan. Use **Save plan** before leaving the page.
+The daily amounts and the category breakdown are two views of the same costs. **Print or save PDF** uses the browser's print dialog.
+
+Back returns to the last built itinerary while edits stay in the form. When session storage is available, the tab keeps the latest itinerary request, including the group, budget, interests, transport and stops. It excludes the free-text note and account details. Reloading the itinerary or nearby stops requires a connection and rebuilds the plan using current prices. **Start over** and signing out clear the stored request in that tab. Use **Save plan** to keep a dated copy across devices.
 
 | Kathmandu round trip | What the seeded catalog supports |
 | --- | --- |
@@ -454,6 +457,14 @@ uv run --env-file ../.env python -m pytest -qs integration_recommendations.py
 cd ../frontend
 npm run build
 cd ..
+```
+
+With the local API and Vite dev server running against a seeded test database, run the traveler browser tests in another terminal. The suite creates and removes a temporary traveler account. It uses the loopback address on port 5173 by default. Set `TRIPSATHI_TEST_PORT` to use another local port.
+
+```sh
+cd frontend
+npx playwright install chromium
+npm run test:e2e
 ```
 
 The admin tests check guest and traveler denials, role changes, draft and cover privacy, publication, archive and restore, catalog validation, concurrent edits and forced sign-out. Test writes roll back. PostgreSQL can leave gaps in generated IDs.

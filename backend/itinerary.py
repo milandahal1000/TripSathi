@@ -67,6 +67,10 @@ GAPS = {
 class ScheduleGap(Exception):
     """A required time or connection cannot be supported by this catalog."""
 
+    def __init__(self, message, *, minimum_days=None):
+        super().__init__(message)
+        self.minimum_days = minimum_days
+
 
 def minutes(t):
     return t.hour * 60 + t.minute
@@ -447,7 +451,8 @@ def trek_schedule(ref, days, budget, options):
     minimum = 4 if ghandruk else 11
     if len(days) < minimum:
         raise ScheduleGap(
-            f"Allow at least {minimum} days for the complete route, overnight stops and return to Kathmandu."
+            f"Allow at least {minimum} days for the complete route, overnight stops and return to Kathmandu.",
+            minimum_days=minimum,
         )
 
     def stage(number, title, start, duration, source, key=None, note=""):
@@ -568,11 +573,13 @@ def schedule(trip, ref, options, car, entry_id, stops, early_buses):
         travel(first, budget, services.get(outbound), "Kathmandu", hub)
     if ref == "D05" and trip.days < 3:
         raise ScheduleGap(
-            "Allow at least three days for both long bus journeys and a visit to Lumbini."
+            "Allow at least three days for both long bus journeys and a visit to Lumbini.",
+            minimum_days=3,
         )
     if inbound and base_days == 1 and ref != "D06":
         raise ScheduleGap(
-            f"The round trip to {hub} leaves no usable visit on the listed services. Choose at least two days."
+            f"The round trip to {hub} leaves no usable visit on the listed services. Choose at least two days.",
+            minimum_days=2,
         )
     nights = trip.days - 1
     if nights:
@@ -730,6 +737,7 @@ def build_plan(
             "summary": {
                 "status": "unavailable",
                 "reason": str(error),
+                **({"minimum_days": error.minimum_days} if error.minimum_days else {}),
                 "low": None,
                 "high": None,
             },

@@ -85,7 +85,9 @@ def test_private_transfers(
 def test_new_route_boundaries(options):
     assert not plan(options, "D04", days=1)["days"]
     for ref, days in (("D09", 4), ("D10", 11)):
-        assert not plan(options, ref, days=days - 1)["days"]
+        short = plan(options, ref, days=days - 1)
+        assert not short["days"]
+        assert short["summary"]["minimum_days"] == days
         assert len(plan(options, ref, days=days)["days"]) == days
     options["transport"]["T32"]["legs"][0]["max_minutes"] = None
     assert not plan(options, "D06", days=1)["days"]

@@ -143,6 +143,7 @@
 .added-stops { background: var(--mint); border-color: #cfe2d5; }
 .savings { background: #fffaf1; border-color: #e8c991; }
 .transport-choice { padding: 10px 12px; border-radius: 12px; background: var(--sand); }
+.transport-choice .alert { flex-basis: 100%; scroll-margin-bottom: 92px; }
 
 @media (max-width: 767px) {
   .itinerary .section-head h1 { font-size: 38px; }

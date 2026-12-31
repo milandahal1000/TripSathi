@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, MapPin, Search } from "lucide-react";
 import { label, useCatalog, type Destination, type Details } from "./api";
 import { NotFound } from "./NotFound";
@@ -33,7 +32,9 @@ export function Photo({ id, uploaded, version }: { id: string; uploaded?: boolea
     <img
       key={src}
       className="photo"
-      srcSet={bundled ? `/photos/${id}-960.jpg 960w, ${src} 1920w` : undefined}
+      srcSet={
+        bundled ? `/photos/${id}-480.webp 480w, /photos/${id}-960.jpg 960w, ${src} 1920w` : undefined
+      }
       sizes={bundled ? "auto, (max-width: 767px) 100vw, 500px" : undefined}
       src={src}
       alt=""
@@ -51,8 +52,13 @@ export function Photo({ id, uploaded, version }: { id: string; uploaded?: boolea
 
 const featured = ["D03", "D02", "D01", "D05"];
 
-export function Gallery({ places, home = false }: { places: Destination[]; home?: boolean }) {
-  const [query, setQuery] = useState("");
+type GalleryProps = { places: Destination[] } & (
+  | { home: true }
+  | { home?: false; query: string; setQuery: (value: string) => void }
+);
+
+export function Gallery(props: GalleryProps) {
+  const { places, home } = props;
   const visible = home
     ? [
         ...featured.flatMap((id) => places.filter((place) => place.id === id)),
@@ -62,7 +68,7 @@ export function Gallery({ places, home = false }: { places: Destination[]; home?
         [place.name, place.district, ...place.tags.map(label)]
           .join(" ")
           .toLowerCase()
-          .includes(query.trim().toLowerCase()),
+          .includes(props.query.trim().toLowerCase()),
       );
   return (
     <>
@@ -72,18 +78,18 @@ export function Gallery({ places, home = false }: { places: Destination[]; home?
           <input
             aria-label="Search destinations"
             type="search"
-            value={query}
+            value={props.query}
             placeholder="Search by place or interest"
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => props.setQuery(event.target.value)}
           />
         </label>
       )}
       {!places.length || (home && !visible.length) ? (
         <p role="status">No destinations are available right now.</p>
-      ) : !visible.length ? (
+      ) : !home && !visible.length ? (
         <p role="status">
           No matching destinations.{" "}
-          <button className="link" onClick={() => setQuery("")}>
+          <button className="link" onClick={() => props.setQuery("")}>
             Clear search
           </button>
         </p>

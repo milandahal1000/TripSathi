@@ -5,7 +5,7 @@ import { apiTimeout } from "./api";
 
 const states = {
   checking: {
-    message: "Checking the API and database…",
+    message: "Checking the planner and travel data…",
     api: "Checking",
     database: "Checking",
   },
@@ -15,12 +15,12 @@ const states = {
     database: "Connected",
   },
   "database-down": {
-    message: "Check PostgreSQL and the database credentials.",
+    message: "Trip data is temporarily unavailable. Try again in a few minutes.",
     api: "Reachable",
     database: "Unavailable",
   },
   "api-down": {
-    message: "Check that FastAPI is running and try again.",
+    message: "We couldn’t reach TripSathi. Check your connection and try again.",
     api: "Unreachable",
     database: "Not checked",
   },
@@ -57,7 +57,7 @@ function App() {
     <Layout>
       <main className="wrap page status" id="main-content" tabIndex={-1}>
         <section className="panel" aria-labelledby="title">
-          <div className="eyebrow">Local setup</div>
+          <div className="eyebrow">TripSathi services</div>
           <h1 id="title">System status</h1>
           <div role="status">
             <p>{message}</p>
@@ -67,7 +67,7 @@ function App() {
                 <rect x="3" y="13" width="18" height="7" rx="2" />
                 <path d="M7 7.5h1M7 16.5h1" />
               </svg>
-              FastAPI
+              Trip planner
               <span className={checking ? "" : status === "api-down" ? "error" : "ok"}>{api}</span>
             </div>
             <div className="row">
@@ -75,7 +75,7 @@ function App() {
                 <ellipse cx="12" cy="5" rx="8" ry="3" />
                 <path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0" />
               </svg>
-              PostgreSQL
+              Travel data
               <span className={status === "ready" ? "ok" : status === "database-down" ? "error" : ""}>
                 {database}
               </span>

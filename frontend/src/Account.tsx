@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, type Ref, useRef, useState, type FormEv
 import { ChevronDown, Eye, EyeOff, UserRound, X } from "lucide-react";
 import { api, label, postAuth } from "./api";
 import { GoogleButton } from "./GoogleButton";
+import { rememberPlan } from "./planRequest";
 import { accountRole, Profile, type User, type Session } from "./Profile";
 import { newPasswordRules, passwordHint } from "./password";
 import type { AfterLogin, SignIn } from "./TripAccount";
@@ -92,8 +93,10 @@ export function Account({
     setError("");
     try {
       let next: User | null = null;
-      if (path === "logout" || path === "delete") await postAuth(path, values);
-      else next = await postAuth<User>(path, values);
+      if (path === "logout" || path === "delete") {
+        await postAuth(path, values);
+        rememberPlan();
+      } else next = await postAuth<User>(path, values);
       revision.current++;
       setSession((previous) => ({
         google_enabled: previous?.google_enabled ?? false,
@@ -102,7 +105,7 @@ export function Account({
       }));
       onUser(next?.email ?? null);
       onAccess?.(accountRole(next));
-      if (next && (mode === "login" || mode === "register")) afterLogin?.(next.email);
+      if (next && (mode === "login" || mode === "register")) afterLogin?.();
       if (path === "delete") show("deleted");
       else if (mode !== "account" || !next) show(null);
       return true;

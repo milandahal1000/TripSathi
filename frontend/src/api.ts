@@ -68,6 +68,7 @@ export type Trip = {
 };
 
 export type Result = {
+  interests: string[];
   version?: string;
   outbound?: "default" | "private_car";
   origin: string;
@@ -186,7 +187,7 @@ export type Estimate = Amount & {
   catalog_subtotal?: Amount;
   unresolved?: string[];
 } & (
-    | { status: "unavailable"; reason: string }
+    | { status: "unavailable"; reason: string; minimum_days?: number }
     | {
         status: "within" | "over" | "range" | "incomplete";
         remaining: number | null;

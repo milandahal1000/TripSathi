@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ArrowLeft, ArrowRight, Compass } from "lucide-react";
 import { api, useCatalog, type Destination, type Trip, type TripChanges, type Result } from "./api";
@@ -10,6 +10,11 @@ import { TripForm } from "./TripForm";
 import { Itinerary, SavedItinerary } from "./Itinerary";
 import { SavedTrips } from "./SavedTrips";
 import { Revisions } from "./Revisions";
+import { lastRequest, rememberPlan } from "./planRequest";
+
+type Place = Pick<Destination, "id" | "name">;
+type Draft = { trip: Trip; place?: Place; result?: Result };
+type Built = Required<Draft>;
 
 const initial: Trip = {
   origin: "Kathmandu",
@@ -39,25 +44,93 @@ function currentOptions(result: Result): TripChanges {
   };
 }
 
+function PlanRecovery({ hasPlan, restore }: { hasPlan: boolean; restore: (plan: Built) => void }) {
+  const [request, setRequest] = useState(() => hasPlan ? undefined : lastRequest());
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!request) return;
+    let active = true;
+    api<Result>("itineraries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    }).then(
+      (result) => {
+        if (!active) return;
+        restore({
+          result,
+          place: { id: result.destination_id!, name: result.destination! },
+          trip: {
+            origin: result.origin,
+            days: String(result.days),
+            party_size: String(result.party_size),
+            budget_npr: String(result.budget_npr),
+            interests: result.interests,
+            preferences: "",
+          },
+        });
+      },
+      (e: Error) => { if (active) setError(e.message); },
+    );
+    return () => { active = false; };
+  }, [request, restore]);
+
+  if (request && !error) return <p className="wrap page" role="status">Rebuilding your itinerary…</p>;
+  return (
+    <section className="wrap page">
+      <h1>
+        {error
+          ? "Couldn’t restore your trip"
+          : hasPlan ? "No nearby stops available" : "No itinerary in this tab yet"}
+      </h1>
+      {error && (
+        <p role="alert">
+          {error}{" "}
+          <button className="link" onClick={() => {
+            setError("");
+            setRequest(lastRequest());
+          }}>
+            Try again
+          </button>
+        </p>
+      )}
+      <div className="actions">
+        {hasPlan && <a className="primary" href="#itinerary">Back to itinerary</a>}
+        <a className="secondary" href="#plan">Plan a trip</a>
+        <a className="secondary" href="#saved">Saved trips</a>
+      </div>
+    </section>
+  );
+}
+
 function Planner() {
   const [page, setPage] = useState(location.hash);
-  const [trip, setTrip] = useState(initial);
-  const [selected, setSelected] = useState<Pick<Destination, "id" | "name">>();
-  const [result, setResult] = useState<Result>();
+  const [draft, setDraft] = useState<Draft>({ trip: initial });
+  const [built, setBuilt] = useState<Built>();
+  const [query, setQuery] = useState("");
+  const galleryScroll = useRef(0);
+  const [transportError, setTransportError] = useState("");
   const [previous, setPrevious] = useState<Result>();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const { data, ...catalog } = useCatalog<Destination[]>("destinations");
   const detailId = /^#destinations\/(D[0-9]{2,9})$/.exec(page)?.[1];
   const browsing = page === "#destinations" || !!detailId;
-  const planning = page === "#plan" || page === "#itinerary" || page === "#nearby";
+  const viewing = page === "#itinerary" || page === "#nearby";
+  const planning = page === "#plan" || viewing;
+  // Edits belong to the draft. Back and all itinerary actions use the inputs
+  // that generated the displayed plan, even if the draft has since changed.
+  const { trip, place: selected, result } = (viewing ? built : draft) ?? { trip: initial };
   const saved = page === "#saved" || page.startsWith("#saved/");
   const main = useRef<HTMLElement>(null);
 
   useEffect(() => {
     function navigate() {
+      if (location.hash.startsWith("#destinations/")) galleryScroll.current = window.scrollY;
       setPage(location.hash);
       setError("");
+      setTransportError("");
     }
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
@@ -65,20 +138,25 @@ function Planner() {
 
   useLayoutEffect(() => {
     if (page) main.current?.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
+    window.scrollTo(0, page === "#destinations" ? galleryScroll.current : 0);
+    if (!page.startsWith("#destinations/")) galleryScroll.current = 0;
   }, [page]);
 
+  const restore = useCallback((plan: Built) => {
+    setBuilt(plan);
+    setDraft(plan);
+  }, []);
+
   function update(next: Trip) {
-    if (result?.plan) setPrevious(result);
-    setTrip(next);
+    setDraft({ trip: next, place: selected });
     setError("");
-    setResult(undefined);
   }
 
-  async function submit(place?: Pick<Destination, "id" | "name">, changes: TripChanges = {}) {
+  async function submit(place?: Place, changes: TripChanges = {}, action?: "transport") {
     const from = location.hash;
     setPending(true);
     setError("");
+    setTransportError("");
     try {
       const checked = await api<Result>(place ? "itineraries" : "recommendations", {
         method: "POST",
@@ -93,28 +171,38 @@ function Planner() {
         }),
       });
       if (location.hash !== from) return;
-      setSelected(place);
       const durationChanged = checked.days !== Number(trip.days);
-      if (durationChanged) setTrip({ ...trip, days: String(checked.days) });
-      if (result?.plan) setPrevious(result);
-      setResult({
+      const nextTrip = { ...trip, days: String(checked.days) };
+      const next = {
         ...checked,
         estimates: checked.estimates ?? (durationChanged ? undefined : result?.estimates),
         rankings: checked.rankings ?? (durationChanged ? undefined : result?.rankings),
-      });
+      };
+      setDraft({ trip: nextTrip, place, result: next });
+      if (place && next.plan) {
+        setPrevious(built?.result);
+        setBuilt({ place, trip: nextTrip, result: next });
+        rememberPlan(next);
+      } else {
+        setQuery("");
+      }
       location.hash = place ? "itinerary" : "destinations";
-      if (from === "#itinerary" && result?.entry_id === checked.entry_id) {
+      if (from === "#destinations" || (from === "#itinerary" && result?.entry_id === checked.entry_id)) {
         main.current?.focus({ preventScroll: true });
         window.scrollTo(0, 0);
       }
     } catch (e) {
-      if (location.hash === from) setError((e as Error).message);
+      if (location.hash === from) {
+        const message = (e as Error).message;
+        if (action === "transport") setTransportError(message);
+        else setError(message);
+      }
     } finally {
       setPending(false);
     }
   }
 
-  const last = result ?? previous;
+  const last = result ?? built?.result;
   function rebuild() {
     if (selected && last?.destination_id === selected.id) {
       const options = currentOptions(last);
@@ -127,7 +215,7 @@ function Planner() {
   function choose(place: Destination) {
     if (result) void submit(place);
     else {
-      setSelected(place);
+      setDraft({ trip, place });
       location.hash = "plan";
     }
   }
@@ -157,6 +245,8 @@ function Planner() {
                 pending={pending}
                 error={error}
                 choose={submit}
+                preferences={trip.preferences}
+                tryDays={(days) => submit(undefined, { days })}
               />
             ) : (
               <>
@@ -170,6 +260,8 @@ function Planner() {
             )}
             {data ? (
               <Gallery
+                query={query}
+                setQuery={setQuery}
                 places={
                   result && !result.destination_id
                     ? data.filter((d) => result.available_ids.includes(d.id))
@@ -203,6 +295,7 @@ function Planner() {
             plan={result.plan}
             pending={pending}
             error={error}
+            transportError={transportError}
             previous={previous?.destination_id === result.destination_id ? previous : undefined}
             changeEntry={(id) => submit(selected, { ...currentOptions(result), entry_id: id || null })}
             switchTransport={() =>
@@ -210,16 +303,20 @@ function Planner() {
                 ...currentOptions(result),
                 early_buses: false,
                 outbound: result.plan?.car ? "default" : "private_car",
-              })
+              }, "transport")
             }
             revise={(changes) => submit(selected, { ...currentOptions(result), ...changes })}
             alternative={(place) => submit(place, { early_buses: place.early_buses })}
             reset={() => {
-              update(initial);
-              setSelected(undefined);
+              setDraft({ trip: initial });
               setPrevious(undefined);
+              setBuilt(undefined);
+              rememberPlan();
+              setQuery("");
             }}
           />
+        ) : viewing ? (
+          <PlanRecovery key={built ? "nearby" : "restore"} hasPlan={!!built} restore={restore} />
         ) : page === "#plan" ? (
           <div className="wrap page preferences">
             <h1>Tell us about your trip</h1>
@@ -249,8 +346,8 @@ function Planner() {
               pending={pending}
               error={error}
               clear={() => {
-                setSelected(undefined);
-                update(trip);
+                setDraft({ trip });
+                setError("");
               }}
               submit={rebuild}
             />
@@ -281,6 +378,8 @@ function Planner() {
               </div>
               <img
                 src="/photos/hero.jpg"
+                srcSet="/photos/hero-480.webp 480w, /photos/hero-800.webp 800w, /photos/hero-1376.webp 1376w"
+                sizes="(max-width: 767px) calc(100vw - 32px), (max-width: 1023px) 45vw, min(53vw, 630px)"
                 alt="Sunrise over terraced hills and Himalayan peaks in Nepal"
                 fetchPriority="high"
               />

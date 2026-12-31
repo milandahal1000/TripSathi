@@ -30,6 +30,8 @@ import {
 import { TripAccount } from "./TripAccount";
 import { Source } from "./Destinations";
 import { NotFound } from "./NotFound";
+import { planRequest } from "./planRequest";
+import { useSavedTrips } from "./useSavedTrips";
 import "./itinerary.css";
 
 const icons = {
@@ -310,6 +312,7 @@ type Props = {
   changeEntry: (id: string) => void;
   pending: boolean;
   error: string;
+  transportError: string;
   switchTransport: () => void;
   revise: (changes: TripChanges) => void;
   alternative: (place: Alternative) => void;
@@ -458,6 +461,10 @@ function Savings({
   );
 }
 
+function revealTransportError(node: HTMLParagraphElement | null) {
+  node?.scrollIntoView({ block: "nearest" });
+}
+
 export function Itinerary({
   result,
   plan,
@@ -465,6 +472,7 @@ export function Itinerary({
   previous,
   pending,
   error,
+  transportError,
   switchTransport,
   revise,
   alternative,
@@ -490,7 +498,7 @@ export function Itinerary({
         </div>
         <div className="actions">
           {!blocked && result.version && (
-            <SaveTrip key={result.version} result={result} trip={trip} pending={pending} />
+            <SaveTrip key={result.version} result={result} pending={pending} />
           )}
           {Boolean(plan.nearby?.length) && (
             <a className="secondary" href="#nearby">
@@ -537,6 +545,12 @@ export function Itinerary({
                   {pending ? "Updating…" : plan.car ? "Use outbound bus" : "Use private car outbound"}
                 </button>
                 <small>Return by bus in either case.</small>
+                {transportError && (
+                  <p className="alert" role="alert" ref={revealTransportError}>
+                    {transportError}{" "}
+                    <button className="link" onClick={switchTransport}>Try again</button>
+                  </p>
+                )}
               </div>
             )}
             {result.early_buses && (
@@ -618,29 +632,18 @@ function Schedule({ plan }: { plan: Plan }) {
   );
 }
 
-function SaveTrip({ result, trip, pending }: Pick<Props, "result" | "trip" | "pending">) {
-  const { email, signIn, saved, markSaved } = useContext(TripAccount);
+function SaveTrip({ result, pending }: Pick<Props, "result" | "pending">) {
+  const { email, signIn } = useContext(TripAccount);
+  const { data, error, changed } = useSavedTrips();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState("");
-  const key = email + "/" + result.version;
 
-  async function save(owner: string) {
+  async function save() {
     setSaving(true);
     setFailure("");
     try {
-      await postAuth("trips/" + result.version, {
-        origin: result.origin,
-        days: result.days,
-        party_size: result.party_size,
-        budget_npr: result.budget_npr,
-        interests: trip.interests,
-        destination_id: result.destination_id,
-        entry_id: result.entry_id,
-        outbound: result.outbound,
-        early_buses: result.early_buses,
-        stops: result.stops,
-      });
-      markSaved(owner + "/" + result.version);
+      await postAuth("trips/" + result.version, planRequest(result));
+      changed();
     } catch (e) {
       setFailure((e as Error).message);
     } finally {
@@ -648,7 +651,7 @@ function SaveTrip({ result, trip, pending }: Pick<Props, "result" | "trip" | "pe
     }
   }
 
-  return saved === key ? (
+  return data?.some((item) => item.version === result.version) ? (
     <span role="status" className="trip-saved">
       <BookmarkCheck /> Saved{" "}
       <a href="#saved" className="link">
@@ -659,8 +662,8 @@ function SaveTrip({ result, trip, pending }: Pick<Props, "result" | "trip" | "pe
     <>
       <button
         className="primary"
-        disabled={pending || saving || email === undefined}
-        onClick={() => (email ? save(email) : signIn(save))}
+        disabled={pending || saving || email === undefined || (!!email && !data && !error)}
+        onClick={() => (email ? save() : signIn(save))}
       >
         <Bookmark /> {saving ? "Saving…" : "Save plan"}
       </button>

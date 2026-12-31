@@ -1,20 +1,11 @@
 import { useContext, useState } from "react";
 import { ArrowRight, Bookmark, Plus, Trash2 } from "lucide-react";
-import { api, useCatalog, type Estimate } from "./api";
+import { api } from "./api";
 import { Photo } from "./Destinations";
 import { amount } from "./Itinerary";
 import { TripAccount } from "./TripAccount";
+import { useSavedTrips, type Saved } from "./useSavedTrips";
 import "./saved-trips.css";
-
-type Saved = {
-  version: string;
-  saved_at: string;
-  destination: string;
-  destination_id: string;
-  days: number;
-  party_size: number;
-  summary: Estimate;
-};
 
 export function SavedTrips() {
   const { email, signIn } = useContext(TripAccount);
@@ -43,8 +34,7 @@ export function SavedTrips() {
 }
 
 function TripList() {
-  const { data, error, retry } = useCatalog<Saved[]>("auth/trips");
-  const { email, saved, markSaved } = useContext(TripAccount);
+  const { data, error, retry, changed } = useSavedTrips();
   const [removing, setRemoving] = useState("");
   const [failure, setFailure] = useState("");
 
@@ -54,8 +44,7 @@ function TripList() {
     setRemoving(trip.version);
     try {
       await api("auth/trips/" + trip.version, { method: "DELETE", headers: { "X-TripSathi": "1" } });
-      if (saved === email + "/" + trip.version) markSaved(undefined);
-      retry();
+      changed();
     } catch (e) {
       setFailure((e as Error).message);
     } finally {

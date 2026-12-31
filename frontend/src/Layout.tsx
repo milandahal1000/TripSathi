@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ArrowUp, ArrowUpRight, Bookmark, Mountain, X } from "lucide-react";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/instrument-serif/latin-400.css";
@@ -73,15 +73,10 @@ export function Layout({
   onAccess?: (role: Access) => void;
 }) {
   const [email, setEmail] = useState<string | null>();
-  const [saved, markSaved] = useState<string>();
-  const onUser = useCallback((next: string | null) => {
-    if (!next) markSaved(undefined);
-    setEmail(next);
-  }, []);
   const login = useRef<SignIn>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   return (
-    <TripAccount value={{ email, signIn: (after) => login.current?.(after), saved, markSaved }}>
+    <TripAccount value={{ email, signIn: (after) => login.current?.(after) }}>
       <header>
         <a className="skip-link" href="#main-content" onClick={(event) => {
           event.preventDefault();
@@ -110,7 +105,7 @@ export function Layout({
                 <Bookmark /> <span>Saved trips</span>
               </a>
             )}
-            <Account onAccess={onAccess} onUser={onUser} login={login} />
+            <Account onAccess={onAccess} onUser={setEmail} login={login} />
           </nav>
         </div>
       </header>
